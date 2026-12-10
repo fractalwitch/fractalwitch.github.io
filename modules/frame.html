@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Frame Within Frame</title>
+<meta name="claude:search" content="An endless generative film rendered live in the browser: a continuous fall inward through frames nested inside frames, like a wormhole of self-reflection. Each frame holds a different system's point of view (a turning ring, a spinor, a crowd, the film's own interface, a fractal, a crystal), turning at half the speed of the frame above and precipitating into order as it approaches. Night palette building to dense neon, fragmenting captions, a synthesized score, and a seamless loop. One tap to begin, no controls.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=Instrument+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE occasion, hushed at first, rising to maximal, then hushed again
+   IDEA the film as a Droste picture: its own screen, captions and toolbar nested inside itself forever
+   PICTURE one recursive canvas: frames inside frames, each a different system's point of view
+   COLOUR night ground, warm ink; turquoise, gold, vermilion, pink, saturating as complexity rises
+   TYPE Syne for the lines written inside each frame, Instrument Sans for the interface bits
+   LAYOUT the frame fills the screen; its caption sits where subtitles sit; the next frame waits at the centre */
+:root{color-scheme:dark}
+html,body{height:100%;margin:0;background:#0a0910;overflow:hidden;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+#cv{position:fixed;inset:0;width:100%;height:100%;display:block;cursor:pointer}
+#tap{position:fixed;left:50%;bottom:max(24px,calc(env(safe-area-inset-bottom) + 14px));transform:translateX(-50%);font:400 15px/1.4 "Instrument Sans",system-ui,sans-serif;color:#cfc6bc;background:rgba(10,9,16,.75);border:1px solid rgba(239,231,218,.16);border-radius:999px;padding:10px 18px;white-space:nowrap;pointer-events:none;transition:opacity .8s ease}
+#tap.off{opacity:0}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="cv" aria-label="Endless fall through nested frames"></canvas>
+<div id="tap">Tap anywhere to begin. Sound on.</div>
+<script>
+{
+/* ================= basics ================= */
+const TAU=Math.PI*2,cv=document.getElementById('cv'),G=cv.getContext('2d');
+let W=1,H=1,DPR=1,M=1;
+function resize(){DPR=Math.min(2,window.devicePixelRatio||1);W=innerWidth;H=innerHeight;M=Math.min(W,H);cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR);wrapCache.clear()}
+const wrapCache=new Map();
+resize();addEventListener('resize',resize);
+const COL={ink:[239,231,218],tq:[54,201,180],gd:[244,195,79],vm:[255,91,58],rs:[255,158,196]};
+const c=(k,a)=>{const v=COL[k];return`rgba(${v[0]},${v[1]},${v[2]},${a})`};
+const clamp=(v,a,b)=>v<a?a:v>b?b:v,mod=(a,m)=>((a%m)+m)%m;
+const sm=(e0,e1,x)=>{const t=clamp((x-e0)/(e1-e0),0,1);return t*t*(3-2*t)};
+const hash=i=>{const x=Math.sin(i*127.1+311.7)*43758.5453;return x-Math.floor(x)};
+const CY=[[54,201,180],[244,195,79],[255,91,58],[255,158,196]];
+function cyc(h,a){h=mod(h,1)*4;const i=Math.floor(h),f=h-i,p=CY[i],q=CY[(i+1)%4];return`rgba(${p[0]+(q[0]-p[0])*f|0},${p[1]+(q[1]-p[1])*f|0},${p[2]+(q[2]-p[2])*f|0},${a})`}
+const RC=['gd','tq','vm','rs'];
+
+/* ================= the loop ================= */
+const K=3.1,BETA=.24,TL=26,NL=12,NS=6;
+const g=x=>x-.72*Math.sin(TAU*x)/TAU,gp=x=>1-.72*Math.cos(TAU*x);
+const LINES=['Something turns.','Inside it, something turns at half the speed.','Seen from the crowd, the turning is a pulse.','Seen from the frame, you are inside the turning.','Every edge holds a smaller copy of the whole.','From the crystal’s side, order arrives all at once.',
+  'Something turns again, slightly otherwise.','Each layer down keeps a sign the layer above cannot see.','Every point of view pulls the others into phase.','This film is a change of phase, watched from inside.','Complexity folds until it can’t be told from stillness.','≋'];
+const NAMES=['the ring','the spinor','the crowd','the frame','the fractal','the crystal'];
+const ang=new Map();
+
+/* ================= precomputed shapes ================= */
+const KOCH=[];{let P=[0,1,2].map(i=>{const a=-Math.PI/2+i*TAU/3;return[Math.cos(a),Math.sin(a)]});P.push(P[0]);KOCH.push(P);
+  for(let l=1;l<=5;l++){const Q=[];for(let i=0;i<P.length-1;i++){const[a,b]=[P[i],P[i+1]],dx=b[0]-a[0],dy=b[1]-a[1],k=Math.sqrt(3)/6;Q.push(a,[a[0]+dx/3,a[1]+dy/3],[a[0]+dx/2+dy*k,a[1]+dy/2-dx*k],[a[0]+dx*2/3,a[1]+dy*2/3])}Q.push(P[P.length-1]);P=Q;KOCH.push(P)}}
+const TREE=[];{let s=1;const r=()=>(s=s*16807%2147483647)/2147483647;const grow=(x,y,a,len,dep,gen)=>{if(dep>7||len<.008)return;const x2=x+Math.cos(a)*len,y2=y+Math.sin(a)*len;TREE.push({x,y,x2,y2,dep,rad:Math.hypot(x2,y2)});
+  grow(x2,y2,a+(r()-.5)*.5,len*.82,dep+1);if(r()<.55)grow(x2,y2,a+(r()<.5?-1:1)*(.5+r()*.5),len*.62,dep+1)};
+  for(let i=0;i<14;i++){const a=i/14*TAU+.1;grow(Math.cos(a)*.2,Math.sin(a)*.2,a,.07,0)}TREE.sort((p,q)=>p.rad-q.rad)}
+
+/* ================= audio ================= */
+const A={ctx:null};
+function ainit(){try{const X=new (window.AudioContext||window.webkitAudioContext)();A.ctx=X;A.master=X.createGain();A.master.gain.value=.8;
+  const comp=X.createDynamicsCompressor();comp.threshold.value=-14;A.master.connect(comp);comp.connect(X.destination);
+  const n=Math.floor(X.sampleRate*3.5),ir=X.createBuffer(2,n,X.sampleRate);for(let ch=0;ch<2;ch++){const d=ir.getChannelData(ch);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/n,2.6)}
+  A.rev=X.createConvolver();A.rev.buffer=ir;const rg=X.createGain();rg.gain.value=.5;A.rev.connect(rg);rg.connect(A.master);
+  const nb=X.createBuffer(1,X.sampleRate*2,X.sampleRate),nd=nb.getChannelData(0);for(let i=0;i<nd.length;i++)nd[i]=Math.random()*2-1;A.noise=nb;
+  const send=(node,wet)=>{node.connect(A.master);const s=X.createGain();s.gain.value=wet;node.connect(s);s.connect(A.rev)};A.send=send;
+  A.parts=[];for(let k=1;k<=12;k++){const o=X.createOscillator(),gn=X.createGain();o.frequency.value=73.42*k;o.detune.value=(k%3-1)*3;gn.gain.value=0;o.connect(gn);send(gn,.55);o.start();A.parts.push(gn)}
+  const s=X.createBufferSource();s.buffer=nb;s.loop=true;A.bp=X.createBiquadFilter();A.bp.type='bandpass';A.bp.Q.value=.9;A.bp.frequency.value=600;A.wind=X.createGain();A.wind.gain.value=0;s.connect(A.bp);A.bp.connect(A.wind);send(A.wind,.3);s.start()}catch(e){A.ctx=null}}
+function tone(t,f,d,v=.06,type='sine',wet=.6){const X=A.ctx;if(!X)return;const o=X.createOscillator(),gn=X.createGain();o.type=type;o.frequency.value=f;gn.gain.setValueAtTime(.0001,t);gn.gain.exponentialRampToValueAtTime(v,t+.01);gn.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(gn);A.send(gn,wet);o.start(t);o.stop(t+d+.05)}
+function kick(t,v){const X=A.ctx;if(!X||v<.01)return;const o=X.createOscillator(),gn=X.createGain();o.frequency.setValueAtTime(140,t);o.frequency.exponentialRampToValueAtTime(42,t+.14);gn.gain.setValueAtTime(.0001,t);gn.gain.exponentialRampToValueAtTime(v,t+.004);gn.gain.exponentialRampToValueAtTime(.0001,t+.4);o.connect(gn);A.send(gn,.1);o.start(t);o.stop(t+.45)}
+const set=(p,v,tau)=>{if(A.ctx)p.setTargetAtTime(v,A.ctx.currentTime,tau)};
+
+/* ================= text ================= */
+function wrapLines(str,size,maxW){const key=str+'|'+size+'|'+Math.round(maxW);if(wrapCache.has(key))return wrapCache.get(key);G.font=`700 ${size}px Syne,system-ui,sans-serif`;const words=str.split(' '),out=[];let cur='';
+  for(const w of words){const t=cur?cur+' '+w:w;if(G.measureText(t).width>maxW&&cur){out.push(cur);cur=w}else cur=t}if(cur)out.push(cur);wrapCache.set(key,out);return out}
+function fragText(str,x,y,size,I,t,sd,maxW,al){const lines=wrapLines(str,size,maxW),j=I*I*I*size*.42,lh=size*1.12;G.font=`700 ${size}px Syne,system-ui,sans-serif`;G.textBaseline='alphabetic';G.textAlign='left';
+  lines.forEach((ln,li)=>{let cx=x;const cy=y-(lines.length-1-li)*lh;for(let i=0;i<ln.length;i++){const ch=ln[i],w=G.measureText(ch).width,r=hash(sd*131+li*17+i),jx=Math.sin(t*1.3+r*20)*j,jy=Math.cos(t*1.1+r*13)*j,rot=Math.sin(t*.7+r*9)*I*I*I*.45;
+      if(ch!==' '){G.save();G.translate(cx+jx+w/2,cy+jy);G.rotate(rot);if(I>.6){const e=(I-.6)*2.5;G.fillStyle=c('vm',.5*e*al);G.fillText(ch,-w/2+e*2.5,0);G.fillStyle=c('tq',.5*e*al);G.fillText(ch,-w/2-e*2.5,0)}G.fillStyle=c('ink',.92*al);G.fillText(ch,-w/2,0);G.restore()}
+      cx+=w*(1+I*I*I*.3)}})}
+
+/* ================= the six points of view ================= */
+const SYS=[
+  /* the ring */ o=>{const{I,a,lod}=o,R=M*.44,nR=1+Math.floor(I*3.99);
+    for(let j=0;j<nR;j++){const rr=R*(1-j*.13),aj=a/Math.pow(2,j)+j*1.7-Math.PI/2,k=RC[j];G.strokeStyle=c(k,.12+.2*I);G.lineWidth=1+I;G.beginPath();G.arc(0,0,rr,0,TAU);G.stroke();
+      const tl=.9+I*2.2;G.lineCap='round';for(let s=0;s<14;s++){G.strokeStyle=c(k,(.85*(1-s/14))*(.6+.4*I));G.lineWidth=2.5+I*2;G.beginPath();G.arc(0,0,rr,aj-(s+1)*tl/14,aj-s*tl/14);G.stroke()}
+      const px=Math.cos(aj)*rr,py=Math.sin(aj)*rr;glow(px,py,22+I*20,k,.7);dot(px,py,5+I*2,k,1)}},
+  /* the spinor */ o=>{const{I,a}=o,nd=2+Math.floor(I*2.99),Rs=[.45,.38,.32,.27,.23];
+    for(let j=0;j<nd;j++){const R=M*Rs[j],aj=a/Math.pow(2,j)-Math.PI/2,sg=Math.cos(a/Math.pow(2,j+1)),k=sg>=0?(j%2?'tq':'gd'):'vm';G.strokeStyle=c('ink',.1+.15*I);G.lineWidth=1;G.beginPath();G.arc(0,0,R,0,TAU);G.stroke();
+      G.strokeStyle=c(k,.35+.3*I);G.lineWidth=2+I*2;G.beginPath();G.arc(0,0,R+5,-Math.PI/2,aj);G.stroke();
+      const x1=Math.cos(aj)*M*.17,y1=Math.sin(aj)*M*.17,x2=Math.cos(aj)*R,y2=Math.sin(aj)*R;G.strokeStyle=c(k,.95);G.lineWidth=2.5+I*1.5;G.beginPath();G.moveTo(x1,y1);G.lineTo(x2,y2);G.stroke();glow(x2,y2,16+I*16,k,.8);dot(x2,y2,4+I*2,k,1)}},
+  /* the crowd */ o=>{const{I,ord,t,lod}=o,n=Math.floor((150+520*I)*lod),beat=t*104/60,hw=W/K/2,hh=H/K/2;
+    for(let i=0;i<n;i++){const x=(hash(i)-.5)*W*1.25,y=(hash(i+999)-.5)*H*1.25;if(Math.abs(x)<hw&&Math.abs(y)<hh)continue;const th=beat*TAU+(1-ord)*(hash(i+77)*TAU+Math.sin(t*(1+hash(i+5))+i)*2),b=(1+Math.cos(th))/2,yy=y-Math.max(0,Math.sin(th))*(2+5*I),sz=1.4+hash(i+3)*2+I*1.2;
+      G.fillStyle=I>.5?cyc(hash(i+11)*.5+b*.3,.35+.6*b):c(b>.6?'gd':'tq',.3+.6*b);G.beginPath();G.arc(x,yy,sz,0,TAU);G.fill()}},
+  /* the frame */ o=>{const{I,a,lvl,t}=o,ins=Math.max(10,M*.03),sp=22,off=mod(a*30,sp);G.fillStyle=c('ink',.12+.2*I);
+    for(const sx of [-W/2+ins*2.4,W/2-ins*2.4-10])for(let yy=-H/2-sp+off;yy<H/2+sp;yy+=sp){G.beginPath();G.roundRect(sx,yy,10,13,3);G.fill()}
+    for(let i=0;i<3;i++){const w=W*(.22+hash(lvl*7+i)*.18);G.fillStyle=c('ink',.08+.1*I);G.beginPath();G.roundRect(-W/2+ins*4.4,-H/2+ins*3.2+i*16,w,7,3);G.fill()}
+    const pills=[['Sound',58],['DEV MODE',86]];let px=W/2-ins*4.2;G.font='600 12px "Instrument Sans",system-ui,sans-serif';G.textAlign='center';G.textBaseline='middle';
+    for(const[lb,w] of pills){px-=w;G.strokeStyle=c('ink',.25+.3*I);G.lineWidth=1;G.beginPath();G.roundRect(px,-H/2+ins*2.6,w-6,26,13);G.stroke();G.fillStyle=c('ink',.55+.3*I);G.fillText(lb,px+(w-6)/2,-H/2+ins*2.6+13)}
+    const bw=Math.min(W,H)*.09;for(const[sx,sy] of [[-1,-1],[1,-1],[-1,1],[1,1]]){const cx=sx*(W/K/2+12),cy=sy*(H/K/2+12);G.strokeStyle=c('gd',.45+.4*I);G.lineWidth=2;G.beginPath();G.moveTo(cx,cy-sy*bw);G.lineTo(cx,cy);G.lineTo(cx-sx*bw,cy);G.stroke()}
+    G.font='700 13px Syne,system-ui,sans-serif';G.fillStyle=c('ink',.5+.3*I);G.textAlign='left';G.fillText(`seen from ${NAMES[lvl%NS]}`,-W/2+ins*4.4,-H/2+ins*3.2+62);
+    if(I>.5){G.fillStyle=c('ink',.03+.05*(I-.5));for(let yy=-H/2;yy<H/2;yy+=4)G.fillRect(-W/2,yy,W,1)}},
+  /* the fractal */ o=>{const{I,a,lod}=o,sizes=[.5,.38,.29];
+    for(let j=0;j<3;j++){const lv=clamp(1+Math.floor(I*3.5)+(j===0?1:0)-(lod<.4?2:0),1,5),P=KOCH[lv],R=M*sizes[j],k=RC[(j+1)%4];G.save();G.rotate(a/Math.pow(2,j)+j*.5);G.strokeStyle=c(k,.45+.45*I);G.lineWidth=(1.4+I*1.4)/1;G.lineJoin='round';G.beginPath();
+      P.forEach((p,i)=>i?G.lineTo(p[0]*R,p[1]*R):G.moveTo(p[0]*R,p[1]*R));G.closePath();if(j===0){G.fillStyle=c(k,.04+.05*I);G.fill()}G.stroke();G.restore()}},
+  /* the crystal */ o=>{const{I,ord,t,lod,a}=o,maxDep=3+Math.floor(I*4.99),cnt=Math.floor(TREE.length*clamp(ord,0,1));G.save();G.rotate(a*.25);G.lineCap='round';
+    for(let i=0;i<cnt;i++){const s=TREE[i];if(s.dep>maxDep)continue;G.strokeStyle=cyc(.05+s.rad*.9+(I>.6?t*.03:0),.55+.4*I);G.lineWidth=Math.max(.8,(2.6-s.dep*.25)*(1+I*.6));G.beginPath();G.moveTo(s.x*M,s.y*M);G.lineTo(s.x2*M,s.y2*M);G.stroke()}
+    G.restore();const nf=Math.floor((1-ord)*420*lod);for(let i=0;i<nf;i++){const x=(hash(i+41)-.5)*W*1.2+Math.sin(t*2+i)*6,y=(hash(i+83)-.5)*H*1.2+Math.cos(t*1.7+i)*6;G.fillStyle=c('ink',.35);G.fillRect(x-1,y-1,2,2)}}
+];
+function dot(x,y,r,k,a){G.fillStyle=c(k,a);G.beginPath();G.arc(x,y,r,0,TAU);G.fill()}
+function glow(x,y,r,k,a){const gr=G.createRadialGradient(x,y,0,x,y,r);gr.addColorStop(0,c(k,a));gr.addColorStop(1,c(k,0));G.fillStyle=gr;G.beginPath();G.arc(x,y,r,0,TAU);G.fill()}
+function bgFor(I){return`rgb(${10+16*I|0},${9+3*I|0},${16+12*I|0})`}
+
+/* ================= one level, then the level inside it ================= */
+let pos=0,T=0;
+function level(n,scale,depth){
+  const lvl=mod(n,NL),sys=lvl%NS,I=lvl/(NL-1),d=n-pos,ord=1-sm(.15,2.2,d),a=ang.get(n)||0,lod=clamp(scale*M/700,.12,1),t=T;
+  const o={n,lvl,I,d,a,ord,t,lod};
+  if(scale*M>18)SYS[sys](o);
+  if(I>.62&&scale*M>40){const e=(I-.62)/.38;G.lineWidth=1;for(let j=0;j<5+Math.floor(e*10);j++){G.save();G.rotate(a/Math.pow(2,j%4)*.5+j*.21);G.strokeStyle=cyc(j/9+t*.02,.05+.12*e);const s=M*(.2+j*.035);G.strokeRect(-s,-s,s*2,s*2);G.restore()}}
+  const hw=W/2,hh=H/2,ins=Math.max(10,M*.03);
+  for(let j=1;j<=3;j++){const f=Math.pow(K,-j/4),r=BETA*j/4;G.save();G.rotate(r);G.strokeStyle=c(RC[(lvl+j)%4],.05+.12*I);G.lineWidth=1;G.strokeRect(-hw*f,-hh*f,W*f,H*f);G.restore()}
+  const cc=[[-1,-1],[1,-1],[1,1],[-1,1]],cb=Math.cos(BETA),sb=Math.sin(BETA);G.strokeStyle=c('ink',.07+.18*I);G.lineWidth=1;G.beginPath();
+  for(const[sx,sy] of cc){const ix=sx*hw/K,iy=sy*hh/K;G.moveTo(sx*(hw-ins),sy*(hh-ins));G.lineTo(ix*cb-iy*sb,ix*sb+iy*cb)}G.stroke();
+  if(scale*M>40){G.strokeStyle=c('ink',.18+.4*I);G.lineWidth=1.5;G.beginPath();G.roundRect(-hw+ins,-hh+ins,W-2*ins,H-2*ins,18);G.stroke();
+    const pw=W*.36,py=-hh+ins+16;G.strokeStyle=c('ink',.2);G.lineWidth=2;G.beginPath();G.moveTo(-pw/2,py);G.lineTo(pw/2,py);G.stroke();G.strokeStyle=c('gd',.8);G.beginPath();G.moveTo(-pw/2,py);G.lineTo(-pw/2+pw*(lvl+.5)/NL,py);G.stroke();
+    const pl=[hw-ins-64,hh-ins-44];G.strokeStyle=c('ink',.3+.3*I);G.lineWidth=1;G.beginPath();G.roundRect(pl[0],pl[1],50,28,14);G.stroke();G.fillStyle=c('gd',.85);G.font='700 16px Syne,system-ui,sans-serif';G.textAlign='center';G.textBaseline='middle';G.fillText('≋',pl[0]+25,pl[1]+15)}
+  if(scale*M>120){const size=clamp(M*.062,20,36),al=clamp(1-Math.abs(d)*.5,.35,1);fragText(LINES[lvl],-hw+ins*2.6,hh-ins*2.2-10,size,I,t,n,W*.62,al)}
+  if(I>.85){G.fillStyle=`rgba(255,246,236,${Math.min(.22,(I-.85)*1.5)})`;G.fillRect(-hw*1.6,-hh*1.6,W*3.2,H*3.2)}
+  const cs=scale/K;
+  if(cs*M>4&&depth<10){G.save();G.rotate(BETA);G.scale(1/K,1/K);G.beginPath();G.rect(-hw,-hh,W,H);G.clip();const ni=mod(n+1,NL)/(NL-1);G.fillStyle=bgFor(ni);G.fillRect(-hw,-hh,W,H);level(n+1,cs,depth+1);G.restore();
+    G.save();G.rotate(BETA);G.strokeStyle=c(RC[(lvl+1)%4],.35+.5*I);G.lineWidth=2;G.strokeRect(-hw/K,-hh/K,W/K,H/K);G.restore()}
+}
+
+/* ================= director ================= */
+let mode='idle',T0=0,last=performance.now(),lastN=0,lastBeat=0;
+const clock=()=>A.ctx?A.ctx.currentTime:performance.now()/1000;
+function begin(){if(mode==='play')return;if(!A.ctx)ainit();if(A.ctx&&A.ctx.state!=='running')A.ctx.resume();T0=clock();mode='play';document.getElementById('tap').classList.add('off')}
+cv.addEventListener('pointerdown',begin);
+document.addEventListener('visibilitychange',()=>{if(!A.ctx||mode!=='play')return;document.hidden?A.ctx.suspend():A.ctx.resume()});
+function frame(ts){const dt=Math.min(.05,(ts-last)/1000);last=ts;
+  if(mode==='play'){T=clock()-T0;pos=g(T/TL)}else{T=ts/1000;pos=.02*Math.sin(T*.4)}
+  const n0=Math.floor(pos),f=pos-n0;
+  for(let n=n0-1;n<n0+11;n++){const d=n-pos;ang.set(n,(ang.get(n)||0)+.5*Math.pow(2,-d)*dt)}for(const k of ang.keys())if(k<n0-2)ang.delete(k);
+  G.setTransform(DPR,0,0,DPR,0,0);G.fillStyle=bgFor(mod(n0-1,NL)/(NL-1));G.fillRect(0,0,W,H);
+  G.translate(W/2,H/2);const sc=Math.pow(K,f+1);G.scale(sc,sc);G.rotate(-(f+1)*BETA);level(n0-1,sc,0);
+  if(mode==='play'&&A.ctx){const I0=mod(n0,NL)/(NL-1),I1=mod(n0+1,NL)/(NL-1),Ie=I0+(I1-I0)*sm(.2,.8,f),sp=gp(mod(T/TL,1));
+    A.parts.forEach((gn,i)=>{const k=i+1,tg=(k===1?.05:.032/Math.pow(k,.5))*clamp(1.6+Ie*11-(k-1),0,1);set(gn.gain,tg,1.5)});
+    set(A.wind.gain,(.01+.05*Ie)*sp,.6);set(A.bp.frequency,400+900*Ie+300*sp,.8);
+    if(n0!==lastN){const now=clock()+.02,lv=mod(n0,NL);if(n0%2)(tone(now,622.25,2.6,.05),tone(now,587.33,2.6,.035));else(tone(now,587.33,3,.06),tone(now,440,3,.035));if(lv===0)tone(now,73.42,5,.09,'sine',.7);lastN=n0}
+    const beat=Math.floor(T*104/60);if(beat!==lastBeat){lastBeat=beat;const prox=Math.max(mod(n0,NS)===2?1-f:0,mod(n0+1,NS)===2?f:0);kick(clock()+.01,.45*prox*(.5+.5*Ie))}}
+  requestAnimationFrame(frame)}
+requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
