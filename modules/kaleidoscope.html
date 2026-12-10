@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Swirl Kaleidoscope</title>
+<meta name="claude:search" content="A wordless, full-screen generative kaleidoscope that runs in the browser. Turning rings, spinor hands, Lissajous knots, harmonograph rosettes, sunflower seeds, snowflakes, crystals, linked circles, moiré gratings, waves, a butterfly attractor and record grooves tumble inside mirrored wedges, with inner bands turning at half the speed of outer ones. It drifts from a hushed night palette into dense neon and back. Drag to turn the tube, tap to drop in new shapes; a soft synthesized score follows.">
+<style>
+/* VOICE play, nonverbal, a toy for the eyes and hands
+   IDEA a brass kaleidoscope tube: an object cell of tumbling motifs, mirrors folding it into a rosette
+   PICTURE the rosette fills the screen; inner bands turn slower than outer ones; trails swirl inward
+   COLOUR night ground; turquoise, gold, vermilion, pink, blooming into neon and back
+   TYPE none
+   LAYOUT one full-screen canvas, no chrome, no words */
+html,body{height:100%;margin:0;background:#07060b;overflow:hidden;touch-action:none;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+#cv{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+#cv:active{cursor:grabbing}
+</style>
+</head>
+<body>
+<canvas id="cv" aria-label="Kaleidoscope. Drag to turn, tap to drop in shapes."></canvas>
+<script>
+{
+const TAU=Math.PI*2,cv=document.getElementById('cv'),G=cv.getContext('2d');
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let W=1,H=1,DPR=1,R=1;
+const buf=document.createElement('canvas'),B=buf.getContext('2d');
+const src=document.createElement('canvas'),S=src.getContext('2d');
+const SRC_A=Math.PI/6+.08;let KS=1;
+function resize(){DPR=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;R=Math.hypot(W,H)/2*1.02;cv.width=buf.width=Math.round(W*DPR);cv.height=buf.height=Math.round(H*DPR);
+  KS=Math.min(DPR,1.5)*.8;src.width=Math.round(R*KS);src.height=Math.round(R*Math.sin(SRC_A)*KS)+4}
+resize();addEventListener('resize',resize);
+const clamp=(v,a,b)=>v<a?a:v>b?b:v,mod=(a,m)=>((a%m)+m)%m;
+const sm=(e0,e1,x)=>{const t=clamp((x-e0)/(e1-e0),0,1);return t*t*(3-2*t)};
+let seed=9;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
+const n1=(a,t)=>Math.sin(t*1.3+a*1.7)*.5+Math.sin(t*.71+a*3.1)*.3+Math.sin(t*.37+a*5.3)*.2;
+/* palettes: hushed night and neon */
+const HUSH=[[54,201,180],[244,195,79],[255,91,58],[255,158,196],[239,231,218]];
+const NEON=[[61,255,240],[255,225,74],[255,90,46],[255,79,216],[190,255,120]];
+let I=0;
+const col=(ci,a)=>{const h=HUSH[ci%5],n=NEON[ci%5],k=I;return`rgba(${h[0]+(n[0]-h[0])*k|0},${h[1]+(n[1]-h[1])*k|0},${h[2]+(n[2]-h[2])*k|0},${a})`};
+
+/* ---------- precomputed shapes ---------- */
+const HARMO=[];for(let t=0;t<120;t+=.04){const e1=Math.exp(-.012*t),e2=Math.exp(-.016*t);HARMO.push([e1*Math.cos(2*t)+e2*Math.cos(3.006*t),e1*Math.sin(2.003*t)-e2*Math.sin(3*t)].map(v=>v*.5))}
+let KOCH=[0,1,2].map(i=>{const a=-Math.PI/2+i*TAU/3;return[Math.cos(a),Math.sin(a)]});KOCH.push(KOCH[0]);
+for(let l=0;l<3;l++){const Q=[];for(let i=0;i<KOCH.length-1;i++){const[a,b]=[KOCH[i],KOCH[i+1]],dx=b[0]-a[0],dy=b[1]-a[1],k=Math.sqrt(3)/6;Q.push(a,[a[0]+dx/3,a[1]+dy/3],[a[0]+dx/2+dy*k,a[1]+dy/2-dx*k],[a[0]+dx*2/3,a[1]+dy*2/3])}Q.push(KOCH[KOCH.length-1]);KOCH=Q}
+const TREE=[];{const g=(x,y,a,l,d)=>{if(d>6||l<.03)return;const x2=x+Math.cos(a)*l,y2=y+Math.sin(a)*l;TREE.push([x,y,x2,y2,d]);g(x2,y2,a+(rnd()-.5)*.4,l*.78,d+1);if(rnd()<.6)g(x2,y2,a+(rnd()<.5?-1:1)*(.6+rnd()*.4),l*.6,d+1)};for(let i=0;i<6;i++){const a=i/6*TAU;g(0,0,a,.28,0)}}
+const LOR=[];{let p=[.1,0,0];for(let i=0;i<5200;i++){const[x,y,z]=p,h=.006;p=[x+10*(y-x)*h,y+(x*(28-z)-y)*h,z+(x*y-8/3*z)*h];if(i>200&&i%2===0)LOR.push([p[0]/22,(p[2]-25)/22])}}
+
+/* ---------- motif families ---------- */
+const FAM=[
+ /* ring with its turning point */ (g,o,t,a)=>{g.strokeStyle=col(o.ci,.35*a);g.lineWidth=.03;g.beginPath();g.arc(0,0,1,0,TAU);g.stroke();const p=t*o.w;g.lineCap='round';for(let k=0;k<10;k++){g.strokeStyle=col(o.ci+1,a*(1-k/10));g.lineWidth=.09;g.beginPath();g.arc(0,0,1,p-(k+1)*.12,p-k*.12);g.stroke()}g.fillStyle=col(o.ci+1,a);g.beginPath();g.arc(Math.cos(p),Math.sin(p),.14,0,TAU);g.fill()},
+ /* spinor hands: inner at half speed */ (g,o,t,a)=>{const p=t*o.w;for(let j=0;j<3;j++){const r=1-j*.28,q=p/Math.pow(2,j),sg=Math.cos(p/Math.pow(2,j+1));g.strokeStyle=col(sg>=0?o.ci:2,a);g.lineWidth=.07;g.lineCap='round';g.beginPath();g.moveTo(0,0);g.lineTo(Math.cos(q)*r,Math.sin(q)*r);g.stroke();g.strokeStyle=col(4,.2*a);g.lineWidth=.02;g.beginPath();g.arc(0,0,r,0,TAU);g.stroke()}},
+ /* lissajous knot */ (g,o,t,a)=>{const A=o.k1,Bb=o.k2,d=t*.3;g.strokeStyle=col(o.ci,a);g.lineWidth=.05;g.beginPath();for(let i=0;i<=200;i++){const th=i/200*TAU;g.lineTo(Math.sin(A*th+d),Math.sin(Bb*th))}g.stroke()},
+ /* harmonograph rosette */ (g,o,t,a)=>{g.strokeStyle=col(o.ci,.7*a);g.lineWidth=.025;g.beginPath();const n=Math.floor(HARMO.length*(.4+.6*(.5+.5*Math.sin(t*.4+o.ph))));for(let i=0;i<n;i+=2)g.lineTo(HARMO[i][0]*1.8,HARMO[i][1]*1.8);g.stroke()},
+ /* golden-angle seeds */ (g,o,t,a)=>{const N=90,GA=2.39996;for(let i=1;i<N;i++){const r=Math.sqrt(i/N),th=i*GA;g.fillStyle=col(o.ci+(i%13===0?1:0),a*(.4+.6*r));g.beginPath();g.arc(Math.cos(th)*r,Math.sin(th)*r,.045,0,TAU);g.fill()}},
+ /* koch snowflake */ (g,o,t,a)=>{g.strokeStyle=col(o.ci,a);g.lineWidth=.035;g.beginPath();KOCH.forEach((p,i)=>i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1]));g.closePath();g.stroke();g.fillStyle=col(o.ci,.08*a);g.fill()},
+ /* crystal branches */ (g,o,t,a)=>{const n=Math.floor(TREE.length*(.5+.5*Math.sin(t*.5+o.ph)**2));g.lineCap='round';for(let i=0;i<n;i++){const[x,y,x2,y2,d]=TREE[i];g.strokeStyle=col(o.ci+(d>3?1:0),a*(1-d*.08));g.lineWidth=.06-d*.007;g.beginPath();g.moveTo(x,y);g.lineTo(x2,y2);g.stroke()}},
+ /* linked circles, Hopf-like */ (g,o,t,a)=>{for(let k=0;k<6;k++){const ang=k/6*Math.PI+t*.2;g.strokeStyle=col(o.ci+k,a*.85);g.lineWidth=.035;g.beginPath();g.ellipse(Math.cos(ang)*.35,Math.sin(ang)*.35,.62,.24,ang+Math.PI/2,0,TAU);g.stroke()}},
+ /* moiré gratings */ (g,o,t,a)=>{g.save();g.beginPath();g.arc(0,0,1,0,TAU);g.clip();for(const[r,c] of [[0,o.ci],[.12+.08*Math.sin(t*.5),o.ci+1]]){g.save();g.rotate(r);g.strokeStyle=col(c,.6*a);g.lineWidth=.04;for(let i=-12;i<=12;i++){g.beginPath();g.moveTo(i*.085,-1);g.lineTo(i*.085,1);g.stroke()}g.restore()}g.restore()},
+ /* ≋ waves */ (g,o,t,a)=>{g.lineCap='round';for(let j=0;j<3;j++){g.strokeStyle=col(o.ci+j,a);g.lineWidth=.09;g.beginPath();for(let s=0;s<=30;s++){const u=s/30,x=-1+2*u,y=(j-1)*.42+Math.sin(u*TAU*1.5-t*1.5)*.15;s?g.lineTo(x,y):g.moveTo(x,y)}g.stroke()}},
+ /* butterfly attractor */ (g,o,t,a)=>{const n=Math.floor(LOR.length*(.3+.7*(.5+.5*Math.sin(t*.3+o.ph))));g.strokeStyle=col(o.ci,.75*a);g.lineWidth=.022;g.beginPath();for(let i=0;i<n;i++)g.lineTo(LOR[i][0]*1.1,LOR[i][1]*1.1);g.stroke()},
+ /* record groove */ (g,o,t,a)=>{g.strokeStyle=col(o.ci,.75*a);g.lineWidth=.03;g.beginPath();for(let th=0;th<TAU*7;th+=.1){const r=1-th/(TAU*7)*.7;g.lineTo(Math.cos(th+t*o.w)*r,Math.sin(th+t*o.w)*r)}g.stroke();g.fillStyle=col(2,.8*a);g.beginPath();g.arc(0,0,.26,0,TAU);g.fill()}
+];
+const NF=FAM.length;
+
+/* ---------- the object cell ---------- */
+let NCUR=8,NNEXT=8,nFade=1,nTimer=0;
+let objs=[],rot=0,rotV=.06,lastT=performance.now()/1000,T=0,started=false,touched=false;
+function spawn(f,x,y,big){const r=R*(.08+rnd()*.45),a=rnd()*Math.PI/Math.max(NCUR,NNEXT)*.95;objs.push({f,x:x??Math.cos(a)*r,y:y??Math.sin(a)*r,vx:0,vy:0,sz:R*(big?.07+rnd()*.05:.03+rnd()*.06),sp:rnd()*TAU,spv:(rnd()-.5)*.6,ci:Math.floor(rnd()*5),w:.5+rnd()*1.2,k1:1+Math.floor(rnd()*4),k2:1+Math.floor(rnd()*4),ph:rnd()*TAU,life:0,max:14+rnd()*24,born:T})}
+function weights(t){const F=.5+.5*Math.sin(t*TAU/47),w=[];let s=0;for(let f=0;f<NF;f++){const v=Math.pow(clamp(.5+.6*n1(f*2.3,t*.05),.02,1),1+6*F);w.push(v);s+=v}return w.map(v=>v/s)}
+function pick(w){let r=rnd(),a=0;for(let i=0;i<w.length;i++){a+=w[i];if(r<a)return i}return w.length-1}
+for(let i=0;i<22;i++)spawn(Math.floor(rnd()*NF));
+
+/* ---------- audio ---------- */
+const A={ctx:null};
+function ainit(){try{const X=new (window.AudioContext||window.webkitAudioContext)();A.ctx=X;A.master=X.createGain();A.master.gain.value=.75;const comp=X.createDynamicsCompressor();comp.threshold.value=-14;A.master.connect(comp);comp.connect(X.destination);
+  const n=Math.floor(X.sampleRate*3.5),ir=X.createBuffer(2,n,X.sampleRate);for(let ch=0;ch<2;ch++){const d=ir.getChannelData(ch);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/n,2.6)}A.rev=X.createConvolver();A.rev.buffer=ir;const rg=X.createGain();rg.gain.value=.55;A.rev.connect(rg);rg.connect(A.master);
+  A.send=(node,wet)=>{node.connect(A.master);const s=X.createGain();s.gain.value=wet;node.connect(s);s.connect(A.rev)};
+  A.parts=[];for(let k=1;k<=10;k++){const o=X.createOscillator(),g=X.createGain();o.frequency.value=73.42*k;o.detune.value=(k%3-1)*4;g.gain.value=0;o.connect(g);A.send(g,.6);o.start();A.parts.push(g)}
+  const nb=X.createBuffer(1,X.sampleRate*2,X.sampleRate),nd=nb.getChannelData(0);for(let i=0;i<nd.length;i++)nd[i]=Math.random()*2-1;const s=X.createBufferSource();s.buffer=nb;s.loop=true;A.bp=X.createBiquadFilter();A.bp.type='bandpass';A.bp.Q.value=2;A.bp.frequency.value=900;A.wind=X.createGain();A.wind.gain.value=0;s.connect(A.bp);A.bp.connect(A.wind);A.send(A.wind,.5);s.start()}catch(e){A.ctx=null}}
+const PENTA=[146.83,164.81,185,220,246.94,293.66,329.63,369.99,440,493.88,587.33,659.25,739.99,880,987.77,1174.66];
+function tone(f,d,v,type='sine',wet=.6,delay=0){const X=A.ctx;if(!X)return;const t=X.currentTime+.02+delay,o=X.createOscillator(),g=X.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(v,t+.01);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g);A.send(g,wet);o.start(t);o.stop(t+d+.05)}
+const set=(p,v,tau)=>{if(A.ctx)p.setTargetAtTime(v,A.ctx.currentTime,tau)};
+const MOT=[[0,2,4],[5,7,6],[3,8,5,9],[4,6,8,6],[2,5,8,11],[9,7,5],[6,9,12],[3,7,10,7],[5,6,5,6],[8,5,8,5],[2,9,4,11],[1,5,3,7]];
+
+/* ---------- input: turn the tube, drop shapes ---------- */
+let drag=null;
+const ang=(e)=>Math.atan2(e.clientY-H/2,e.clientX-W/2);
+cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);if(!A.ctx)ainit();if(A.ctx&&A.ctx.state!=='running')A.ctx.resume();started=true;touched=true;drag={a:ang(e),t:performance.now(),x:e.clientX,y:e.clientY,moved:0,v:0}});
+cv.addEventListener('pointermove',e=>{if(!drag)return;const a=ang(e),d=Math.atan2(Math.sin(a-drag.a),Math.cos(a-drag.a)),now=performance.now(),dt=Math.max(8,now-drag.t)/1000;rot+=d;drag.v=d/dt;drag.a=a;drag.t=now;drag.moved+=Math.abs(d)+Math.hypot(e.clientX-drag.x,e.clientY-drag.y)*.002;drag.x=e.clientX;drag.y=e.clientY});
+function endDrag(e){if(!drag)return;if(drag.moved<.05){tap(e.clientX,e.clientY)}else rotV=clamp(drag.v,-4,4);drag=null}
+cv.addEventListener('pointerup',endDrag);cv.addEventListener('pointercancel',()=>drag=null);
+let ripples=[];
+function tap(sx,sy){const dx=sx-W/2,dy=sy-H/2;let r=Math.hypot(dx,dy),a=Math.atan2(dy,dx)-rot,band=bandRot(r);a=Math.atan2(dy,dx)-band;const wa=Math.PI/NCUR;a=mod(a,2*wa);if(a>wa)a=2*wa-a;a=a/wa*Math.min(wa,Math.PI/Math.max(NCUR,NNEXT)*.95);
+  const x=Math.cos(a)*r,y=Math.sin(a)*r,w=weights(T),f=pick(w);for(let i=0;i<3;i++)spawn(i?pick(w):f,x+(rnd()-.5)*R*.05,y+(rnd()-.5)*R*.05,true);ripples.push({x,y,t:T});
+  if(A.ctx){const base=Math.floor(clamp(10-r/R*10,0,9));[0,2,4].forEach((k,i)=>tone(PENTA[base+k],2.6,.05,'sine',.7,i*.06));tone(PENTA[base]/2,3,.04,'triangle',.5)}}
+
+/* ---------- kaleidoscope ---------- */
+const bandRot=r=>{const k=r<R*.3?2:r<R*.62?1:0;return rot/Math.pow(2,k)};
+function kaleido(n,alpha){const a=Math.PI/n,sw=src.width/KS,sh=src.height/KS;G.globalAlpha=alpha;
+  const bands=[[0,R*.3,2],[R*.3,R*.62,1],[R*.62,R*1.02,0]];
+  for(const[r0,r1,k] of bands){const br=rot/Math.pow(2,k);G.save();G.translate(W/2,H/2);G.beginPath();G.arc(0,0,r1,0,TAU);if(r0>0)G.arc(0,0,r0,0,TAU,true);G.clip();G.rotate(br);
+    for(let i=0;i<2*n;i++){G.save();if(i%2){G.rotate((i+1)*a);G.scale(1,-1)}else G.rotate(i*a);G.beginPath();G.moveTo(0,0);G.arc(0,0,r1+2,-.002,a+.002);G.closePath();G.clip();G.drawImage(src,0,0,sw,sh);G.restore()}
+    G.restore()}
+  G.globalAlpha=1}
+
+/* ---------- frame ---------- */
+let lastTurn=0,lastDom=-1;
+function frame(ts){const now=ts/1000,dt=Math.min(.05,now-lastT);lastT=now;T+=dt*(RM?.4:1);
+  I=sm(.08,.92,.5-.5*Math.cos(T*TAU/150));
+  if(!drag){rotV+=(.06*(RM?.4:1)-rotV)*(1-Math.exp(-.6*dt));rot+=rotV*dt}
+  const w=weights(T);
+  const target=Math.round(14+16*I);if(objs.length<target&&rnd()<.25)spawn(pick(w));
+  const gx=Math.sin(rot)*R*.05,gy=Math.cos(rot)*R*.05,am=Math.PI/Math.max(NCUR,NNEXT)*.97,Rm=R*.97;
+  for(const o of objs){o.life+=dt;o.vx+=(gx+n1(o.ph,T*.4)*R*.09)*dt;o.vy+=(gy+n1(o.ph+5,T*.4)*R*.09)*dt;o.vx*=1-1.4*dt;o.vy*=1-1.4*dt;o.x+=o.vx*dt;o.y+=o.vy*dt;o.sp+=o.spv*dt;
+    let r=Math.hypot(o.x,o.y),a=Math.atan2(o.y,o.x);
+    if(a<0){o.y=-o.y;o.vy=Math.abs(o.vy)}
+    a=Math.atan2(o.y,o.x);if(a>am){const nx=-Math.sin(am),ny=Math.cos(am),dn=o.x*nx+o.y*ny;o.x-=2*dn*nx;o.y-=2*dn*ny;const vn=o.vx*nx+o.vy*ny;if(vn>0){o.vx-=2*vn*nx;o.vy-=2*vn*ny}}
+    r=Math.hypot(o.x,o.y);if(r>Rm){o.x*=Rm/r;o.y*=Rm/r;const ux=o.x/Rm,uy=o.y/Rm,vr=o.vx*ux+o.vy*uy;if(vr>0){o.vx-=2*vr*ux;o.vy-=2*vr*uy}}if(r<R*.02){o.x+=R*.01}}
+  objs=objs.filter(o=>o.life<o.max);
+  /* draw the object cell */
+  S.setTransform(1,0,0,1,0,0);S.clearRect(0,0,src.width,src.height);S.setTransform(KS,0,0,KS,0,0);S.globalCompositeOperation=I>.72?'lighter':'source-over';
+  for(const o of objs){const a=Math.min(1,o.life/2,(o.max-o.life)/3)*clamp(w[o.f]*NF*.9,.12,1.4)*(.5+.25*I);if(a<=.01)continue;S.save();S.translate(o.x,o.y);S.rotate(o.sp);S.scale(o.sz,o.sz);FAM[o.f](S,o,T,clamp(a,0,1));S.restore()}
+  ripples=ripples.filter(p=>T-p.t<2.5);for(const p of ripples){const k=(T-p.t)/2.5;S.strokeStyle=col(4,(1-k)*.9);S.lineWidth=3+6*I;S.beginPath();S.arc(p.x,p.y,R*(.02+k*.25),0,TAU);S.stroke()}
+  S.globalCompositeOperation='source-over';
+  /* feedback swirl, then mirrors */
+  G.setTransform(1,0,0,1,0,0);B.setTransform(1,0,0,1,0,0);B.clearRect(0,0,buf.width,buf.height);B.drawImage(cv,0,0);
+  G.fillStyle=`rgb(${7+10*I|0},${6+3*I|0},${11+12*I|0})`;G.fillRect(0,0,cv.width,cv.height);
+  const fb=(RM?.5:.68)+.14*I,zs=1.006+.012*I+Math.abs(rotV)*.004;G.save();G.translate(cv.width/2,cv.height/2);G.rotate(.0025+rotV*.01);G.scale(zs,zs);G.globalAlpha=fb;G.drawImage(buf,-cv.width/2,-cv.height/2);G.restore();G.globalAlpha=1;
+  G.setTransform(DPR,0,0,DPR,0,0);G.globalCompositeOperation=I>.6?'screen':'source-over';
+  nTimer+=dt;if(nTimer>38&&nFade>=1){nTimer=0;NNEXT=[6,8,10,12][Math.floor(rnd()*4)];if(NNEXT!==NCUR)nFade=0}
+  if(nFade<1){nFade=Math.min(1,nFade+dt/4);kaleido(NCUR,1-nFade);kaleido(NNEXT,nFade);if(nFade>=1)NCUR=NNEXT}else kaleido(NCUR,1);
+  G.globalCompositeOperation='source-over';
+  if(!touched){const k=(T*.6)%1;G.strokeStyle=`rgba(239,231,218,${.5*(1-k)})`;G.lineWidth=2;G.beginPath();G.arc(W/2,H/2,14+k*40,0,TAU);G.stroke();G.fillStyle='rgba(239,231,218,.7)';G.beginPath();G.arc(W/2,H/2,5,0,TAU);G.fill()}
+  /* score */
+  if(A.ctx&&started){A.parts.forEach((g,i)=>{const k=i+1;set(g.gain,(k===1?.05:.03/Math.pow(k,.5))*clamp(1.5+I*9-(k-1),0,1),1.5)});set(A.wind.gain,.004+.05*Math.min(1,Math.abs(rotV)/2)+.01*I,.3);set(A.bp.frequency,500+1200*I+300*Math.min(2,Math.abs(rotV)),.4);
+    const turns=Math.floor(rot/TAU);if(turns!==lastTurn){if(mod(turns,2))(tone(622.25,2.4,.04),tone(587.33,2.4,.03));else(tone(587.33,2.8,.05),tone(440,2.8,.03));lastTurn=turns}
+    let dom=0;for(let f=1;f<NF;f++)if(w[f]>w[dom])dom=f;if(dom!==lastDom&&w[dom]>.2){MOT[dom].forEach((ni,i)=>tone(PENTA[ni+2],1.8,.035,'triangle',.6,i*.32));lastDom=dom}}
+  requestAnimationFrame(frame)}
+requestAnimationFrame(frame);
+document.addEventListener('visibilitychange',()=>{if(!A.ctx)return;document.hidden?A.ctx.suspend():A.ctx.resume()});
+}
+</script>
+</body>
+</html>
