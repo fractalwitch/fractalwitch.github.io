@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>The Second Turn</title>
+<meta name="claude:search" content="An eight-minute generative film rendered live in the browser about spinors, fractals and order emerging from noise: the belt trick, a Möbius strip, the Bloch sphere, the Hopf fibration, the Koch snowflake, chaos-game triangles, a fern, the Lorenz attractor, symmetry breaking, a self-organising flock, magnets at their critical point, crystals precipitating from a solution, and a glyph condensing out of noise. Night palette with turquoise, gold, vermilion and pink light, captions and a synthesized score. One tap to begin, no controls.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=Instrument+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE occasion, hushed, a planetarium at night
+   IDEA the sequel reel: turns that must be made twice, shapes inside shapes, order condensing out of noise
+   PICTURE full-screen live canvas, one figure per scene, subtitles low
+   COLOUR night ground #0a0910, warm ink; turquoise, gold, vermilion, pink light
+   TYPE Syne for the poetic line, Instrument Sans for the plain one
+   LAYOUT figure in the upper two thirds, captions bottom-left over a soft scrim */
+:root{color-scheme:dark}
+html,body{height:100%;margin:0;background:#0a0910;overflow:hidden;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+#cv{position:fixed;inset:0;width:100%;height:100%;display:block;cursor:pointer}
+#scrim{position:fixed;left:0;right:0;bottom:0;height:38vh;background:linear-gradient(rgba(10,9,16,0),rgba(10,9,16,.88) 62%);pointer-events:none}
+#cap{position:fixed;left:max(20px,5vw,env(safe-area-inset-left));right:max(20px,5vw,env(safe-area-inset-right));bottom:max(30px,calc(env(safe-area-inset-bottom) + 18px));max-width:680px;opacity:0;transition:opacity .7s ease;pointer-events:none}
+#cap.on{opacity:1}
+.po{font:700 clamp(24px,4.2vw,40px)/1.1 Syne,system-ui,sans-serif;letter-spacing:-.02em;margin:0 0 10px;color:#efe7da;text-wrap:balance}
+.po:empty{display:none}
+.pl{font:400 clamp(15px,1.5vw,17px)/1.5 "Instrument Sans",system-ui,sans-serif;color:#cfc6bc;margin:0;max-width:60ch;text-wrap:pretty}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="cv" aria-label="Generative film about spinors, fractals and emergence"></canvas>
+<div id="scrim"></div>
+<div id="cap" class="on" role="status" aria-live="polite"><p class="po" id="po"></p><p class="pl" id="pl">Tap anywhere to begin. Sound on.</p></div>
+<script>
+{
+/* ================= basics ================= */
+const TAU=Math.PI*2,cv=document.getElementById('cv'),G=cv.getContext('2d');
+let W=1,H=1,DPR=1;
+function resize(){DPR=Math.min(2,window.devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR)}
+resize();addEventListener('resize',resize);
+const COL={ink:'239,231,218',tq:'54,201,180',gd:'244,195,79',vm:'255,91,58',rs:'255,158,196',dim:'120,112,130',deep:'18,60,70'};
+const c=(k,a)=>`rgba(${COL[k]},${a})`;
+const clamp=(v,a,b)=>v<a?a:v>b?b:v,mod=(a,m)=>((a%m)+m)%m;
+const sm=(e0,e1,x)=>{const t=clamp((x-e0)/(e1-e0),0,1);return t*t*(3-2*t)};
+let seed=7;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
+function L(){const port=H>W*1.05;return port?{x:W/2,y:H*.36,s:Math.min(W*.44,H*.27),port,gut:Math.max(16,W*.05)}:{x:W/2,y:H*.42,s:Math.min(W*.3,H*.33),port,gut:Math.max(20,W*.05)}}
+const bg=()=>{G.fillStyle='#0a0910';G.fillRect(0,0,W,H)};
+function dot(x,y,r,k,a=1){G.fillStyle=c(k,a);G.beginPath();G.arc(x,y,r,0,TAU);G.fill()}
+function glow(x,y,r,k,a=.8){const gr=G.createRadialGradient(x,y,0,x,y,r);gr.addColorStop(0,c(k,a));gr.addColorStop(1,c(k,0));G.fillStyle=gr;G.beginPath();G.arc(x,y,r,0,TAU);G.fill()}
+function ring(x,y,r,k,a,w=1){G.strokeStyle=c(k,a);G.lineWidth=w;G.beginPath();G.arc(x,y,r,0,TAU);G.stroke()}
+function line(x1,y1,x2,y2,k,a,w=1,dash){G.strokeStyle=c(k,a);G.lineWidth=w;if(dash)G.setLineDash(dash);G.beginPath();G.moveTo(x1,y1);G.lineTo(x2,y2);G.stroke();if(dash)G.setLineDash([])}
+function label(t,x,y,a=.75,size=15){G.fillStyle=c('ink',a);G.font=`700 ${size}px Syne,system-ui,sans-serif`;G.textAlign='center';G.textBaseline='middle';G.fillText(t,x,y)}
+function waves(cx,cy,w,amp,gap,phs,cols,lw=3,al=.9){G.lineWidth=lw;G.lineCap='round';for(let j=0;j<3;j++){const y0=cy+(j-1)*gap;G.strokeStyle=c(cols[j],al);G.beginPath();for(let s=0;s<=40;s++){const u=s/40,x=cx-w/2+u*w,y=y0+Math.sin(u*TAU*1.5-phs[j]*2)*amp;s?G.lineTo(x,y):G.moveTo(x,y)}G.stroke()}}
+function layer(o,key){const w=Math.round(W*DPR),h=Math.round(H*DPR);let l=o[key];if(!l||l.width!==w||l.height!==h){l=document.createElement('canvas');l.width=w;l.height=h;o[key]=l;l.g=l.getContext('2d');l.g.setTransform(DPR,0,0,DPR,0,0);l.fresh=true}else l.fresh=false;return l}
+function small(o,cols,rows){if(!o.fc||o.fc.width!==cols||o.fc.height!==rows){o.fc=document.createElement('canvas');o.fc.width=cols;o.fc.height=rows;o.fx=o.fc.getContext('2d');o.im=o.fx.createImageData(cols,rows);return true}return false}
+const CY=[[54,201,180],[244,195,79],[255,91,58],[255,158,196]];
+function cyc(h,a){h=mod(h,1)*4;const i=Math.floor(h),f=h-i,p=CY[i],q=CY[(i+1)%4];return`rgba(${p[0]+(q[0]-p[0])*f|0},${p[1]+(q[1]-p[1])*f|0},${p[2]+(q[2]-p[2])*f|0},${a})`}
+const LUT=new Uint8Array(256*3);{const st=[[0,[18,60,70]],[.35,[54,201,180]],[.7,[244,195,79]],[1,[255,91,58]]];for(let i=0;i<256;i++){const t=i/255;let j=0;while(j<st.length-2&&t>st[j+1][0])j++;const[a0,c0]=st[j],[a1,c1]=st[j+1],f=clamp((t-a0)/(a1-a0),0,1);for(let k=0;k<3;k++)LUT[i*3+k]=Math.round(c0[k]+(c1[k]-c0[k])*f)}}
+const PENTA=[146.83,164.81,185,220,246.94,293.66,329.63,369.99,440,493.88,587.33,659.25,739.99,880];
+/* 3D camera: y up; returned depth z: negative is nearer */
+function cam(yaw,pitch,sc,cx,cy){const a=Math.cos(yaw),b=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
+  const v=(X,Y,Z)=>{const x1=X*a+Z*b,z1=-X*b+Z*a;return[x1,Y*cp+z1*sp,-Y*sp+z1*cp]};
+  const p=(X,Y,Z)=>{const r=v(X,Y,Z),f=1/(1+r[2]*.1);return[cx+r[0]*sc*f,cy-r[1]*sc*f,r[2]]};return{v,p}}
+const LV=(()=>{const l=[-.4,.6,-.7],n=Math.hypot(...l);return l.map(x=>x/n)})();
+const shade=n=>.35+.65*Math.abs(n[0]*LV[0]+n[1]*LV[1]+n[2]*LV[2]);
+function qrot(q,v){const[w,x,y,z]=q,tx=2*(y*v[2]-z*v[1]),ty=2*(z*v[0]-x*v[2]),tz=2*(x*v[1]-y*v[0]);return[v[0]+w*tx+(y*tz-z*ty),v[1]+w*ty+(z*tx-x*tz),v[2]+w*tz+(x*ty-y*tx)]}
+function quad(pts,fill){G.fillStyle=fill;G.beginPath();G.moveTo(pts[0][0],pts[0][1]);for(let i=1;i<pts.length;i++)G.lineTo(pts[i][0],pts[i][1]);G.closePath();G.fill()}
+const rgbS=(rgb,k,a)=>`rgba(${rgb[0]*k|0},${rgb[1]*k|0},${rgb[2]*k|0},${a})`;
+
+/* ================= audio ================= */
+const A={ctx:null};let bus=null;
+function ainit(){try{const X=new (window.AudioContext||window.webkitAudioContext)();A.ctx=X;A.master=X.createGain();A.master.gain.value=.8;
+  const comp=X.createDynamicsCompressor();comp.threshold.value=-14;A.master.connect(comp);comp.connect(X.destination);
+  const n=Math.floor(X.sampleRate*3),ir=X.createBuffer(2,n,X.sampleRate);for(let ch=0;ch<2;ch++){const d=ir.getChannelData(ch);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/n,3)}
+  A.rev=X.createConvolver();A.rev.buffer=ir;const rg=X.createGain();rg.gain.value=.45;A.rev.connect(rg);rg.connect(A.master);
+  const nb=X.createBuffer(1,X.sampleRate*2,X.sampleRate),nd=nb.getChannelData(0);for(let i=0;i<nd.length;i++)nd[i]=Math.random()*2-1;A.noise=nb}catch(e){A.ctx=null}}
+function send(node,dst,wet){node.connect(dst);if(wet&&A.rev){const s=A.ctx.createGain();s.gain.value=wet;node.connect(s);s.connect(A.rev)}}
+function tone(dst,t,f,d,v=.08,type='sine',a=.01,wet=.3){const X=A.ctx;if(!X||!dst||v<.001)return;const o=X.createOscillator(),gn=X.createGain();o.type=type;o.frequency.value=f;
+  gn.gain.setValueAtTime(.0001,t);gn.gain.exponentialRampToValueAtTime(v,t+a);gn.gain.exponentialRampToValueAtTime(.0001,t+a+d);o.connect(gn);send(gn,dst,wet);o.start(t);o.stop(t+a+d+.05)}
+function pad(dst,t,f,d,v=.05,a=2,type='sine',wet=.5){const X=A.ctx;if(!X||!dst)return null;const o=X.createOscillator(),gn=X.createGain();o.type=type;o.frequency.value=f;
+  const aa=Math.min(a,d*.4),r=Math.min(2.5,d*.4);gn.gain.setValueAtTime(0,t);gn.gain.linearRampToValueAtTime(v,t+aa);gn.gain.setValueAtTime(v,t+d-r);gn.gain.linearRampToValueAtTime(0,t+d);
+  o.connect(gn);send(gn,dst,wet);o.start(t);o.stop(t+d+.05);return o}
+function nz(dst,t,v,type,f,q,d,wet=0){const X=A.ctx;if(!X||!dst||v<.001)return;const s=X.createBufferSource(),fl=X.createBiquadFilter(),gn=X.createGain();s.buffer=A.noise;fl.type=type;fl.frequency.value=f;fl.Q.value=q;
+  gn.gain.setValueAtTime(.0001,t);gn.gain.exponentialRampToValueAtTime(v,t+.002);gn.gain.exponentialRampToValueAtTime(.0001,t+d);s.connect(fl);fl.connect(gn);send(gn,dst,wet);s.start(t,Math.random()*1.5);s.stop(t+d+.05)}
+const pluck=(dst,t,f,v=.07,wet=.45)=>tone(dst,t,f,1.4,v,'triangle',.004,wet);
+const tense=(b,t)=>{tone(b,t,622.25,2.2,.05,'sine',.01,.6);tone(b,t,587.33,2.2,.035,'sine',.01,.6)};
+const home=(b,t)=>{tone(b,t,587.33,2.6,.06,'sine',.01,.6);tone(b,t,440,2.6,.035,'sine',.01,.6)};
+function live(dst,t,d,f,type='sine'){const X=A.ctx;if(!X||!dst)return null;const o=X.createOscillator(),gn=X.createGain();o.type=type;o.frequency.value=f;gn.gain.value=0;o.connect(gn);send(gn,dst,.4);o.start(t);o.stop(t+d);return{o,g:gn}}
+const set=(p,v,tau=.05)=>{if(A.ctx&&p)p.setTargetAtTime(v,A.ctx.currentTime,tau)};
+function newBus(t,d){const X=A.ctx,b=X.createGain();b.gain.setValueAtTime(0,t);b.gain.linearRampToValueAtTime(1,t+.8);b.gain.setValueAtTime(1,t+d-1.3);b.gain.linearRampToValueAtTime(0,t+d);b.connect(A.master);return b}
+const anow=()=>A.ctx.currentTime;
+
+/* turning point with its half-speed spinor */
+function turner(u,al,spin){const{x,y,s}=L(),R=s*.8,a=u/4*TAU-Math.PI/2,px=x+Math.cos(a)*R,py=y+Math.sin(a)*R;
+  ring(x,y,R,'ink',.16*al);G.lineCap='round';for(let k=0;k<40;k++){G.strokeStyle=c('gd',.8*(1-k/40)*al);G.lineWidth=3;G.beginPath();G.arc(x,y,R,a-(k+1)*.06,a-k*.06);G.stroke()}
+  glow(px,py,30,'gd',.7*al);dot(px,py,6,'gd',al);
+  if(spin>0){const r2=R*.42,b=u/8*TAU-Math.PI/2,sg=Math.cos(u/8*TAU),bx=x+Math.cos(b)*r2,by=y+Math.sin(b)*r2,k=sg>=0?'gd':'vm';
+    ring(x,y,r2,'ink',.14*spin*al);line(x,y,bx,by,k,.7*spin*al,2);glow(bx,by,20,k,.7*spin*al);dot(bx,by,4.5,k,spin*al)}}
+
+/* ================= scenes ================= */
+const S=[];
+
+/* 0 · opening */
+S.push({dur:22,cap:[[1.4,10.5,'Something turns, and comes back.','In the last film every circle returned home after one full lap.'],[11.2,21,'But some things keep count.','This film is about turns that must be made twice, shapes that repeat inside themselves, and order that appears out of noise.']],
+  snd(t,b){pad(b,t,146.83,22,.06,4);pad(b,t+11,220,11,.025,3);for(let k=1;k<6;k++)(k%2&&k>2?tense:home)(b,t+k*4)},
+  draw(u){bg();turner(u,1,sm(11,13.5,u))}});
+
+/* 1 · the belt trick */
+S.push({dur:42,cap:[[1.2,12,'Turn the cube once, and the ribbon keeps a twist.','A ribbon ties a cube to a wall. One full turn of the cube, 360°, leaves the ribbon twisted, and no amount of moving the ribbon around will undo it.'],[12.6,24.6,'Turn it a second time.','After another 360° the ribbon has two twists. Surely that is worse.'],[25.3,41,'Two turns can be undone. One cannot.','Swing the ribbon around the cube without turning the cube at all, and both twists vanish. Only after 720° does everything truly come home. Things that behave like this are called spinors.']],
+  snd(t,b){pad(b,t,73.42,42,.05,3);pad(b,t,146.83,42,.03,4);for(let i=0;i<20;i++){pluck(b,t+3+i*.5,PENTA[2+i%10],.035);pluck(b,t+17+i*.4,PENTA[3+i%10],.035)}
+    tense(b,t+13);tense(b,t+25);for(let i=0;i<22;i++)pluck(b,t+25.5+i*.5,PENTA[12-(i%11)],.03);[293.66,369.99,440,587.33].forEach(f=>pad(b,t+37,f,5,.035,.4,'sine',.6))},
+  draw(u){bg();const{x,y,s,port}=L(),C=cam(-.55+.12*Math.sin(u*.15),.3,s*(port?.66:.6),x,y);
+    const Th=TAU*sm(3,13,u)+TAU*sm(17,25,u),lam=Math.PI/2*sm(25.5,37,u),N=90,qs=[],pts=[[-1.1,0,0]];
+    for(let i=0;i<=N;i++){const s1=i/N;let q;if(u<25.5){const h=Th*s1/2;q=[Math.cos(h),Math.sin(h),0,0]}else{const ph=TAU*s1,cl=Math.cos(lam),sl=Math.sin(lam);q=[sl*sl+cl*cl*Math.cos(ph),cl*Math.sin(ph),sl*cl*(1-Math.cos(ph)),0]}
+      qs.push(q);if(i>0){const t=qrot(qs[i-1],[1,0,0]),p=pts[i-1];pts.push([p[0]+t[0]*2.2/N,p[1]+t[1]*2.2/N,p[2]+t[2]*2.2/N])}}
+    const wp=[[-1.1,-.42,-.42],[-1.1,.42,-.42],[-1.1,.42,.42],[-1.1,-.42,.42]].map(v=>C.p(...v));quad(wp,'#1d1a25');G.strokeStyle=c('ink',.25);G.lineWidth=1;G.stroke();
+    const hw=.13,F=[];
+    for(let i=0;i<N;i++){const w0=qrot(qs[i],[0,0,hw]),w1=qrot(qs[i+1],[0,0,hw]),p0=pts[i],p1=pts[i+1];
+      const cn=[[p0[0]-w0[0],p0[1]-w0[1],p0[2]-w0[2]],[p0[0]+w0[0],p0[1]+w0[1],p0[2]+w0[2]],[p1[0]+w1[0],p1[1]+w1[1],p1[2]+w1[2]],[p1[0]-w1[0],p1[1]-w1[1],p1[2]-w1[2]]].map(v=>C.p(...v));
+      const n=qrot(qs[i],[0,1,0]),nc=C.v(...n);F.push({cn,z:(cn[0][2]+cn[2][2])/2,front:nc[2]<0,sh:shade(nc)})}
+    F.sort((a,b)=>b.z-a.z);for(const f of F)quad(f.cn,rgbS(f.front?CY[1]:CY[0],f.sh,.95));
+    const cq=qs[N],cp=pts[N],h=.2,faces=[[[1,0,0],CY[2]],[[-1,0,0],CY[2]],[[0,1,0],CY[1]],[[0,-1,0],CY[1]],[[0,0,1],CY[3]],[[0,0,-1],CY[3]]];
+    const fl=faces.map(([n,col])=>{const nn=qrot(cq,n),nc=C.v(...nn),u1=qrot(cq,Math.abs(n[0])?[0,1,0]:[1,0,0]),v1=[nn[1]*u1[2]-nn[2]*u1[1],nn[2]*u1[0]-nn[0]*u1[2],nn[0]*u1[1]-nn[1]*u1[0]];
+      const ctr=[cp[0]+nn[0]*h,cp[1]+nn[1]*h,cp[2]+nn[2]*h],cn=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>C.p(ctr[0]+(u1[0]*a+v1[0]*b)*h,ctr[1]+(u1[1]*a+v1[1]*b)*h,ctr[2]+(u1[2]*a+v1[2]*b)*h));return{cn,vis:nc[2]<0,sh:shade(nc),col}});
+    for(const f of fl)if(f.vis){quad(f.cn,rgbS(f.col,f.sh,1));G.strokeStyle='rgba(10,9,16,.5)';G.lineWidth=1;G.stroke()}
+  }});
+
+/* 2 · Möbius and double cover */
+S.push({dur:38,cap:[[1.2,10.6,'Walk once around a Möbius strip.','The strip has only one side. An arrow carried all the way round comes back pointing the opposite way.'],[11.2,21.5,'Walk around again, and you are home.','Two laps undo the flip. The strip is a picture of what the ribbon was doing.'],[22.2,37,'A spinor turns at half speed.','The outer hand is the object; the inner hand is its spinor. After one turn of the object the spinor has gone halfway and reads as its own opposite. Mathematicians call this a double cover.']],
+  snd(t,b){pad(b,t,110,38,.04,3);pad(b,t,164.81,22,.025,3);tense(b,t+9);home(b,t+17);tense(b,t+28);home(b,t+33);pad(b,t+22,220,16,.025,2)},
+  draw(u){bg();const{x,y,s,port}=L();
+    const mA=1-sm(21,23,u);
+    if(mA>0){const C=cam(u*.12,.55,s*(port?.62:.58),x,y),M=(a,v)=>{const r=1+v*Math.cos(a/2);return[r*Math.cos(a),v*Math.sin(a/2),r*Math.sin(a)]};const F=[],n=110,hw=.38;
+      for(let i=0;i<n;i++){const a0=i/n*TAU,a1=(i+1)/n*TAU,p=[M(a0,-hw),M(a0,hw),M(a1,hw),M(a1,-hw)],cn=p.map(v=>C.p(...v));
+        const e1=[p[1][0]-p[0][0],p[1][1]-p[0][1],p[1][2]-p[0][2]],e2=[p[3][0]-p[0][0],p[3][1]-p[0][1],p[3][2]-p[0][2]],nn=[e1[1]*e2[2]-e1[2]*e2[1],e1[2]*e2[0]-e1[0]*e2[2],e1[0]*e2[1]-e1[1]*e2[0]],l=Math.hypot(...nn)||1,nc=C.v(nn[0]/l,nn[1]/l,nn[2]/l);
+        F.push({cn,z:(cn[0][2]+cn[2][2])/2,front:nc[2]<0,sh:shade(nc)})}
+      F.sort((a,b)=>b.z-a.z);G.globalAlpha=mA;for(const f of F){quad(f.cn,rgbS(f.front?CY[0]:CY[0],f.front?f.sh:f.sh*.45,.95));G.strokeStyle='rgba(10,9,16,.25)';G.lineWidth=.6;G.stroke()}
+      const ua=clamp((u-1)/8,0,2)*TAU,cp=M(ua,0),dv=[Math.cos(ua/2)*Math.cos(ua),Math.sin(ua/2),Math.cos(ua/2)*Math.sin(ua)],tip=[cp[0]+dv[0]*.34,cp[1]+dv[1]*.34,cp[2]+dv[2]*.34],P0=C.p(...cp),P1=C.p(...tip);
+      const g0=C.p(1,0,0),g1=C.p(1.34,0,0);line(g0[0],g0[1],g1[0],g1[1],'ink',.4,2,[3,3]);
+      const lap=Math.floor(clamp((u-1)/8,0,2.001)),k=lap%2?'vm':'gd';line(P0[0],P0[1],P1[0],P1[1],k,1,3.5);glow(P1[0],P1[1],16,k,.8);dot(P1[0],P1[1],4.5,k);dot(P0[0],P0[1],3,'ink',.9);G.globalAlpha=1}
+    const dA=sm(21.5,23.5,u);
+    if(dA>0){const al=TAU*2*sm(23,33,u),R1=s*.85,R2=s*.45,a1=al-Math.PI/2,a2=al/2-Math.PI/2,sg=(1+Math.cos(al/2))/2,k=sg>.5?'gd':'vm';
+      ring(x,y,R1,'ink',.18*dA);ring(x,y,R2,'ink',.18*dA);
+      G.lineCap='round';G.strokeStyle=c('tq',.55*dA);G.lineWidth=3;G.beginPath();G.arc(x,y,R1+8,-Math.PI/2,-Math.PI/2+Math.min(al,TAU));G.stroke();if(al>TAU){G.beginPath();G.arc(x,y,R1+14,-Math.PI/2,-Math.PI/2+al-TAU);G.stroke()}
+      G.strokeStyle=c(k,.55*dA);G.beginPath();G.arc(x,y,R2+8,-Math.PI/2,a2);G.stroke();
+      line(x,y,x+Math.cos(a1)*R1,y+Math.sin(a1)*R1,'tq',.85*dA,2.5);line(x,y,x+Math.cos(a2)*R2,y+Math.sin(a2)*R2,k,.95*dA,3);
+      glow(x+Math.cos(a1)*R1,y+Math.sin(a1)*R1,18,'tq',.7*dA);glow(x+Math.cos(a2)*R2,y+Math.sin(a2)*R2,18,k,.8*dA);dot(x,y,4,'ink',.7*dA)}
+  }});
+
+/* 3 · the Bloch sphere */
+S.push({dur:42,cap:[[1.2,11.8,'A quantum spin lives on a sphere.','North is spin up, south is spin down. Everything in between is a blend of the two, and the arrow shows which blend.'],[12.5,21.6,'Its hidden turn is called phase.','Going round the equator changes how the two parts line up. The dials show each part as a small turning hand.'],[22.3,41,'Rotate it fully: the arrow returns, but the hands are reversed.','After 360° the arrow looks exactly as before, yet both hands point the other way. Only after 720° are they back. The sign is invisible alone, but shows up when two paths meet and interfere.']],
+  init(){this.tr=[]},
+  psi(u){if(u<12){const th=Math.PI/2*sm(1,11,u);return[Math.cos(th/2),0,Math.sin(th/2),0]}
+    if(u<22){const ph=TAU*sm(12.5,21.5,u),r=Math.SQRT1_2;return[r,0,r*Math.cos(ph),r*Math.sin(ph)]}
+    const be=TAU*sm(22.5,31.5,u)+TAU*sm(32,41,u);return[Math.cos(Math.PI/4+be/2),0,Math.sin(Math.PI/4+be/2),0]},
+  snd(t,b){this.o1=live(b,t,42,293.66);this.o2=live(b,t,42,440);pad(b,t,73.42,42,.035,3);tense(b,t+31.6);home(b,t+41)},
+  draw(u){bg();const{x,y,s,port}=L(),R=s*(port?.62:.62),sx=port?x:x-s*.55,sy=port?y-s*.18:y,C=cam(.5+u*.06,.32,R,sx,sy),[ar,ai,br,bi]=this.psi(u);
+    const bx=2*(ar*br+ai*bi),by=2*(ar*bi-ai*br),bz=ar*ar+ai*ai-br*br-bi*bi;
+    if(this.o1){set(this.o1.g.gain,.06*(ar*ar+ai*ai));set(this.o2.g.gain,.06*(br*br+bi*bi))}
+    const circ=(fn,al,k='ink')=>{G.strokeStyle=c(k,al);G.lineWidth=1;G.beginPath();for(let i=0;i<=64;i++){const p=C.p(...fn(i/64*TAU));i?G.lineTo(p[0],p[1]):G.moveTo(p[0],p[1])}G.stroke()};
+    for(let k=1;k<6;k++){const la=-Math.PI/2+k*Math.PI/6;circ(a=>[Math.cos(la)*Math.cos(a),Math.sin(la),Math.cos(la)*Math.sin(a)],k===3?.35:.1)}
+    for(let k=0;k<6;k++){const lo=k/6*Math.PI;circ(a=>[Math.cos(a)*Math.cos(lo),Math.sin(a),Math.cos(a)*Math.sin(lo)],.08)}
+    const np=C.p(0,1.15,0),spp=C.p(0,-1.15,0);line(np[0],np[1],spp[0],spp[1],'ink',.25,1,[3,4]);label('up',np[0],np[1]-12,.7,13);label('down',spp[0],spp[1]+14,.7,13);
+    const tip=C.p(bx,bz,by),o=C.p(0,0,0);this.tr.push(tip);if(this.tr.length>160)this.tr.shift();
+    G.strokeStyle=c('tq',.6);G.lineWidth=2;G.beginPath();this.tr.forEach((p,i)=>i?G.lineTo(p[0],p[1]):G.moveTo(p[0],p[1]));G.stroke();
+    line(o[0],o[1],tip[0],tip[1],'gd',1,3.5);glow(tip[0],tip[1],22,'gd',.85);dot(tip[0],tip[1],5.5,'gd');dot(o[0],o[1],3,'ink',.7);
+    const dr=s*(port?.26:.3),dl=port?[[x-s*.55,y+s*.82],[x+s*.55,y+s*.82]]:[[x+s*.85,y-s*.42],[x+s*.85,y+s*.42]];
+    [[ar,ai,'up','tq'],[br,bi,'down','rs']].forEach(([re,im,lb,k],i)=>{const[cx,cy]=dl[i],amp=Math.hypot(re,im),ex=cx+re*dr,ey=cy-im*dr;ring(cx,cy,dr,'ink',.25,1.2);line(cx-dr,cy,cx+dr,cy,'ink',.08);
+      line(cx,cy,ex,ey,k,.95,3);if(amp>.02){glow(ex,ey,14,k,.8);dot(ex,ey,4,k)}dot(cx,cy,2.5,'ink',.6);label(lb,cx,cy+dr+16,.7,13)});
+  }});
+
+/* 4 · the Hopf fibration */
+const HR=[{th:.45*Math.PI,t0:8,t1:18,n:24,off:0},{th:.27*Math.PI,t0:18,t1:24,n:20,off:.15},{th:.6*Math.PI,t0:24,t1:30,n:28,off:.35}];
+S.push({dur:44,cap:[[1.2,13,'Every point on a sphere hides a circle.','A spinor carries an extra turning, its phase. Gather every phase that belongs to one direction and you get a circle.'],[13.6,29,'Neighbouring circles link like a chain.','Take a ring of directions and their circles weave a doughnut in which every circle links with every other without touching. This is the Hopf fibration.'],[29.6,43,'Space, filled with linked circles.','Each circle is one direction; moving along it changes only the hidden phase. Nested doughnuts of circles can fill the whole of space.']],
+  base(u){const B=[{th:HR[0].th,ph:0,h:0}];HR.forEach((r,ri)=>{const cnt=ri===0?1+Math.floor(23*clamp((u-r.t0)/(r.t1-r.t0),0,1)):u<r.t0?0:1+Math.floor((r.n-1)*clamp((u-r.t0)/(r.t1-r.t0),0,1));
+      for(let j=(ri===0?1:0);j<cnt;j++)B.push({th:r.th,ph:j/r.n*TAU,h:r.off+j/r.n})});return B},
+  snd(t,b){[146.83,220,277.18,329.63].forEach((f,i)=>pad(b,t+i*2,f,44-i*2,.025,4,'sine',.6));HR.forEach((r,ri)=>{for(let j=1;j<r.n;j++)pluck(b,t+r.t0+(r.t1-r.t0)*j/(r.n-1),PENTA[2+(j+ri*3)%11],.03,.6)})},
+  draw(u){bg();const{x,y,s,port,gut}=L(),C=cam(.6+u*.1,.85,s*.36,x,y),B=this.base(u),ps=u*1.1;
+    const fibs=[];for(const bp of B){const c1=Math.cos(bp.th/2),s1=Math.sin(bp.th/2),pts=[];let zs=0;
+      for(let k=0;k<=72;k++){const p=k/72*TAU,x1=c1*Math.cos(p),y1=c1*Math.sin(p),x2=s1*Math.cos(bp.ph+p),y2=s1*Math.sin(bp.ph+p),d=1-y2,X=x1/d,Y=x2/d,Z=y1/d,pr=C.p(X,Y,Z);pr.push(Math.hypot(X,Y,Z));pts.push(pr);zs+=pr[2]}
+      fibs.push({pts,z:zs/73,h:bp.h,bp})}
+    fibs.sort((a,b)=>b.z-a.z);G.lineWidth=1.7;
+    for(const f of fibs){const al=clamp(.55-f.z*.12,.18,.95);G.strokeStyle=cyc(f.h,al);G.beginPath();let pen=false;for(const p of f.pts){if(p[3]>5){pen=false;continue}pen?G.lineTo(p[0],p[1]):G.moveTo(p[0],p[1]);pen=true}G.stroke();
+      const c1=Math.cos(f.bp.th/2),s1=Math.sin(f.bp.th/2),y2=s1*Math.sin(f.bp.ph+ps),d=1-y2,X=c1*Math.cos(ps)/d,Y=s1*Math.cos(f.bp.ph+ps)/d,Z=c1*Math.sin(ps)/d;if(Math.hypot(X,Y,Z)<5){const q=C.p(X,Y,Z);G.fillStyle=cyc(f.h,.95);G.beginPath();G.arc(q[0],q[1],2.6,0,TAU);G.fill()}}
+    const bx=W-gut-40,by=gut+40,br=30,Cb=cam(.6+u*.1,.85,br,bx,by);ring(bx,by,br,'ink',.3);
+    for(const bp of B){const q=Cb.p(Math.sin(bp.th)*Math.cos(bp.ph),Math.cos(bp.th),Math.sin(bp.th)*Math.sin(bp.ph));G.fillStyle=cyc(bp.h,q[2]<0?1:.35);G.beginPath();G.arc(q[0],q[1],2.2,0,TAU);G.fill()}
+  }});
+
+/* 5 · self-similar shapes */
+const FERN=[[0,0,0,.16,0,0,.01],[.85,.04,-.04,.85,0,1.6,.85],[.2,-.26,.23,.22,0,1.6,.07],[-.15,.28,.26,.24,0,.44,.07]];
+S.push({dur:44,cap:[[1.2,13.5,'Repeat one rule on every edge.','Bend each straight line into four smaller ones, then do the same to each of those. The outline grows without end while the shape stays the same size. This is the Koch snowflake.'],[14.2,29.5,'Jump halfway, at random, again and again.','Pick a corner by chance and move halfway toward it. Thousands of random jumps settle into a triangle made of triangles. Chance, obeying a rule, makes order.'],[30.2,43,'A few rules can grow a fern.','Four shrink-and-turn moves, chosen at random, draw a fern in which every leaf is a smaller fern. Living things reuse their own shapes in much the same way.']],
+  init(){this.p=[.3,.2];this.f=[0,0];this.jumps=[];this.cl=true;this.cl2=true},
+  koch(sc,cx,cy,lv,h){let P=[0,1,2].map(i=>{const a=-Math.PI/2+i*TAU/3;return[cx+Math.cos(a)*sc,cy+Math.sin(a)*sc]});P.push(P[0]);
+    for(let l=1;l<=lv;l++){const hh=l===lv?h:1,Q=[];for(let i=0;i<P.length-1;i++){const[a,b]=[P[i],P[i+1]],dx=b[0]-a[0],dy=b[1]-a[1],k=Math.sqrt(3)/6*hh;
+      Q.push(a,[a[0]+dx/3,a[1]+dy/3],[a[0]+dx/2+dy*k,a[1]+dy/2-dx*k],[a[0]+dx*2/3,a[1]+dy*2/3])}Q.push(P[P.length-1]);P=Q}return P},
+  snd(t,b){[293.66,440,587.33,739.99,880,1174.66].forEach((f,i)=>tone(b,t+1+i*2.2,f,2.4,.045,'sine',.01,.6));pad(b,t,146.83,14,.03,2);
+    const V=[293.66,369.99,440];seed=5;for(let i=0;i<18;i++)pluck(b,t+14.5+i*.28,V[Math.floor(rnd()*3)],.04);pad(b,t+19,220,11,.03,3);pad(b,t+19,329.63,11,.02,3);
+    for(let i=0;i<24;i++)pluck(b,t+30+i*.55,PENTA[2+Math.floor(i*1.7)%11],.03,.6);pad(b,t+30,98,14,.035,3)},
+  draw(u){bg();const{x,y,s,port}=L(),sc=s*.9;
+    const kA=1-sm(13.5,15,u);
+    if(kA>0){const lv=clamp(Math.floor((u-1)/2.2),0,5),h=lv?sm(1+lv*2.2,2.2+lv*2.2,u):1,P=this.koch(sc,x,y+sc*.12,lv,h);G.fillStyle=c('tq',.06*kA);G.strokeStyle=c('gd',.95*kA);G.lineWidth=1.6;G.lineJoin='round';G.beginPath();P.forEach((p,i)=>i?G.lineTo(...p):G.moveTo(...p));G.closePath();G.fill();G.stroke()}
+    const cA=sm(14,15.5,u)*(1-sm(29,30.5,u));
+    if(cA>0){const l=layer(this,'ly'),lg=l.g;if(this.cl||l.fresh){lg.clearRect(0,0,W,H);this.cl=false}const V=[0,1,2].map(i=>{const a=-Math.PI/2+i*TAU/3;return[x+Math.cos(a)*sc,y+sc*.12+Math.sin(a)*sc]}),cols=['tq','gd','vm'];
+      const rate=u<19?0:Math.floor(Math.pow(2,clamp((u-19)*1.15,0,11.5)));
+      if(u<19){const due=Math.floor((u-14.5)/.28);while(this.jumps.length<due&&this.jumps.length<20){seed=5+this.jumps.length;const k=this.jumps.length%3===0?0:Math.floor(Math.random()*3),a=[...this.p];this.p=[(this.p[0]+V[k][0])/2,(this.p[1]+V[k][1])/2];this.jumps.push({a,b:[...this.p],k,t:u});lg.fillStyle=c(cols[k],.9);lg.fillRect(this.p[0]-1.5,this.p[1]-1.5,3,3)}}
+      for(let i=0;i<rate;i++){const k=Math.floor(Math.random()*3);this.p=[(this.p[0]+V[k][0])/2,(this.p[1]+V[k][1])/2];lg.fillStyle=c(cols[k],.55);lg.fillRect(this.p[0]-.6,this.p[1]-.6,1.2,1.2)}
+      G.globalAlpha=cA;G.drawImage(l,0,0,W,H);for(const j of this.jumps){const al=Math.max(0,1-(u-j.t)/1.5);if(al>0)line(j.a[0],j.a[1],j.b[0],j.b[1],cols[j.k],.8*al,1.5,[3,3])}
+      V.forEach((v,i)=>{glow(v[0],v[1],16,cols[i],.7);dot(v[0],v[1],4,cols[i])});if(u<20){glow(this.p[0],this.p[1],14,'ink',.8);dot(this.p[0],this.p[1],3,'ink')}G.globalAlpha=1}
+    const fA=sm(29.5,31,u);
+    if(fA>0){const l=layer(this,'l2'),lg=l.g;if(this.cl2||l.fresh){lg.clearRect(0,0,W,H);this.cl2=false}const rate=Math.floor(80+3500*sm(30,40,u)),k=s*(port?.21:.21),oy=y+s*1.05;
+      for(let i=0;i<rate;i++){const r=Math.random();let f=FERN[3],acc=0;for(const ff of FERN){acc+=ff[6];if(r<acc){f=ff;break}}const[px,py]=this.f;this.f=[f[0]*px+f[1]*py+f[4],f[2]*px+f[3]*py+f[5]];
+        const X=x+this.f[0]*k,Y=oy-this.f[1]*k;lg.fillStyle=`rgba(${70+this.f[1]*12|0},${190+this.f[1]*3|0},${150-this.f[1]*6|0},.6)`;lg.fillRect(X-.5,Y-.5,1,1)}
+      G.globalAlpha=fA;G.drawImage(l,0,0,W,H);G.globalAlpha=1}
+  }});
+
+/* 6 · strange attractors */
+const lor=(p,h)=>{const f=([x,y,z])=>[10*(y-x),x*(28-z)-y,x*y-8/3*z],k1=f(p),k2=f(p.map((v,i)=>v+k1[i]*h/2)),k3=f(p.map((v,i)=>v+k2[i]*h/2)),k4=f(p.map((v,i)=>v+k3[i]*h));return p.map((v,i)=>v+h/6*(k1[i]+2*k2[i]+2*k3[i]+k4[i]))};
+S.push({dur:44,cap:[[1.2,13.5,'A path that never repeats, and never leaves.','Three simple rules of motion trace this orbit. It loops around two hollows forever, never crossing its own track, always on the same shape.'],[14.2,27.5,'Two starts, a hair’s width apart.','The gold and turquoise paths begin almost exactly together. For a while they match, then they part completely. Tiny differences grow: this is chaos.'],[28.2,43,'Scatter a thousand, and the shape appears.','Released together, the points spread until they fill the whole form. No single path can be predicted, but the shape they share can. It is a strange attractor, and it is a fractal.']],
+  init(){this.a=[.1,0,0];this.ta=[];this.b=null;this.tb=[];this.cl=null;for(let i=0;i<300;i++)this.a=lor(this.a,.005)},
+  snd(t,b){this.o1=live(b,t,44,220,'triangle');this.o2=live(b,t+14,30,220,'triangle');pad(b,t,73.42,44,.03,3);pad(b,t+28,146.83,16,.03,3)},
+  draw(u){bg();const{x,y,s}=L(),k=s*.026,C=cam(u*.15,.15,k*20,x,y),P=p=>C.p(p[0]/20,(p[2]-25)/20,p[1]/20);
+    const steps=8;for(let i=0;i<steps;i++){this.a=lor(this.a,.005);if(this.b)this.b=lor(this.b,.005)}
+    if(u>=14&&!this.b){this.b=this.a.map((v,i)=>v+(i===0?1e-5:0));this.ta=this.ta.slice(-900)}
+    this.ta.push([...this.a]);if(this.b)this.tb.push([...this.b]);const cap=u<14?7000:900;if(this.ta.length>cap)this.ta.splice(0,this.ta.length-cap);if(this.tb.length>900)this.tb.splice(0,this.tb.length-900);
+    const tA=1-sm(27.5,29.5,u);
+    if(this.o1){set(this.o1.g.gain,.045*tA,.2);set(this.o1.o.frequency,196*Math.pow(2,this.a[0]/24),.03);if(this.b&&this.o2){set(this.o2.g.gain,.04*tA,.2);set(this.o2.o.frequency,196*Math.pow(2,this.b[0]/24),.03)}}
+    const trail=(T,kk)=>{const n=T.length,ch=12;for(let cI=0;cI<ch;cI++){const i0=Math.floor(n*cI/ch),i1=Math.floor(n*(cI+1)/ch);G.strokeStyle=c(kk,(.12+.85*(cI+1)/ch)*tA);G.lineWidth=1.4;G.beginPath();for(let i=i0;i<=Math.min(i1,n-1);i++){const p=P(T[i]);i>i0?G.lineTo(p[0],p[1]):G.moveTo(p[0],p[1])}G.stroke()}const e=P(T[n-1]);glow(e[0],e[1],16,kk,.8*tA);dot(e[0],e[1],4,kk,tA)};
+    if(tA>0){trail(this.ta,'gd');if(this.tb.length>2)trail(this.tb,'tq')}
+    const cA=sm(28,30,u);
+    if(cA>0){if(!this.cl){this.cl=[];const n=W<600?1200:2000;for(let i=0;i<n;i++)this.cl.push(this.a.map(v=>v+(Math.random()-.5)*4))}
+      for(const p of this.cl){for(let i=0;i<5;i++){const dx=10*(p[1]-p[0]),dy=p[0]*(28-p[2])-p[1],dz=p[0]*p[1]-8/3*p[2];p[0]+=dx*.006;p[1]+=dy*.006;p[2]+=dz*.006}const q=P(p);G.fillStyle=p[0]>0?c('gd',.65*cA):c('vm',.65*cA);G.fillRect(q[0]-1,q[1]-1,2,2)}}
+  }});
+
+/* 7 · symmetry breaking, then a flock */
+S.push({dur:42,cap:[[1.2,13.5,'A bowl becomes a hat, and the ball must choose.','While the bottom is round, the ball rests at the centre and every direction is equal. As the centre rises, it has to roll off one way. The choice is random, yet afterward it is a fact.'],[14.2,27.5,'Many small choices, listening to neighbours.','Each mover copies the average heading of those nearby, with a little noise added. At first the noise wins, and they scatter in every direction.'],[28.2,41,'As the noise fades, a direction emerges.','Nobody leads, yet the group settles on one heading. The ring in the corner counts headings: from even all round to a single spike. That narrowing is information appearing out of noise.']],
+  init(){seed=21;this.b=[.002,.001];this.ag=null},
+  snd(t,b){pad(b,t,146.83,15,.04,2);pad(b,t+6.5,220,8.5,.035,2);home(b,t+10);this.vo=[];[146.83,220,293.66,369.99,440,587.33].forEach(f=>{const v=live(b,t+14,28,f,'sine');if(v)this.vo.push([v,f])})},
+  draw(u,dt){bg();const{x,y,s,port,gut}=L();
+    const hA=1-sm(13.5,15.5,u);
+    if(hA>0){const a=-.5+1.5*sm(3,10,u),V=r=>(r*r*r*r-2*a*r*r)*.35,C=cam(.3+u*.05,.55,s*.7,x,y+s*.15);G.globalAlpha=hA;
+      for(let k=1;k<=11;k++){const r=k*.13;G.strokeStyle=c('tq',.12+.2*(k%2));G.lineWidth=1;G.beginPath();for(let i=0;i<=64;i++){const p=C.p(r*Math.cos(i/64*TAU),V(r),r*Math.sin(i/64*TAU));i?G.lineTo(p[0],p[1]):G.moveTo(p[0],p[1])}G.stroke()}
+      for(let i=0;i<24;i++){const an=i/24*TAU;G.strokeStyle=c('tq',.12);G.beginPath();for(let k=0;k<=22;k++){const r=k*.065,p=C.p(r*Math.cos(an),V(r),r*Math.sin(an));k?G.lineTo(p[0],p[1]):G.moveTo(p[0],p[1])}G.stroke()}
+      const[bx,bz]=this.b,r=Math.hypot(bx,bz),fr=-(4*r*r-4*a)*.35;for(let i=0;i<3;i++){this.b[0]+=fr*bx*dt*.8+(rnd()-.5)*.002;this.b[1]+=fr*bz*dt*.8+(rnd()-.5)*.002}
+      if(a>0){const rs=Math.sqrt(a);G.strokeStyle=c('gd',.6*sm(6,9,u));G.lineWidth=2.5;G.beginPath();for(let i=0;i<=64;i++){const p=C.p(rs*Math.cos(i/64*TAU),V(rs),rs*Math.sin(i/64*TAU));i?G.lineTo(p[0],p[1]):G.moveTo(p[0],p[1])}G.stroke()}
+      const rr=Math.hypot(...this.b),bp=C.p(this.b[0],V(rr)+.06,this.b[1]);if(rr>.25){const o=C.p(0,V(0),0);line(o[0],o[1],bp[0],bp[1],'vm',.5*sm(.25,.6,rr),1.5,[3,4])}
+      glow(bp[0],bp[1],26,'vm',.9);dot(bp[0],bp[1],7,'vm');G.globalAlpha=1}
+    const fA=sm(13.5,15.5,u);
+    if(fA>0){const n=W<600?320:520,v=s*.3,Rn=s*.2,eta=1-.92*sm(16,34,u);if(!this.ag){this.ag=[];for(let i=0;i<n;i++)this.ag.push([Math.random()*W,Math.random()*H,Math.random()*TAU])}
+      const ag=this.ag,nh=[];let mx=0,my=0;
+      for(let i=0;i<ag.length;i++){let sx=0,sy=0;const[xi,yi]=ag[i];for(let j=0;j<ag.length;j++){let dx=ag[j][0]-xi,dy=ag[j][1]-yi;if(dx>W/2)dx-=W;else if(dx<-W/2)dx+=W;if(dy>H/2)dy-=H;else if(dy<-H/2)dy+=H;if(dx*dx+dy*dy<Rn*Rn){sx+=Math.cos(ag[j][2]);sy+=Math.sin(ag[j][2])}}nh.push(Math.atan2(sy,sx)+eta*(Math.random()-.5)*TAU*.5)}
+      const hist=new Float32Array(24);for(let i=0;i<ag.length;i++){const a=ag[i];a[2]=nh[i];a[0]=mod(a[0]+Math.cos(a[2])*v*dt,W);a[1]=mod(a[1]+Math.sin(a[2])*v*dt,H);mx+=Math.cos(a[2]);my+=Math.sin(a[2]);hist[Math.floor(mod(a[2],TAU)/TAU*24)%24]++;
+        G.strokeStyle=cyc(mod(a[2],TAU)/TAU,.85*fA);G.lineWidth=2;G.beginPath();G.moveTo(a[0]-Math.cos(a[2])*6,a[1]-Math.sin(a[2])*6);G.lineTo(a[0]+Math.cos(a[2])*6,a[1]+Math.sin(a[2])*6);G.stroke()}
+      const ord=Math.hypot(mx,my)/ag.length,hx=W-gut-48,hy=gut+48,hm=Math.max(...hist);G.fillStyle='rgba(10,9,16,.7)';G.beginPath();G.arc(hx,hy,46,0,TAU);G.fill();ring(hx,hy,16,'ink',.3*fA);
+      for(let k=0;k<24;k++){const an=(k+.5)/24*TAU,l=16+28*hist[k]/Math.max(hm,ag.length/10);G.strokeStyle=cyc((k+.5)/24,.9*fA);G.lineWidth=3;G.beginPath();G.moveTo(hx+Math.cos(an)*17,hy+Math.sin(an)*17);G.lineTo(hx+Math.cos(an)*l,hy+Math.sin(an)*l);G.stroke()}
+      if(this.vo)this.vo.forEach(([vv,f],i)=>{set(vv.o.detune,(1-ord)*(i%2?1:-1)*(40+i*15),.3);set(vv.g.gain,.02*fA,.5)})}
+  }});
+
+/* 8 · the critical point */
+S.push({dur:46,cap:[[1.2,11,'Hot: every tiny magnet points its own way.','Each square is a small magnet, up or down. Heat jostles them, so neighbours rarely agree and the picture is noise.'],[11.6,29.5,'At the tipping point, patterns appear at every size.','Cooled to exactly the critical temperature, clusters form inside clusters inside clusters, flickering. The picture looks alike at every scale: a fractal made of agreement.'],[30.2,45,'Colder still, agreement spreads and the noise freezes out.','Below the tipping point large regions line up. The same rule that made noise now makes order, and nothing outside told them which way to point.']],
+  T(u){return u<10?5:u<14?5-(5-2.27)*sm(10,14,u):u<30?2.27:2.27-1.07*sm(30,40,u)},
+  init(){this.sp=null},
+  snd(t,b){const X=A.ctx,s=X.createBufferSource();s.buffer=A.noise;s.loop=true;this.lp=X.createBiquadFilter();this.lp.type='lowpass';this.lp.frequency.value=2000;this.ng=X.createGain();this.ng.gain.value=0;s.connect(this.lp);this.lp.connect(this.ng);send(this.ng,b,.2);s.start(t);s.stop(t+46);pad(b,t+28,73.42,18,.05,4);pad(b,t+32,110,14,.03,3)},
+  draw(u){bg();const{x,y,s,gut}=L(),cols=W<600?110:190,rows=Math.max(8,Math.round(cols*H/W)),N=cols*rows,T=this.T(u);
+    if(small(this,cols,rows)||!this.sp||this.sp.length!==N){this.sp=new Int8Array(N);for(let i=0;i<N;i++)this.sp[i]=Math.random()<.5?1:-1}
+    const sp=this.sp,e4=Math.exp(-4/T),e8=Math.exp(-8/T);let flips=0;
+    for(let k=0;k<N;k++){const i=(Math.random()*N)|0,cx=i%cols,cy=(i/cols)|0,sum=sp[cy*cols+(cx+1)%cols]+sp[cy*cols+(cx+cols-1)%cols]+sp[((cy+1)%rows)*cols+cx]+sp[((cy+rows-1)%rows)*cols+cx],dE=2*sp[i]*sum;
+      if(dE<=0||(dE===4&&Math.random()<e4)||(dE===8&&Math.random()<e8)){sp[i]=-sp[i];flips++}}
+    const d=this.im.data;for(let i=0;i<N;i++){const o=i*4;if(sp[i]>0){d[o]=244;d[o+1]=195;d[o+2]=79}else{d[o]=16;d[o+1]=48;d[o+3-1]=58}d[o+3]=255}
+    this.fx.putImageData(this.im,0,0);G.imageSmoothingEnabled=false;G.drawImage(this.fc,0,0,W,H);G.imageSmoothingEnabled=true;
+    const fr=flips/N;if(this.ng){set(this.ng.gain,.02+.12*fr,.1);set(this.lp.frequency,300+500*T,.2);if(T<2.6&&T>2&&Math.random()<fr*6)nz(bus,anow()+.01,.05,'bandpass',1500+Math.random()*3000,3,.02)}
+    const tx=W-gut-6,t0=y-s*.9,t1=y+s*.9,ty=t1-(t1-t0)*clamp((T-1)/4.2,0,1),tc=t1-(t1-t0)*(1.27/4.2);G.fillStyle='rgba(10,9,16,.75)';G.fillRect(tx-10,t0-10,20,t1-t0+20);line(tx,t0,tx,t1,'ink',.35,2);line(tx-8,tc,tx+8,tc,'ink',.8,1.5);dot(tx,ty,6,T>2.4?'vm':T>2.1?'gd':'tq')}});
+
+/* 9 · precipitation */
+S.push({dur:46,cap:[[1.2,11,'A crowded solution, waiting.','Particles drift at random. Little clumps keep forming and falling apart, too small to last.'],[11.6,29.5,'One clump grows past the point of no return.','Once a seed is big enough, every particle that touches it sticks. It grows by catching what wanders past, reaching out in branching, fractal fingers.'],[30.2,45,'Everything precipitates.','More seeds form and grow until the particles run out. Around each crystal a clear zone opens where the solution has been used up. Order has condensed out of the wandering.']],
+  init(){this.g=null;this.seeds=[[11.5,.5,.5],[28,.22,.3],[31,.78,.72],[34,.25,.78],[37,.75,.24]];this.sd=0;this.fl=[];this.lastP=0},
+  snd(t,b){pad(b,t,110,46,.03,4);pad(b,t+11.5,220,34,.025,3);tone(b,t+11.5,880,2,.05,'sine',.005,.7);[28,31,34,37].forEach((tt,i)=>tone(b,t+tt,[659.25,739.99,880,987.77][i],2,.04,'sine',.005,.7))},
+  draw(u){bg();const cols=Math.min(240,Math.round(W/3.2)),rows=Math.max(8,Math.round(cols*H/W)),N=cols*rows;
+    if(small(this,cols,rows)||!this.g||this.g.length!==N){this.g=new Int16Array(N);this.oc=new Uint8Array(N);const M=Math.floor(N*.11);this.wx=new Int16Array(M);this.wy=new Int16Array(M);this.al=new Uint8Array(M).fill(1);for(let i=0;i<M;i++){this.wx[i]=Math.random()*cols|0;this.wy[i]=Math.random()*rows|0}this.sd=0}
+    const g=this.g,oc=this.oc,wx=this.wx,wy=this.wy,al=this.al,M=wx.length,age=Math.max(1,Math.floor(u*10));
+    while(this.sd<this.seeds.length&&u>=this.seeds[this.sd][0]){const[,fx,fy]=this.seeds[this.sd],sx=fx*cols|0,sy=fy*rows|0;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)g[((sy+dy+rows)%rows)*cols+(sx+dx+cols)%cols]=age;this.fl.push([fx,fy,u]);this.sd++}
+    let sticks=0;oc.fill(0);
+    for(let i=0;i<M;i++){if(!al[i])continue;let px=wx[i],py=wy[i];for(let st=0;st<2;st++){const r=Math.random()*4|0;px=(px+(r===0)-(r===1)+cols)%cols;py=(py+(r===2)-(r===3)+rows)%rows;
+        if(this.sd>0&&(g[py*cols+(px+1)%cols]||g[py*cols+(px+cols-1)%cols]||g[((py+1)%rows)*cols+px]||g[((py+rows-1)%rows)*cols+px])){g[py*cols+px]=age;al[i]=0;sticks++;break}}
+      wx[i]=px;wy[i]=py;if(al[i])oc[py*cols+px]++}
+    const d=this.im.data;
+    for(let i=0;i<N;i++){const o=i*4;if(g[i]){const t=clamp((age-g[i])/300,0,1),li=Math.round((1-t*.75)*255)*3;d[o]=LUT[li];d[o+1]=LUT[li+1];d[o+2]=LUT[li+2]}else if(oc[i]){const x0=i%cols,y0=(i/cols)|0,nb=oc[y0*cols+(x0+1)%cols]+oc[y0*cols+(x0+cols-1)%cols]+oc[((y0+1)%rows)*cols+x0]+oc[((y0+rows-1)%rows)*cols+x0],v=nb>0?150:60;d[o]=v;d[o+1]=v*.95;d[o+2]=v*1.05}else{d[o]=10;d[o+1]=9;d[o+2]=16}d[o+3]=255}
+    this.fx.putImageData(this.im,0,0);G.imageSmoothingEnabled=false;G.drawImage(this.fc,0,0,W,H);G.imageSmoothingEnabled=true;
+    for(const[fx,fy,t0] of this.fl){const k=u-t0;if(k<2)ring(fx*W,fy*H,8+k*60,'ink',.8*(1-k/2),2)}
+    if(A.ctx&&bus&&sticks>0&&u-this.lastP>.12){this.lastP=u;pluck(bus,anow()+.01,PENTA[3+(Math.floor(u*7)%10)],Math.min(.04,.008+sticks*.002),.6)}
+  }});
+
+/* 10 · ≋ condenses out of noise */
+S.push({dur:36,cap:[[1.2,11.5,'Noise, everywhere at once.','A thousand particles, each jiggling at random. Nothing here means anything yet.'],[12.2,23.5,'Cooling, they find their places.','As the jiggling weakens, each particle settles into a spot it fits. The pattern that appears carries information the noise did not.'],[24.2,35,'It turns once and the colours flip. It turns twice, and they return.','A shape that has emerged can still carry a hidden sign, like the spinor that needs two full turns to come home.']],
+  init(){this.p=null},
+  snd(t,b){this.vo=[];[146.83,220,293.66,369.99,440,587.33].forEach(f=>{const v=live(b,t,36,f,'sine');if(v)this.vo.push(v)});tense(b,t+29.5);home(b,t+34.5)},
+  draw(u,dt){bg();const{x,y,s}=L(),sc=s*.95,n=W<600?800:1100;
+    if(!this.p){seed=77;this.p=[];for(let i=0;i<n;i++){const w=i%3,xx=-1+2*rnd(),yy=(w-1)*.42+Math.sin((xx+1)/2*TAU*1.5)*.14+(rnd()-.5)*.05;this.p.push({x:Math.random()*W,y:Math.random()*H,vx:0,vy:0,tx:xx,ty:yy,w})}}
+    const T=1-sm(2,22,u),K=.4+7*sm(4,20,u),gam=TAU*2*sm(24.5,34.5,u),cg=Math.cos(gam),sg=(1+Math.cos(gam/2))/2,cols=['gd','vm','rs'];
+    for(const p of this.p){const tx=x+p.tx*sc*cg,ty=y+p.ty*sc;p.vx+=(K*(tx-p.x)-2.2*p.vx)*dt+(Math.random()-.5)*T*s*9*dt;p.vy+=(K*(ty-p.y)-2.2*p.vy)*dt+(Math.random()-.5)*T*s*9*dt;p.x+=p.vx*dt*3;p.y+=p.vy*dt*3;
+      const k=sg>.5?cols[p.w]:'tq';G.fillStyle=T>.5?c('ink',.35+.3*(1-T)):c(k,.5+.45*(1-T));G.fillRect(p.x-1.3,p.y-1.3,2.6,2.6)}
+    if(this.vo)this.vo.forEach((v,i)=>{set(v.o.detune,T*(i%2?1:-1)*(50+i*20),.2);set(v.g.gain,.012+.012*(1-T),.4)})}});
+
+/* 11 · finale */
+S.push({dur:30,cap:[[1.2,11.8,'Some things come home after one turn.','A point on a circle, a day, a beat. One lap and they are back.'],[12.5,22.3,'Some need a second.','Spinors, ribbons and Möbius strips only return after 720°. The hidden half of the turn is real: it shows up when paths meet.'],[23,29.5,'≋','Repeating. Resembling. Returning, eventually.']],
+  snd(t,b){pad(b,t,146.83,30,.05,4);pad(b,t+12,220,18,.03,3);for(let k=1;k<7;k++)(k%2?tense:home)(b,t+k*4);[146.83,220,293.66,369.99].forEach(f=>pad(b,t+24,f,6,.03,.5,'sine',.7))},
+  draw(u){bg();const{x,y,s}=L();turner(u,1,sm(2,4,u));const w=sm(23,25,u);if(w>0)waves(x,y,s*.3,s*.02,s*.055,[u*.9,u*.9,u*.9],['gd','vm','rs'],3,.85*w)}});
+
+/* ================= director ================= */
+const starts=[];let acc=0;for(const s of S){starts.push(acc);acc+=s.dur}const TOTAL=acc;
+const capEl=document.getElementById('cap'),poEl=document.getElementById('po'),plEl=document.getElementById('pl');let capKey='start',capTO=0;
+function setCap(k,po,pl){if(k===capKey)return;capKey=k;capEl.classList.remove('on');clearTimeout(capTO);capTO=setTimeout(()=>{poEl.textContent=po;plEl.textContent=pl;if(k)capEl.classList.add('on')},k?700:0)}
+let mode='idle',T0=0,cur=-1,last=performance.now();
+const clock=()=>A.ctx?A.ctx.currentTime:performance.now()/1000;
+function idle(t){bg();turner(t,1,1);const{x,y,s}=L();waves(x,y,s*.3,s*.02,s*.055,[t*.9,t*.9,t*.9],['gd','vm','rs'],3,.8)}
+function begin(){if(mode==='play')return;if(!A.ctx)ainit();if(A.ctx&&A.ctx.state!=='running')A.ctx.resume();T0=clock()+.5;cur=-1;bus=null;mode='play';setCap('','','')}
+cv.addEventListener('pointerdown',begin);
+document.addEventListener('visibilitychange',()=>{if(!A.ctx||mode!=='play')return;document.hidden?A.ctx.suspend():A.ctx.resume()});
+function frame(ts){const dt=Math.min(.05,(ts-last)/1000);last=ts;G.setTransform(DPR,0,0,DPR,0,0);
+  if(mode!=='play'){idle(ts/1000)}
+  else{const T=clock()-T0;
+    if(T<0)idle(ts/1000);
+    else if(T>=TOTAL){mode='end';setCap('end','≋','Tap to watch again.')}
+    else{let i=Math.max(0,cur);while(i<S.length-1&&T>=starts[i+1])i++;
+      if(i!==cur){cur=i;const s=S[i];if(s.init)s.init();if(A.ctx){bus=newBus(T0+starts[i],s.dur);if(s.snd)s.snd(T0+starts[i],bus)}}
+      const s=S[cur],u=T-starts[cur];G.save();s.draw(u,dt);G.restore();G.globalAlpha=1;G.setLineDash([]);
+      const fa=Math.min(1,u/1.1,(s.dur-u)/1.1);if(fa<1){G.fillStyle=`rgba(10,9,16,${clamp(1-fa,0,1)})`;G.fillRect(0,0,W,H)}
+      let k='',po='',pl='';s.cap.forEach(([a,b,p1,p2],j)=>{if(u>=a&&u<b){k=cur+'-'+j;po=p1;pl=p2}});setCap(k,po,pl)}}
+  requestAnimationFrame(frame)}
+requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
