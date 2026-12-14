@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Spiral Snow Globe Fall · GOOAE</title>
-<meta name="claude:search" content="An endless full-screen pop-up-book animation with generative sound that falls forever through spiraling soap bubbles, rendered with WebGL2. Each bubble holds a festival world with its own rules, music and textures (glitter snow, knit scarves, foil hearts, scaled tendrils), height-mapped snowdrifts, flora, critters and watching eyes. Bubble skins and die-cut layers open onto mirror-vault infinity corridors of nested light frames. Galaxy mushrooms, jeweled Yule trees, starfield doorways, ribbon bows, compass stars and mini snow globes vary by seed. About six in ten worlds hold the fall for a scripted moment framed by pop-up paper curtains: the Slurpy Moth sipping a star, the Rainbow Serpent surfacing, a snowman choir, a goo-deer sleigh dropping gifts, the sky eye opening, a firework finale, a crystal fae ring dance, a jellyfish ascension, or a witch drawing a heart in the sky. Each world also has its own ground shape (rolling hills, terraces, dunes, a valley, mesas or travertine pools) and may float little islands in its sky. Ground layers are stacked like pop-up paper and sink out of the way as the camera passes, so nothing stays hidden. Every world composes its own tune from its seed. Five sweet biomes join the winter festivals: Fractal Candy Wrap; Milk and Cookies, Cinnamon and Spice; Golden Honey Sweetness; Solstice Venusian Spa Bubbles; and Nebula Crystal Gardens. A Dev asset gallery lists every piece. Random trips (motion blur, kaleidoscope, liquid, hue melt, echo trails, mirror, mirror vault), alien glitches and hidden anomalies (a UFO, a sky eye, numbers in the stars, a door in the snow) appear as the camera glides through each world and tears into the next. Tap the note pill for sound.">
+<meta name="claude:search" content="An endless full-screen pop-up-book animation with generative sound that falls forever through spiraling soap bubbles, rendered with WebGL2. Each bubble holds a festival world with its own rules, music and textures (glitter snow, knit scarves, foil hearts, scaled tendrils), height-mapped snowdrifts, flora, critters and watching eyes. Bubble skins and die-cut layers open onto mirror-vault infinity corridors of nested light frames. Galaxy mushrooms, jeweled Yule trees, starfield doorways, ribbon bows, compass stars and mini snow globes vary by seed. About six in ten worlds hold the fall for a scripted moment framed by pop-up paper curtains: the Slurpy Moth sipping a star, the Rainbow Serpent surfacing, a snowman choir, a goo-deer sleigh dropping gifts, the sky eye opening, a firework finale, a crystal fae ring dance, a jellyfish ascension, or a witch drawing a heart in the sky. Each world also has its own ground shape (rolling hills, terraces, dunes, a valley, mesas or travertine pools) and may float little islands in its sky. Ground layers are stacked like pop-up paper and sink out of the way as the camera passes, so nothing stays hidden. Every world composes its own tune from its seed. Twenty ground materials (ice, goo, obsidian, cloud, moss, moonsand, ember ash, peppermint and more), eleven ground shapes and twelve kinds of wildlife mix by seed, and a variety memory tallies every asset shown so that the most-seen ones become rarer. Five sweet biomes join the winter festivals: Fractal Candy Wrap; Milk and Cookies, Cinnamon and Spice; Golden Honey Sweetness; Solstice Venusian Spa Bubbles; and Nebula Crystal Gardens. A Dev asset gallery lists every piece. Random trips (motion blur, kaleidoscope, liquid, hue melt, echo trails, mirror, mirror vault), alien glitches and hidden anomalies (a UFO, a sky eye, numbers in the stars, a door in the snow) appear as the camera glides through each world and tears into the next. Tap the note pill for sound.">
 
 <style>
 :root{
@@ -50,6 +50,7 @@ h1{margin:0;font-size:17px;line-height:1.25;font-weight:900;background:var(--goo
 .now{font-size:12px;padding:8px 10px;border-radius:14px;background:rgba(255,255,255,.06);margin-bottom:10px;line-height:1.45}
 .now b{color:var(--goo-lime)}
 #wname{display:block;color:var(--goo-milk);font-weight:700}
+#wvar{display:block;opacity:.75;margin-top:3px;font-size:11px}
 #wsong{display:block;opacity:.8;margin-top:3px}
 #wmoment{display:block;color:var(--goo-acid,#E8FF65);margin-top:3px}
 #wrule{display:block;color:var(--goo-fae);font-style:italic;margin-top:3px}
@@ -101,7 +102,7 @@ body.gal .shell,body.gal .panel{visibility:hidden}
   <h1>spiral bubble GOOAE snowy wonderland snow globes~</h1>
   <div class="pbody">
     <p class="sub">each bubble/snow globe growing with a full world and GOOAE bubble, falling infinitely, endlesslyyyyyyy 🫧🌒🌕🌘</p>
-    <div class="now">falling through globe <b id="num">#1</b><span id="wname" aria-live="polite"></span><span id="wrule"></span><span id="wsong"></span><span id="wmoment"></span></div>
+    <div class="now">falling through globe <b id="num">#1</b><span id="wname" aria-live="polite"></span><span id="wrule"></span><span id="wsong"></span><span id="wvar"></span><span id="wmoment"></span></div>
 
     <label class="rng" for="dur">seconds per globe <output id="o-dur">12s</output></label>
     <input type="range" id="dur" min="5" max="30" step="1" value="12">
@@ -143,7 +144,7 @@ body.gal .shell,body.gal .panel{visibility:hidden}
     <label class="rng" for="scrub">scrub this globe <output id="o-scrub">0%</output></label>
     <input type="range" id="scrub" min="0" max="1" step="0.001" value="0">
     <div class="seedrow"><label for="seed">seed</label><input id="seed" type="number" inputmode="numeric"><button class="pill sm" id="reseed">replay seed</button><button class="pill sm" id="newseed">new seed</button></div>
-    <div class="btns"><button class="bub alt" id="gopen">asset gallery 🗂️</button></div>
+    <div class="btns"><button class="bub alt" id="gopen">asset gallery 🗂️</button><button class="bub alt" id="tallyreset">reset variety memory</button></div>
     <p class="keys" id="clockread"></p>
     <h2>worlds fallen through</h2>
     <ol id="log"></ol>
@@ -334,22 +335,23 @@ const FESTIVALS=[
  {n:'Alpine Lantern Fest',rule:'one lantern for every wish, all released together at dusk',skies:['Pink Solstice Dusk','Rainbow Serpent Twilight'],cels:['moon','saturn'],fars:['alps'],centers:['Alpine Peak & Lift','Log Cabin Hearth','Crystal Stag','Switchback Snow Drive'],props:['lantern','sled','scarfpine','pine','lanternO'],flora:['ftree','fern'],critters:['sprite'],flakes:['flake'],fw:['#FFCB37','#FF4BBF'],fwP:.3,lan:1,bun:.5,fae:[0,2],serp:.2,special:'lanternsea'},
  {n:'Pixel City Rave',rule:'the bass is the weather and the disco ball is the moon',skies:['Void Carnival Night','Magenta Blizzard','Toxic Mint Midnight'],cels:['disco'],fars:['skyline'],centers:['Lava Lamp Altar','Dark Carnival Wheel','Cocoa Teacup Spa'],props:['crystals','candycane','heartmelt','cat'],flora:['goostalk','glowshroom','tentasprout'],critters:['gooling'],flakes:['glitter'],fw:['#00F0C8','#F000A8','#E8FF65','#25D9FF'],fwP:.8,lan:.2,bun:.6,fae:[0,1],serp:.3,special:'lasers'},
  {n:'Fae Frost Garden',rule:'nothing is picked and everything blooms back twice',skies:['Milk Pearl Morning','Toxic Mint Midnight','Rainbow Serpent Twilight'],cels:['moon','triple'],fars:['hills','crystals'],centers:['Frost Blossom Tree','Great Snowflake Shrine','Aurora Portal Arch','Crystal Stag','Galaxy Mushroom Grove','Starfield Doorway'],props:['amanita','crystalcluster','catd','crescent','key','galaxyshroom','miniglobe'],flora:['iceflower','fern','glowshroom','eyebulb','ftree','galaxyshroom','crystalcluster'],critters:['sprite'],flakes:['petal','crystal'],fw:['#FF4BBF','#E8FF65','#D9A5FF'],fwP:.4,lan:.6,bun:.3,fae:[3,5],serp:.3,special:'petals'},
- {n:'Fractal Candy Wrap',biome:1,rule:'every hill is a ribbon and every ribbon unwraps into a smaller sweet',skies:['Cotton Candy Swirl','Magenta Blizzard'],cels:['disco','sunwheel'],fars:['hills','skyline'],centers:['Fractal Lollipop Tree','Giant Bow Gift Pile','Dark Carnival Wheel'],props:['wrapcandy','wrapcandy','lolli','gumdrop','candycane','heartmelt','bigbow'],flora:['swirlfern','lollitree','goostalk'],critters:['gooling'],flakes:['glitter','star'],fw:['#FF4BBF','#E8FF65','#25D9FF','#ffffff'],fwP:.8,lan:.2,bun:.8,fae:[0,2],serp:.4,special:'confettistorm',terrains:['dunes','hills','terraces'],ground:[{top:'#ffe0f3',bot:'#ff7ac0'},{top:'#e8fbff',bot:'#8ad8ff'},{top:'#f8ffe0',bot:'#c8e86a'}],water:'#ff9ad8',float:.5,rock:['#ff4bbf','#7200C9']},
- {n:'Milk and Cookies, Cinnamon and Spice',biome:1,rule:'the milk river runs warm and every crumb is somebody\'s house',skies:['Chai Latte Dusk','Pink Solstice Dusk','Milk Pearl Morning'],cels:['moon','comet'],fars:['hills','pines'],centers:['Gingerbread Spice Cottage','Cocoa Teacup Spa','Log Cabin Hearth'],props:['cookiestack','cinnamon','milkglass','gingerman','candycane','cookiestack'],flora:['staranise','ftree','eucalyptus'],critters:['sprite','gooling'],flakes:['flake'],flakeCol:'#fff6ea',fw:['#ffcf9a','#ffffff','#c8642a'],fwP:.3,lan:.6,bun:.6,fae:[0,1],serp:.1,special:'marshmallows',terrains:['mesa','pools','hills'],ground:[{top:'#f6dcb4',bot:'#b8783e'},{top:'#fff4e6',bot:'#c89a6a'}],water:'#fffaf0',float:.3,rock:['#a8643a','#5a2a14']},
- {n:'Golden Honey Sweetness',biome:1,rule:'the hive hums in tune and every drop of honey is a tiny sun',skies:['Golden Honey Hour','Saturnalia Gold Hour'],cels:['sunwheel','saturn'],fars:['hills','alps'],centers:['Honeycomb Hive Temple','Sacred Heart Shrine'],props:['honeypot','combchunk','amber','honeypot','candles','lanternO'],flora:['goldbloom','goldbloom','ftree','iceflower'],critters:['sprite'],flakes:['glitter','ember'],flakeCol:'#FFCB37',fw:['#FFCB37','#fff2b0','#ff9a1a'],fwP:.4,lan:.5,bun:.4,fae:[1,3],serp:.1,special:'bees',terrains:['terraces','pools','hills'],ground:[{top:'#ffe7a0',bot:'#d8901a'},{top:'#fff1c8',bot:'#c87a1a'}],water:'#ffb21a',float:.7,rock:['#d8901a','#6a3a0a']},
- {n:'Solstice Venusian Spa Bubbles',biome:1,rule:'the longest night is for soaking, and the bubbles carry every worry up to Venus',skies:['Venusian Solstice Haze','Pink Solstice Dusk','Milk Pearl Morning'],cels:['saturn','moon','sunwheel'],fars:['hills','crystals'],centers:['Venus Shell Spa','Cocoa Teacup Spa'],props:['zenstones','foambubbles','spacandles','clam','miniglobe','foambubbles'],flora:['lotus','eucalyptus','iceflower'],critters:['sprite'],flakes:['petal','glitter'],fw:['#FF4BBF','#ffd0a8','#25D9FF'],fwP:.3,lan:.6,bun:.2,fae:[1,3],serp:.2,special:'spabubbles',terrains:['pools','pools','terraces'],ground:[{top:'#ffe4ee',bot:'#d87aa8'},{top:'#e8f8ff',bot:'#7fb0e0'}],water:'#7fe8e0',float:.4,rock:['#e8a0b8','#8a4a7a']},
- {n:'Nebula Crystal Gardens',biome:1,rule:'the garden grows in zero gravity and every crystal remembers a star',skies:['Nebula Bloom','Aurora Witching Hour','Toxic Mint Midnight'],cels:['comet','triple','saturn'],fars:['crystals'],centers:['Nebula Crystal Bloom','Galaxy Mushroom Grove','Starfield Doorway'],props:['geode','starlily','orrery','crystalcluster','galaxyshroom'],flora:['starlily','nebfern','crystalshrub','galaxyshroom'],critters:['gooling'],flakes:['star','crystal'],fw:['#B000FF','#25D9FF','#FF4BBF'],fwP:.6,lan:.2,bun:.1,fae:[2,4],serp:.5,special:'starfall',terrains:['mesa','hills','valley'],ground:[{top:'#d9c8ff',bot:'#4a2a8a'},{top:'#c8f4ff',bot:'#3a3a9a'}],water:'#b46bff',float:1,rock:['#3a1a6a','#120428']},
+ {n:'Fractal Candy Wrap',biome:1,rule:'every hill is a ribbon and every ribbon unwraps into a smaller sweet',skies:['Cotton Candy Swirl','Magenta Blizzard'],cels:['disco','sunwheel'],fars:['hills','skyline'],centers:['Fractal Lollipop Tree','Giant Bow Gift Pile','Dark Carnival Wheel'],props:['wrapcandy','wrapcandy','lolli','gumdrop','candycane','heartmelt','bigbow'],flora:['swirlfern','lollitree','goostalk'],critters:['gooling'],flakes:['glitter','star'],fw:['#FF4BBF','#E8FF65','#25D9FF','#ffffff'],fwP:.8,lan:.2,bun:.8,fae:[0,2],serp:.4,special:'confettistorm',terrains:['dunes','hills','terraces','blobs','ripples'],ground:[{top:'#ffe0f3',bot:'#ff7ac0'},{top:'#e8fbff',bot:'#8ad8ff'},{top:'#f8ffe0',bot:'#c8e86a'}],water:'#ff9ad8',float:.5,rock:['#ff4bbf','#7200C9']},
+ {n:'Milk and Cookies, Cinnamon and Spice',biome:1,rule:'the milk river runs warm and every crumb is somebody\'s house',skies:['Chai Latte Dusk','Pink Solstice Dusk','Milk Pearl Morning'],cels:['moon','comet'],fars:['hills','pines'],centers:['Gingerbread Spice Cottage','Cocoa Teacup Spa','Log Cabin Hearth'],props:['cookiestack','cinnamon','milkglass','gingerman','candycane','cookiestack'],flora:['staranise','ftree','eucalyptus'],critters:['sprite','gooling'],flakes:['flake'],flakeCol:'#fff6ea',fw:['#ffcf9a','#ffffff','#c8642a'],fwP:.3,lan:.6,bun:.6,fae:[0,1],serp:.1,special:'marshmallows',terrains:['mesa','pools','hills','craters'],ground:[{top:'#f6dcb4',bot:'#b8783e'},{top:'#fff4e6',bot:'#c89a6a'}],water:'#fffaf0',float:.3,rock:['#a8643a','#5a2a14']},
+ {n:'Golden Honey Sweetness',biome:1,rule:'the hive hums in tune and every drop of honey is a tiny sun',skies:['Golden Honey Hour','Saturnalia Gold Hour'],cels:['sunwheel','saturn'],fars:['hills','alps'],centers:['Honeycomb Hive Temple','Sacred Heart Shrine'],props:['honeypot','combchunk','amber','honeypot','candles','lanternO'],flora:['goldbloom','goldbloom','ftree','iceflower'],critters:['sprite'],flakes:['glitter','ember'],flakeCol:'#FFCB37',fw:['#FFCB37','#fff2b0','#ff9a1a'],fwP:.4,lan:.5,bun:.4,fae:[1,3],serp:.1,special:'bees',terrains:['terraces','pools','hills','blobs'],ground:[{top:'#ffe7a0',bot:'#d8901a'},{top:'#fff1c8',bot:'#c87a1a'}],water:'#ffb21a',float:.7,rock:['#d8901a','#6a3a0a']},
+ {n:'Solstice Venusian Spa Bubbles',biome:1,rule:'the longest night is for soaking, and the bubbles carry every worry up to Venus',skies:['Venusian Solstice Haze','Pink Solstice Dusk','Milk Pearl Morning'],cels:['saturn','moon','sunwheel'],fars:['hills','crystals'],centers:['Venus Shell Spa','Cocoa Teacup Spa'],props:['zenstones','foambubbles','spacandles','clam','miniglobe','foambubbles'],flora:['lotus','eucalyptus','iceflower'],critters:['sprite'],flakes:['petal','glitter'],fw:['#FF4BBF','#ffd0a8','#25D9FF'],fwP:.3,lan:.6,bun:.2,fae:[1,3],serp:.2,special:'spabubbles',terrains:['pools','pools','terraces','ripples'],ground:[{top:'#ffe4ee',bot:'#d87aa8'},{top:'#e8f8ff',bot:'#7fb0e0'}],water:'#7fe8e0',float:.4,rock:['#e8a0b8','#8a4a7a']},
+ {n:'Nebula Crystal Gardens',biome:1,rule:'the garden grows in zero gravity and every crystal remembers a star',skies:['Nebula Bloom','Aurora Witching Hour','Toxic Mint Midnight'],cels:['comet','triple','saturn'],fars:['crystals'],centers:['Nebula Crystal Bloom','Galaxy Mushroom Grove','Starfield Doorway'],props:['geode','starlily','orrery','crystalcluster','galaxyshroom'],flora:['starlily','nebfern','crystalshrub','galaxyshroom'],critters:['gooling'],flakes:['star','crystal'],fw:['#B000FF','#25D9FF','#FF4BBF'],fwP:.6,lan:.2,bun:.1,fae:[2,4],serp:.5,special:'starfall',terrains:['mesa','hills','valley','spikes','craters','canyon'],ground:[{top:'#d9c8ff',bot:'#4a2a8a'},{top:'#c8f4ff',bot:'#3a3a9a'}],water:'#b46bff',float:1,rock:['#3a1a6a','#120428']},
  {n:'Cocoa Cozy Night',rule:'every cup is bottomless and every critter gets a marshmallow',skies:['Pink Solstice Dusk','Yule Ember Eve','Milk Pearl Morning'],cels:['moon','comet'],fars:['pines','hills'],centers:['Cocoa Teacup Spa','Log Cabin Hearth','Igloo Glowhouse','Snowman Village','Jeweled Yule Tree','Giant Bow Gift Pile'],props:['candycane','gifts','snowman','lanternO','wreath','bells','bigbow','miniglobe','crowned'],flora:['ftree','iceflower'],critters:['sprite','gooling'],flakes:['flake'],fw:['#FF4BBF','#FFCB37'],fwP:.4,lan:.6,bun:.7,fae:[0,2],serp:.1,special:'marshmallows'},
 ];
 let levelSerial=0;
 function makeLevel(seed){
   const r=mulberry(seed);const pick=a=>a[(r()*a.length)|0];
   const L={seed:seed%100000+r()*.123,born:null,hw,hh,cache:{}};
-  const FE=pick(FESTIVALS);L.fest=FE;L.special=FE.special;L.fwCols=FE.fw;
-  const rule=(list,all)=>(list&&list.length&&r()<.86)?list[(r()*list.length)|0]:all[(r()*all.length)|0];
-  {const sn=rule(FE.skies,SKIES.map(q=>q.n));L.sky=SKIES.find(q=>q.n===sn)||pick(SKIES)}L.snow=FE.ground?pick(FE.ground):pick(SNOWS);L.water=FE.water||null;L.rock=FE.rock||null;L.goo=pick(GOOS);
-  L.cel=rule(FE.cels,CELS);L.celX=(r()<.5?-1:1)*hw*(.45+r()*.3);L.celY=-hh*(.62+r()*.2);
-  L.far=rule(FE.fars,FARS);{const cn=rule(FE.centers,CP.map(q=>q.n));L.ci=Math.max(0,CP.findIndex(q=>q.n===cn))}L.flake=rule(FE.flakes,FLAKES);
+  const FE=FESTIVALS.find(f=>f.n===wchoose(r,'fest',null,FESTIVALS.map(f=>f.n),0))||pick(FESTIVALS);L.fest=FE;L.special=FE.special;L.fwCols=FE.fw;
+  const rule=(list,all,cat='misc')=>wchoose(r,cat,list,all);
+  {const sn=rule(FE.skies,SKIES.map(q=>q.n),'sky');L.sky=SKIES.find(q=>q.n===sn)||pick(SKIES)}{const bio=FE.ground&&r()<.75;if(bio){const g=pick(FE.ground);L.mat={n:FE.n.split(',')[0]+' ground',top:g.top,bot:g.bot,fx:'snow'}}else L.mat=MATERIALS[MAT_NAMES.indexOf(wchoose(r,'mat',MAT_FEST[FE.n],MAT_NAMES,.22))];L.snow={top:L.mat.top,bot:L.mat.bot};L.matTex=bio?null:L.mat.tex||null;
+   if(r()<.3){const m2=MATERIALS[MAT_NAMES.indexOf(wchoose(r,'mat',MAT_FEST[FE.n],MAT_NAMES,.4))];if(m2.n!==L.mat.n)L.snow2={top:m2.top,bot:m2.bot}}}L.water=FE.water||null;L.rock=FE.rock||null;L.goo=pick(GOOS);
+  L.cel=rule(FE.cels,CELS,'cel');L.celX=(r()<.5?-1:1)*hw*(.45+r()*.3);L.celY=-hh*(.62+r()*.2);
+  L.far=rule(FE.fars,FARS,'far');{const cn=rule(FE.centers,CP.map(q=>q.n),'center');L.ci=Math.max(0,CP.findIndex(q=>q.n===cn))}L.flake=rule(FE.flakes,FLAKES,'flake');
   L.flakeCol=FE.flakeCol&&r()<.8?FE.flakeCol:pick(FLAKECOL[L.flake]);
   L.hz=hh*.42;L.gf1=2+r()*4;L.gf2=5+r()*6;L.gp=r()*TAU;
   L.cx=(r()-.5)*.35*hw;L.cs=Math.min(hh*.4,hw*.75)*(.85+r()*.2);
@@ -363,7 +365,7 @@ function makeLevel(seed){
   // props
   L.props=[];const np=3+((r()*4)|0);
   for(let k=0;k<np;k++){let px=0;for(let tr=0;tr<10;tr++){px=(r()*2-1)*hw*.92;if(Math.abs(px-L.cx)>L.cs*.85)break}
-    const dep=r();L.props.push({k:rule(FE.props,GROUND_PROPS),x:px,dep,s:L.cs*(.22+dep*.22),seed:r()*99})}
+    const dep=r();L.props.push({k:rule(FE.props,GROUND_PROPS,'prop'),x:px,dep,s:L.cs*(.22+dep*.22),seed:r()*99})}
   L.props.sort((a,b)=>a.dep-b.dep);
   L.sprops=[];const ns=(r()*3)|0;for(let k=0;k<ns;k++)L.sprops.push({k:pick(SKY_PROPS),x:(r()*2-1)*hw*.75,y:-hh*(.1+r()*.6),s:L.cs*(.22+r()*.12),seed:r()*99});
   // spiral layout
@@ -386,18 +388,18 @@ function makeLevel(seed){
   const cands=L.children.filter(c=>c.s>=.5);
   L.target=(cands.length?cands[(r()*cands.length)|0]:L.children[N-1]).i;
   L.curls=[];for(let k=0;k<3;k++)L.curls.push({phi:r()*TAU,D:m*(.35+r()*.35),curl:(1.2+r())*(r()<.5?1:-1),w:m*(.012+r()*.01)});
-  L.flora=[];for(let k=0;k<NBAND;k++){const n=k===0?7:k>=3?6+((r()*5)|0):4+((r()*4)|0);for(let j=0;j<n;j++){let x=(r()*2-1)*(k>=3?1.15:1.5);if(k<=1&&Math.abs(x-L.cx)<L.cs*.75)x+=(x>=L.cx?1:-1)*L.cs*.85;L.flora.push({k:rule(FE.flora,FLORA),band:k,x,s:L.cs*(.17+.14*r())*(1+k*.2),seed:r()*999,dep:r()})}}
-  L.critters=[];const nc=2+((r()*3)|0)+(FE.special==='parade'||FE.special==='confettistorm'?4:0);for(let j=0;j<nc;j++)L.critters.push({k:rule(FE.critters,['sprite','gooling']),band:1+((r()*(NBAND-2))|0),x:(r()*2-1)*1.1,s:L.cs*(.16+.08*r()),seed:r()*999,dep:r()});
+  L.flora=[];for(let k=0;k<NBAND;k++){const n=k===0?7:k>=3?6+((r()*5)|0):4+((r()*4)|0);for(let j=0;j<n;j++){let x=(r()*2-1)*(k>=3?1.15:1.5);if(k<=1&&Math.abs(x-L.cx)<L.cs*.75)x+=(x>=L.cx?1:-1)*L.cs*.85;L.flora.push({k:rule(FE.flora,FLORA,'flora'),band:k,x,s:L.cs*(.17+.14*r())*(1+k*.2),seed:r()*999,dep:r()})}}
+  L.critters=[];const nc=2+((r()*3)|0)+(FE.special==='parade'||FE.special==='confettistorm'?4:0);for(let j=0;j<nc;j++)L.critters.push({k:rule(FE.critters.concat(FAUNA_FEST[FE.n]||FAUNA_ALL,FAUNA_FEST[FE.n]||[]),['sprite','gooling'].concat(FAUNA_ALL),'critter'),band:1+((r()*(NBAND-2))|0),x:(r()*2-1)*1.1,s:L.cs*(.16+.08*r()),seed:r()*999,dep:r()});
   L.bunting=r()<FE.bun?{band:1+((r()*2)|0),x0:-1.25+r()*.35,x1:.85+r()*.4,seed:r()*99,h:L.cs*.6,dep:.2}:null;
   L.fireworks=r()<FE.fwP;L.lanterns=r()<FE.lan;
   L.skyfolk=[];if(r()<FE.serp)L.skyfolk.push({k:'serpent',seed:r()*99});{const nf=FE.fae[0]+((r()*(FE.fae[1]-FE.fae[0]+1))|0);for(let j=0;j<nf;j++)L.skyfolk.push({k:'fae',seed:r()*99})}
   L.vaultAmt=({'Nebula Crystal Gardens':.8,'Fractal Candy Wrap':.5,'Solstice Venusian Spa Bubbles':.4,'Crystal Court Ball':.8,'Pixel City Rave':.75,'Witchy Solstice Coven':.5,'Dark Carnival Jubilee':.45,'Fae Frost Garden':.35}[FE.n]||.2)*(.7+.6*r());
-  L.groundTex=GROUND_TEX[FE.n]||null;L.tendrilTex=pick(TENDRIL_TEX);
+  L.groundTex=L.matTex||GROUND_TEX[FE.n]||null;L.tendrilTex=pick(TENDRIL_TEX);
   L.anom=r()<.6?pick(ANOMALIES):null;if(L.anom==='glitchtree'){const ft=L.flora.find(f=>f.k==='ftree')||L.flora[0];if(ft){ft.k='ftree';ft.glitch=1}}
   L.trackBand=2+((r()*3)|0);L.sledBand=r()<.5?4+((r()*2)|0):-1;
   L.name=FE.n+' · '+CP[L.ci].n;
   L.moment=pickMoment(L,false);
-  {const q=mulberry((((L.seed*1e5)|0)^0x7e44)+11),tl=FE.terrains||TERRAINS,kk=q()<.88?tl[(q()*tl.length)|0]:TERRAINS[(q()*TERRAINS.length)|0];
+  {const q=mulberry((((L.seed*1e5)|0)^0x7e44)+11),tl=FE.terrains||TERRAINS,kk=wchoose(q,'terrain',tl,TERRAINS,.14);
    L.terr={k:kk,amp:kk==='drifts'?0:.6+q()*.8,freq:1.2+q()*2,ph:q()*TAU,steps:3+((q()*3)|0)};
    L.floaters=[];if(q()<(FE.float!=null?FE.float:.25)){const n=1+((q()*4)|0),fl=FE.flora||FLORA;for(let i=0;i<n;i++)L.floaters.push({x:(q()*2-1)*hw*1.05,y:L.hz-hh*(.12+q()*.38),w:hh*(.07+q()*.11),seed:q()*999,fall:q()<.45,item:q()<.85?fl[(q()*fl.length)|0]:null,item2:q()<.4?fl[(q()*fl.length)|0]:null});L.floaters.sort((a,b)=>a.w-b.w)}}
   levelSerial++;
@@ -580,10 +582,11 @@ function drawBand(L,k){
   if(k>0){const sh=L.bandD*.55;ctx.beginPath();for(let i=0;i<=40;i++){const x=-3.2+i*6.4/40;i?ctx.lineTo(x,bandTop(L,k,x)):ctx.moveTo(x,bandTop(L,k,x))}for(let i=40;i>=0;i--){const x=-3.2+i*6.4/40;ctx.lineTo(x,bandTop(L,k,x)-sh)}ctx.closePath();
     const y0=L.hz+k*L.bandD;ctx.fillStyle=lin(0,y0-sh,0,y0,['rgba(40,10,70,0)','rgba(40,10,70,.2)']);ctx.fill()}
   ctx.beginPath();ctx.moveTo(-3.2,3.2);for(let i=0;i<=56;i++){const x=-3.2+i*6.4/56;ctx.lineTo(x,bandTop(L,k,x))}ctx.lineTo(3.2,3.2);ctx.closePath();
-  const y0=L.hz+k*L.bandD;
-  ctx.fillStyle=lin(0,y0-.02,0,y0+L.bandD*1.8,[mixHex(L.snow.top,'#ffffff',.3*(1-f)),mixHex(L.snow.top,L.snow.bot,.3+.45*f)]);ctx.fill();
+  const y0=L.hz+k*L.bandD,sn=L.snow2?{top:mixHex(L.snow.top,L.snow2.top,f),bot:mixHex(L.snow.bot,L.snow2.bot,f)}:L.snow;
+  ctx.fillStyle=lin(0,y0-.02,0,y0+L.bandD*1.8,[mixHex(sn.top,'#ffffff',.3*(1-f)),mixHex(sn.top,sn.bot,.3+.45*f)]);ctx.fill();
   if(S.tex){const gp=groundPat(L);try{gp.setTransform(new DOMMatrix().scaleSelf(L.bandD*(1.6+k*.25)/TXS))}catch(e){}ctx.save();ctx.globalAlpha=AL*.7;ctx.fillStyle=gp;ctx.fill();ctx.restore()}
   terrShade(L,k);
+  matFx(L,k);
   // height: soft mounds lit from the upper left, shaded lower right
   for(let i=0;i<5;i++){const h=hash(i*7.3+k*3.1+L.seed),mx=-1.5+h*3,my=bandTop(L,k,mx)+L.bandD*(.42+.25*hash(i*2.2+k)),rx=.12+.22*hash(i*5.1+k),ry=L.bandD*.22;
     ctx.fillStyle=rgba(L.snow.bot,.18);ctx.beginPath();ctx.ellipse(mx+rx*.12,my+ry*.35,rx,ry,0,0,TAU);ctx.fill();
@@ -1123,6 +1126,7 @@ function drawCritter(L,c,x,y,s,t){
   const w=S.reduced?0:t,hop=Math.abs(Math.sin(w*3+c.seed))*.22;
   ctx.save();ctx.translate(x,y);ctx.scale(s,s);
   ctx.fillStyle='rgba(60,30,90,.18)';ctx.beginPath();ctx.ellipse(0,0,.3,.05,0,0,TAU);ctx.fill();
+  if(FAUNA[c.k]){drawFauna(L,c,w,hop,t);ctx.restore();return}
   if(c.k==='sprite'){ctx.translate(0,-hop);
     ctx.fillStyle='#ffffff';for(let k=0;k<10;k++){const a=k*TAU/10;circ(Math.cos(a)*.24,-.3+Math.sin(a)*.22,.09);ctx.fill()}
     circ(0,-.3,.25);ctx.fillStyle=lin(0,-.55,0,-.05,['#ffffff',L.snow.top]);ctx.fill();TX('fur',.25,.6);
@@ -1501,10 +1505,141 @@ function crystalCluster(L,x,y,s,seed,t){
   ctx.fillStyle=L.snow.top;ctx.beginPath();ctx.ellipse(x,y,s*.35,s*.05,0,0,TAU);ctx.fill();glints(x,y-s*.3,s*.5,6,t,seed);
 }
 
+/* ---------- variety memory: every asset has a number and a running tally; the more it has been shown, the rarer it gets ---------- */
+const TALLY_KEY='gooae-spiral-tally-v1';
+let TALLY={};try{TALLY=JSON.parse(localStorage.getItem(TALLY_KEY)||'{}')||{}}catch(e){TALLY={}}
+let TALLY_WORLDS=TALLY.__worlds||0,tallySaveT=0;
+function tallySave(){try{TALLY.__worlds=TALLY_WORLDS;localStorage.setItem(TALLY_KEY,JSON.stringify(TALLY))}catch(e){}}
+function tallyOf(cat,id){return TALLY[cat+':'+id]||0}
+// weighted pick: the festival's rulebook (or, now and then, a mutation from everything), each option weighted 1/(1+seen)^1.35
+function wchoose(r,cat,list,all,mut=.14){
+  const pool=(list&&list.length&&r()>=mut)?list:(all&&all.length?all:list),m=new Map();for(const id of pool)m.set(id,(m.get(id)||0)+1);
+  let tot=0;const ws=[];for(const [id,b] of m){const w=b/Math.pow(1+tallyOf(cat,id),1.7);ws.push([id,w]);tot+=w}
+  let x=r()*tot;for(const [id,w] of ws){x-=w;if(x<=0)return id}return ws[ws.length-1][0];
+}
+function tallyLevel(L){
+  const bump=(cat,id)=>{if(id==null)return;const k=cat+':'+id;TALLY[k]=(TALLY[k]||0)+1};
+  bump('fest',L.fest.n);bump('sky',L.sky.n);bump('center',CP[L.ci].n);bump('terrain',L.terr&&L.terr.k);bump('mat',L.mat&&L.mat.n);bump('cel',L.cel);bump('far',L.far);bump('flake',L.flake);
+  for(const p of L.props)bump('prop',p.k);for(const k of new Set(L.flora.map(f=>f.k)))bump('flora',k);for(const c of L.critters)bump('critter',c.k);
+  if(L.moment)bump('moment',L.moment.k);for(const f of (L.floaters||[]))bump('flora',f.item);
+  TALLY_WORLDS++;const now=performance.now();if(now-tallySaveT>3000){tallySaveT=now;tallySave()}
+}
+function tallyTop(n){return Object.entries(TALLY).filter(e=>e[0]!=='__worlds').sort((a,b)=>b[1]-a[1]).slice(0,n).map(e=>e[0].split(':')[1]+' ×'+e[1]).join(' · ')}
+
+/* ---------- ground materials: the snow is not always snow ---------- */
+const MATERIALS=[
+  {n:'Powder Snow',top:'#f4e9ff',bot:'#a990de',fx:'snow'},
+  {n:'Blush Snow',top:'#ffe0f3',bot:'#d97ab8',fx:'snow'},
+  {n:'Mint Frost',top:'#eafff4',bot:'#4fbf9a',fx:'snow'},
+  {n:'Lilac Drift',top:'#efe0ff',bot:'#8a5ad8',fx:'snow'},
+  {n:'Golden Sugar Snow',top:'#fff4d0',bot:'#e0a43a',fx:'sugar',tex:'glitter'},
+  {n:'Black Velvet Snow',top:'#4a3a66',bot:'#140a24',fx:'velvet',tex:'stars'},
+  {n:'Glacier Ice',top:'#d8faff',bot:'#2a8ab8',fx:'ice',tex:'cracks'},
+  {n:'Aurora Ice',top:'#c8fff0',bot:'#7a3ad8',fx:'ice',tex:'cracks'},
+  {n:'Slime Goo',top:'#e8ff65',bot:'#2aa84a',fx:'goo',tex:'dots'},
+  {n:'Bubblegum Goo',top:'#ff9ad8',bot:'#c0107a',fx:'goo',tex:'dots'},
+  {n:'Obsidian Glass',top:'#3a2a4a',bot:'#0a0610',fx:'obsidian',tex:'cracks'},
+  {n:'Cloud Fluff',top:'#ffffff',bot:'#9ab8ff',fx:'cloud'},
+  {n:'Moonsand',top:'#d8d0e8',bot:'#6a5a8a',fx:'moon',tex:'grain'},
+  {n:'Holo Foil Frost',top:'#f0f8ff',bot:'#b0a0ff',fx:'holo',tex:'foil'},
+  {n:'Moss Velvet',top:'#a8e8b8',bot:'#1a6a5a',fx:'moss',tex:'fur'},
+  {n:'Rose Quartz',top:'#ffd8e8',bot:'#c86a9a',fx:'crystal',tex:'cracks'},
+  {n:'Ember Ash',top:'#5a3a3a',bot:'#1a0808',fx:'ember',tex:'grain'},
+  {n:'Peppermint',top:'#ffffff',bot:'#ffb8c8',fx:'stripe',tex:'candy'},
+  {n:'Candyfloss',top:'#ffd6f0',bot:'#8ad8ff',fx:'cloud'},
+  {n:'Pearl Glaze',top:'#fff8f4',bot:'#d8b8d8',fx:'holo',tex:'ripple'},
+];
+const MAT_NAMES=MATERIALS.map(m=>m.n);
+const MAT_FEST={'Saturnalia Revel':['Golden Sugar Snow','Powder Snow','Peppermint','Pearl Glaze'],'Yule Fire Night':['Ember Ash','Black Velvet Snow','Powder Snow'],'Witchy Solstice Coven':['Black Velvet Snow','Moss Velvet','Lilac Drift','Obsidian Glass'],
+  'Crystal Court Ball':['Glacier Ice','Rose Quartz','Holo Foil Frost','Aurora Ice'],'Dark Carnival Jubilee':['Bubblegum Goo','Obsidian Glass','Peppermint','Black Velvet Snow'],'Polar Parade':['Powder Snow','Glacier Ice','Cloud Fluff','Mint Frost'],
+  'Alpine Lantern Fest':['Powder Snow','Moss Velvet','Golden Sugar Snow'],'Pixel City Rave':['Slime Goo','Obsidian Glass','Holo Foil Frost','Bubblegum Goo'],'Fae Frost Garden':['Mint Frost','Moss Velvet','Rose Quartz','Blush Snow','Aurora Ice'],
+  'Cocoa Cozy Night':['Powder Snow','Blush Snow','Candyfloss'],'Fractal Candy Wrap':['Candyfloss','Peppermint','Bubblegum Goo'],'Nebula Crystal Gardens':['Moonsand','Aurora Ice','Black Velvet Snow'],'Solstice Venusian Spa Bubbles':['Pearl Glaze','Cloud Fluff'],
+  'Golden Honey Sweetness':['Golden Sugar Snow'],'Milk and Cookies, Cinnamon and Spice':['Pearl Glaze','Powder Snow']};
+// surface effects per material, drawn on each ground layer
+function matFx(L,k){
+  const M=L.mat;if(!M)return;const fx=M.fx,N=48,dx=6.4/N,top=i=>bandTop(L,k,-3.2+i*dx),seed=L.seed+k*3.3,w=S.reduced?0:(L.__t||0);
+  switch(fx){
+    case 'ice':{ctx.save();ctx.globalCompositeOperation='lighter';for(let i=0;i<4;i++){const x=-1.6+hash(i*4.1+seed)*3.2,y=top(24)+L.bandD*.3;ctx.strokeStyle='rgba(255,255,255,.22)';ctx.lineWidth=L.bandD*.12;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+L.bandD*1.6,y+L.bandD*.9);ctx.stroke()}ctx.restore();break}
+    case 'goo':{ctx.strokeStyle='rgba(255,255,255,.55)';ctx.lineWidth=L.bandD*.08;ctx.beginPath();for(let i=0;i<=N;i++){const x=-3.2+i*dx;i?ctx.lineTo(x,top(i)+L.bandD*.08):ctx.moveTo(x,top(i)+L.bandD*.08)}ctx.stroke();
+      for(let j=0;j<5;j++){const i=(hash(j*3.7+seed)*N)|0,x=-3.2+i*dx;drips(x-.05,x+.05,top(i)+L.bandD*.05,2,L.bandD*.9,L.bandD*.12,M.top,w,seed+j)}
+      ctx.strokeStyle='rgba(255,255,255,.5)';ctx.lineWidth=L.bandD*.03;for(let j=0;j<7;j++){const x=-1.8+hash(j*5.3+seed)*3.6;circ(x,top(((x+3.2)/dx)|0)+L.bandD*(.4+.4*hash(j)),L.bandD*(.06+.1*hash(j*2.2)));ctx.stroke()}break}
+    case 'obsidian':{ctx.save();ctx.globalCompositeOperation='lighter';ctx.strokeStyle=rgba(L.goo[1],.55);ctx.lineWidth=L.bandD*.05;for(let j=0;j<5;j++){let x=-1.8+hash(j*2.9+seed)*3.6,y=top(((x+3.2)/dx)|0)+L.bandD*.15;ctx.beginPath();ctx.moveTo(x,y);for(let s2=0;s2<6;s2++){x+=(hash(j*7+s2)-.3)*L.bandD*.9;y+=L.bandD*(.15+.2*hash(s2+j*3));ctx.lineTo(x,y)}ctx.stroke()}ctx.restore();break}
+    case 'cloud':{ctx.fillStyle=M.top;for(let i=0;i<=N;i+=2){const x=-3.2+i*dx;circ(x,top(i)+L.bandD*.1,L.bandD*(.28+.14*hash(i+seed)));ctx.fill()}break}
+    case 'crystal':{for(let i=0;i<N;i+=2){if(hash(i*1.7+seed)<.45)continue;const x=-3.2+i*dx,y=top(i)+L.bandD*.05,h2=L.bandD*(.4+.7*hash(i*3.1+seed));poly([x-dx*.35,y,x,y-h2,x+dx*.35,y]);ctx.fillStyle=mixHex(M.top,'#ffffff',.4);ctx.fill();poly([x,y,x,y-h2,x+dx*.35,y]);ctx.fillStyle=rgba(M.bot,.5);ctx.fill()}break}
+    case 'moss':{ctx.strokeStyle=mixHex(M.bot,'#ffffff',.15);ctx.lineWidth=L.bandD*.04;ctx.beginPath();for(let i=0;i<N*3;i++){const x=-3.2+i*dx/3,y=top((i/3)|0)+L.bandD*.06,h2=L.bandD*(.12+.25*hash(i+seed));ctx.moveTo(x,y);ctx.lineTo(x+h2*.3,y-h2)}ctx.stroke();break}
+    case 'ember':{ctx.save();ctx.globalCompositeOperation='lighter';for(let j=0;j<16;j++){const x=-1.9+hash(j*3.3+seed)*3.8,y=top(((x+3.2)/dx)|0)+L.bandD*(.2+.9*hash(j*1.9)),a=.35+.35*Math.sin(w*2+j);ctx.fillStyle=`rgba(255,${120+((j*37)%80)},40,${a.toFixed(2)})`;circ(x,y,L.bandD*.05);ctx.fill()}ctx.restore();break}
+    case 'velvet':case 'sugar':{ctx.save();ctx.globalCompositeOperation='lighter';ctx.fillStyle=fx==='velvet'?'rgba(217,165,255,.8)':'rgba(255,240,180,.9)';ctx.beginPath();for(let j=0;j<22;j++){const x=-1.9+hash(j*2.3+seed)*3.8,y=top(((x+3.2)/dx)|0)+L.bandD*(.15+1.1*hash(j*4.4)),k2=Math.max(0,Math.sin(w*2.5+j*1.7));if(k2>.2)sparkle(x,y,L.bandD*.09*k2)}ctx.fill();ctx.restore();break}
+    case 'holo':{ctx.save();ctx.globalCompositeOperation='lighter';ctx.globalAlpha=AL*.16;ctx.fillStyle=lin(-1.6+Math.sin(w*.2)*.3,0,1.6,0,['#F000A8','#E8FF65','#25D9FF','#B000FF','#FF4BBF']);ctx.beginPath();ctx.moveTo(-3.2,top(0));for(let i=0;i<=N;i++)ctx.lineTo(-3.2+i*dx,top(i));ctx.lineTo(3.2,top(N)+L.bandD*1.4);ctx.lineTo(-3.2,top(0)+L.bandD*1.4);ctx.closePath();ctx.fill();ctx.restore();break}
+    case 'moon':{for(let j=0;j<6;j++){const x=-1.8+hash(j*6.1+seed)*3.6,y=top(((x+3.2)/dx)|0)+L.bandD*(.4+.5*hash(j*2.7)),rx=L.bandD*(.25+.3*hash(j));ctx.fillStyle=rgba(M.bot,.35);ctx.beginPath();ctx.ellipse(x,y,rx,rx*.35,0,0,TAU);ctx.fill();ctx.strokeStyle='rgba(255,255,255,.35)';ctx.lineWidth=L.bandD*.03;ctx.beginPath();ctx.ellipse(x,y-rx*.05,rx,rx*.35,0,Math.PI*1.05,Math.PI*1.95);ctx.stroke()}break}
+    case 'stripe':{ctx.save();ctx.beginPath();ctx.moveTo(-3.2,top(0));for(let i=0;i<=N;i++)ctx.lineTo(-3.2+i*dx,top(i));ctx.lineTo(3.2,top(N)+L.bandD*1.3);ctx.lineTo(-3.2,top(0)+L.bandD*1.3);ctx.closePath();ctx.clip();ctx.strokeStyle='rgba(224,16,58,.4)';ctx.lineWidth=L.bandD*.25;for(let x=-3.4;x<3.4;x+=L.bandD*1.1){ctx.beginPath();ctx.moveTo(x,top(24)-L.bandD*2);ctx.lineTo(x+L.bandD*3,top(24)+L.bandD*2);ctx.stroke()}ctx.restore();break}
+  }
+}
+
+/* ---------- fauna: little GOOAE winter wildlife (PROPOSED) ---------- */
+const FAUNA={penguin:1,fox:1,bunny:1,owl:1,slug:1,axolotl:1,mothling:1,jellycat:1,dragonbrat:1,seal:1,goodeer:1,bumble:1};
+const FAUNA_FEST={'Saturnalia Revel':['penguin','goodeer','fox'],'Yule Fire Night':['fox','owl','goodeer'],'Witchy Solstice Coven':['owl','jellycat','mothling','slug'],'Crystal Court Ball':['fox','penguin','mothling'],'Dark Carnival Jubilee':['jellycat','dragonbrat','slug'],
+  'Polar Parade':['penguin','seal','bunny','fox'],'Alpine Lantern Fest':['goodeer','owl','bunny'],'Pixel City Rave':['dragonbrat','slug','axolotl'],'Fae Frost Garden':['bunny','mothling','axolotl'],'Cocoa Cozy Night':['bunny','penguin','seal'],
+  'Fractal Candy Wrap':['slug','dragonbrat','bunny'],'Milk and Cookies, Cinnamon and Spice':['bunny','fox','owl'],'Golden Honey Sweetness':['bumble','bunny','mothling'],'Solstice Venusian Spa Bubbles':['axolotl','seal','jellycat'],'Nebula Crystal Gardens':['mothling','axolotl','dragonbrat']};
+const FAUNA_ALL=Object.keys(FAUNA);
+function drawFauna(L,c,w,hop,t){
+  const sd=c.seed,col=PALETTE[(sd*7|0)%8],col2=PALETTE[(sd*13|0+3)%8],bl=k=>blink(t,sd+k);
+  const eyes=(ex,ey,r,gap)=>{for(const s2 of[-1,1]){ctx.fillStyle='#1a0d24';ctx.beginPath();ctx.ellipse(ex+s2*gap,ey,r,r*1.25*bl(s2),0,0,TAU);ctx.fill();ctx.fillStyle='#fff';circ(ex+s2*gap+r*.3,ey-r*.4,r*.32);ctx.fill()}ctx.fillStyle='rgba(255,75,191,.45)';circ(ex-gap*1.9,ey+r*1.6,r*.8);ctx.fill();circ(ex+gap*1.9,ey+r*1.6,r*.8);ctx.fill()};
+  switch(c.k){
+    case 'penguin':{const wd=Math.sin(w*5+sd)*.12;ctx.rotate(wd);ctx.fillStyle='#25072F';ctx.beginPath();ctx.ellipse(0,-.32,.2,.32,0,0,TAU);ctx.fill();ctx.fillStyle='#fff6ff';ctx.beginPath();ctx.ellipse(0,-.28,.13,.24,0,0,TAU);ctx.fill();
+      ctx.fillStyle='#FFCB37';poly([-.04,-.5,.04,-.5,0,-.44]);ctx.fill();ctx.beginPath();ctx.ellipse(-.08,0,.07,.025,0,0,TAU);ctx.ellipse(.08,0,.07,.025,0,0,TAU);ctx.fill();
+      ctx.fillStyle='#25072F';for(const s2 of[-1,1]){ctx.beginPath();ctx.ellipse(s2*.19,-.32,.05,.15,s2*(.3+wd),0,TAU);ctx.fill()}
+      eyes(0,-.56,.022,.055);const sc=SCARVES[(sd*3|0)%SCARVES.length];ctx.fillStyle=sc[0];ctx.fillRect(-.16,-.47,.32,.05);ctx.fillStyle=sc[1];ctx.fillRect(.06,-.45,.05,.16);
+      if(hash(sd)<.35){ctx.fillStyle=GOLD(-.08,.08);poly([-.08,-.62,-.09,-.72,-.04,-.66,0,-.75,.04,-.66,.09,-.72,.08,-.62]);ctx.fill()}break}
+    case 'fox':{const tw=Math.sin(w*2+sd)*.25;ctx.save();ctx.translate(.22,-.2);ctx.rotate(-.6+tw);ctx.fillStyle='#fff6ff';ctx.beginPath();ctx.ellipse(.14,0,.2,.09,0,0,TAU);ctx.fill();ctx.fillStyle=col;ctx.beginPath();ctx.ellipse(.28,0,.08,.06,0,0,TAU);ctx.fill();ctx.restore();
+      ctx.fillStyle='#f4ecff';ctx.beginPath();ctx.ellipse(.02,-.2,.22,.13,0,0,TAU);ctx.fill();TX('fur',.3,.5);ctx.fillRect(-.16,-.12,.05,.12);ctx.fillRect(.1,-.12,.05,.12);
+      ctx.beginPath();ctx.moveTo(-.3,-.38);ctx.lineTo(-.06,-.42);ctx.lineTo(-.12,-.2);ctx.closePath();ctx.fill();ctx.beginPath();ctx.ellipse(-.18,-.36,.13,.11,0,0,TAU);ctx.fill();
+      for(const ex of[-.27,-.1]){poly([ex-.04,-.42,ex+.02,-.58,ex+.06,-.42]);ctx.fillStyle='#f4ecff';ctx.fill();poly([ex-.015,-.43,ex+.02,-.53,ex+.04,-.43]);ctx.fillStyle=col;ctx.fill()}
+      circ(-.31,-.34,.02);ctx.fillStyle='#1a0d24';ctx.fill();ctx.fillStyle='#1a0d24';ctx.beginPath();ctx.ellipse(-.2,-.38,.018,.024*bl(0),0,0,TAU);ctx.fill();ctx.beginPath();ctx.ellipse(-.12,-.38,.018,.024*bl(1),0,0,TAU);ctx.fill();break}
+    case 'bunny':{ctx.translate(0,-hop*.8);ctx.fillStyle='#fff6ff';ctx.beginPath();ctx.ellipse(0,-.2,.18,.17,0,0,TAU);ctx.fill();circ(0,-.42,.13);ctx.fill();TX('fur',.25,.5);
+      const ew=Math.sin(w*3+sd)*.15;for(const s2 of[-1,1]){ctx.save();ctx.translate(s2*.06,-.52);ctx.rotate(s2*(.15+ew*s2*.5));ctx.fillStyle='#fff6ff';ctx.beginPath();ctx.ellipse(0,-.15,.045,.16,0,0,TAU);ctx.fill();ctx.fillStyle=col;ctx.beginPath();ctx.ellipse(0,-.15,.022,.11,0,0,TAU);ctx.fill();ctx.restore()}
+      eyes(0,-.43,.02,.05);circ(.17,-.17,.05);ctx.fillStyle='#fff';ctx.fill();break}
+    case 'owl':{const tilt=Math.sin(w*.8+sd)*.18;ctx.fillStyle='#8a6a4a';ctx.fillRect(-.3,-.02,.6,.04);ctx.save();ctx.rotate(tilt*.3);ctx.fillStyle=lin(0,-.6,0,0,[col,mixHex(col,'#25072F',.4)]);ctx.beginPath();ctx.ellipse(0,-.3,.2,.28,0,0,TAU);ctx.fill();TX('scales',.25,.4);
+      ctx.fillStyle='#fff6ff';ctx.beginPath();ctx.ellipse(0,-.24,.12,.16,0,0,TAU);ctx.fill();ctx.save();ctx.rotate(tilt);for(const s2 of[-1,1]){circ(s2*.08,-.44,.08);ctx.fillStyle='#fff6ff';ctx.fill();eye(s2*.08,-.44,.06,t,sd+s2,0,0,'#FFCB37',col2)}
+      ctx.fillStyle='#FFCB37';poly([-.025,-.38,.025,-.38,0,-.32]);ctx.fill();ctx.fillStyle=mixHex(col,'#25072F',.3);poly([-.17,-.5,-.12,-.66,-.06,-.52]);ctx.fill();poly([.17,-.5,.12,-.66,.06,-.52]);ctx.fill();ctx.restore();ctx.restore();break}
+    case 'slug':{const st=Math.sin(w*1.5+sd);ctx.save();ctx.globalCompositeOperation='lighter';ctx.fillStyle=rgba(col,.35);ctx.fillRect(.15,-.02,.5,.03);ctx.restore();
+      ctx.beginPath();ctx.moveTo(.3,0);ctx.quadraticCurveTo(.1,-.2+st*.02,-.15,-.2);ctx.quadraticCurveTo(-.32,-.18,-.3,0);ctx.closePath();const g=ctx.createLinearGradient(0,-.25,0,0);g.addColorStop(0,mixHex(col,'#ffffff',.4));g.addColorStop(1,col);ctx.fillStyle=g;ctx.fill();TX('dots',.3,.5);
+      ctx.fillStyle='rgba(255,255,255,.6)';ctx.beginPath();ctx.ellipse(-.05,-.15,.1,.025,-.1,0,TAU);ctx.fill();ctx.strokeStyle=col;ctx.lineWidth=.025;for(const s2 of[0,1]){const ex=-.22+s2*.07,ey=-.42+Math.sin(w*2+s2)*.03;ctx.beginPath();ctx.moveTo(-.2+s2*.05,-.17);ctx.lineTo(ex,ey);ctx.stroke();eye(ex,ey,.035,t,sd+s2,0,0,'#100817',col2)}break}
+    case 'axolotl':{const sw=Math.sin(w*3+sd)*.1;ctx.fillStyle=col==='#E8FF65'?'#ffb8d8':mixHex(col,'#ffffff',.45);ctx.beginPath();ctx.ellipse(0,-.14,.24,.1,0,0,TAU);ctx.fill();ctx.beginPath();ctx.moveTo(.2,-.14);ctx.quadraticCurveTo(.4,-.2+sw,.5,-.1+sw);ctx.quadraticCurveTo(.38,-.08,.2,-.08);ctx.fill();
+      circ(-.24,-.2,.13);ctx.fill();for(const s2 of[-1,1])for(let j=0;j<3;j++){ctx.strokeStyle=col2;ctx.lineWidth=.03;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(-.24+s2*.1,-.25+j*.04);ctx.lineTo(-.24+s2*(.2+.02*j),-.33+j*.06+Math.sin(w*4+j)*.02);ctx.stroke()}
+      eyes(-.24,-.22,.018,.05);ctx.strokeStyle='#25072F';ctx.lineWidth=.012;ctx.beginPath();ctx.arc(-.24,-.17,.03,.3,Math.PI-.3);ctx.stroke();ctx.fillStyle=ctx.fillStyle;for(const lx of[-.12,.1]){ctx.fillStyle=mixHex(col,'#ffffff',.3);ctx.fillRect(lx,-.07,.04,.07)}break}
+    case 'mothling':{ctx.translate(0,-.25-Math.abs(Math.sin(w*1.3+sd))*.08);slurpyMoth(0,0,.22,t,0,0,0,sd);break}
+    case 'jellycat':{ctx.translate(0,-hop*.4);ctx.fillStyle=rgba(col,.7);ctx.beginPath();ctx.ellipse(0,-.2,.2,.18,0,0,TAU);ctx.fill();circ(-.04,-.42,.14);ctx.fill();TX('glitter',.3,.5);
+      for(const s2 of[-1,1]){poly([-.04+s2*.13,-.48,-.04+s2*.1,-.64,-.04+s2*.02,-.52]);ctx.fill()}ctx.fillStyle='#25072F';for(const s2 of[-1,1]){poly([-.04+s2*.07,-.55,-.04+s2*.09,-.66,-.04+s2*.04,-.56]);ctx.fill()}
+      ctx.strokeStyle=rgba(col,.8);ctx.lineWidth=.04;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(.18,-.2);ctx.quadraticCurveTo(.35,-.3+Math.sin(w*2+sd)*.1,.3,-.5);ctx.stroke();eyes(-.04,-.43,.022,.055);glowL(0,-.25,.4,rgba(col,.4));break}
+    case 'dragonbrat':{const ch2=Math.abs(Math.sin(w*2.2+sd));ctx.translate(0,-hop*.3);ctx.fillStyle=col==='#E8FF65'?'#B000FF':col;ctx.beginPath();ctx.ellipse(0,-.22,.22,.2,0,0,TAU);ctx.fill();circ(-.12,-.44,.15);ctx.fill();
+      ctx.fillStyle=mixHex(col,'#ffffff',.5);ctx.beginPath();ctx.ellipse(0,-.17,.12,.13,0,0,TAU);ctx.fill();for(let j=0;j<4;j++){poly([.04+j*.05,-.38+j*.03,.1+j*.05,-.48+j*.04,.12+j*.05,-.36+j*.03]);ctx.fillStyle=col2;ctx.fill()}
+      ctx.fillStyle=rgba(col2,.7);ctx.beginPath();ctx.moveTo(.1,-.3);ctx.lineTo(.32,-.5-ch2*.05);ctx.lineTo(.3,-.32);ctx.closePath();ctx.fill();
+      ctx.fillStyle='#25072F';ctx.beginPath();ctx.ellipse(-.18,-.38,.08,.03+ch2*.03,0,0,TAU);ctx.fill();ctx.fillStyle='#fff';for(let j=0;j<4;j++)poly([-.24+j*.035,-.39,-.22+j*.035,-.35,-.205+j*.035,-.39]);ctx.fill();
+      eyes(-.12,-.5,.022,.05);break}
+    case 'seal':{const rk=Math.sin(w*1.5+sd)*.08;ctx.rotate(rk);ctx.fillStyle='#e8e0f4';ctx.beginPath();ctx.ellipse(0,-.13,.28,.13,0,0,TAU);ctx.fill();circ(-.2,-.24,.12);ctx.fill();TX('fur',.3,.4);
+      ctx.fillStyle='#c8b8e0';ctx.beginPath();ctx.ellipse(.28,-.06,.08,.04,.5,0,TAU);ctx.fill();eyes(-.22,-.26,.025,.05);ctx.fillStyle='#25072F';circ(-.27,-.2,.015);ctx.fill();
+      ctx.strokeStyle='rgba(37,7,47,.5)';ctx.lineWidth=.008;for(const s2 of[-1,1]){ctx.beginPath();ctx.moveTo(-.27,-.19);ctx.lineTo(-.27+s2*.08,-.17+s2*.01);ctx.stroke()}const sc=SCARVES[(sd*3|0)%SCARVES.length];ctx.fillStyle=sc[0];ctx.fillRect(-.24,-.15,.14,.04);break}
+    case 'goodeer':{gooDeer(0,-.32,.42,t,sd|0,hash(sd)<.35);break}
+    case 'bumble':{ctx.translate(0,-.4-Math.sin(w*2+sd)*.05);bee(0,0,.3,t,sd);break}
+  }
+}
+
+/* ---------- five more ground shapes ---------- */
+function terrMore(T,u,x,L){
+  switch(T.k){
+    case 'spikes':{const v=((u/TAU)%1+1)%1,tri=1-Math.abs(2*v-1);return Math.pow(tri,2.4)*(.45+.55*terrH(u*.3))}
+    case 'blobs':return Math.pow(Math.abs(Math.sin(u*.8)),.45)*(.55+.45*terrH(u*.35));
+    case 'ripples':return(.5+.5*Math.sin(u*3.2))*.4+terrH(u*.4)*.45;
+    case 'craters':{const d=((u/(TAU*1.3))%1+1)%1;const q1=(d-.14)/.06,q2=(d-.86)/.06,q3=(d-.5)/.2;return .35+.55*Math.exp(-q1*q1)+.55*Math.exp(-q2*q2)-.28*Math.exp(-q3*q3)+.08*terrH(u*2)}
+    case 'canyon':{const gx=L.cx+(T.ph>Math.PI?1:-1)*.85,qg=(x-gx)/.22,g=Math.exp(-qg*qg);return .85*(1-g)+.12*terrH(u)}
+  }
+  return null;
+}
+
 /* ---------- terrain laws: every world gets its own ground shape (after bubble-world's one height field) ---------- */
-const TERRAINS=['drifts','hills','terraces','dunes','valley','mesa'];
+const TERRAINS=['drifts','hills','terraces','dunes','valley','mesa','spikes','blobs','ripples','craters','canyon'];
 function terrH(u){return .5+.5*(.6*Math.sin(u)+.28*Math.sin(2.3*u+1.3)+.12*Math.sin(5.1*u+2.1))}
-function sinkFor(d,amt){const o=[];for(let k=0;k<NBAND;k++){const g=d+bandZ(k)*S.depth;o.push(k===0?0:(1-smooth((g-.03)/.38))*amt)}return o}
+function sinkFor(d,amt){const o=[];for(let k=0;k<NBAND;k++){const g=d+bandZ(k)*S.depth;o.push(k===0?0:(1-smooth((g-.02)/.24))*amt)}return o}
 function terrOff(L,k,x){
   const T=L.terr;if(!T||T.k==='drifts')return 0;
   const f=k/(NBAND-1),A=T.amp*L.bandD*(T.k==='valley'?1+2*f:1.1+2*f),u=x*T.freq+T.ph+k*1.7;let h;
@@ -1514,7 +1649,7 @@ function terrOff(L,k,x){
     case 'dunes':{const v=((u/TAU)%1+1)%1;h=(v<.72?smooth(v/.72):1-smooth((v-.72)/.28))*(.55+.45*Math.sin(u*.37+1)**2);break}
     case 'mesa':{const b=terrH(u);h=smooth((b-.46)/.08)*.85+terrH(u*3.1)*.12;break}
     case 'valley':{const d=Math.abs(x-L.cx)/1.25;h=Math.pow(Math.min(d,1.6),1.7)*.8+terrH(u)*.22;break}
-    default:h=0}
+    default:{const m2=terrMore(T,u,x,L);h=m2==null?0:m2}}
   let o=-A*h;if(k<=2){const c=(x-L.cx)/(L.cs*(1+.35*k));o*=1-Math.exp(-c*c)}else{const c=(x-L.cx)/(L.cs*(1.3+.25*k));o*=1-.6*Math.exp(-c*c)}
   if(L.sink)o*=1-L.sink[k];
   return o;
@@ -2008,7 +2143,7 @@ function layerXf(cam,z){const ze=z*S.depth,g=cam.d+ze;if(g<=.012)return null;con
   return{X:W/2-cam.cx*R,Y:H/2-cam.cy*R,R,a:ze<0?smooth((g-.012)/.1):1}}
 function useXf(T){setT(T.X,T.Y,T.R);AL=T.a;ctx.globalAlpha=AL}
 function drawRoot(L,cam,t,gi){
-  ctx.save();GROW=1;IN_ROOT=true;
+  L.__t=t;ctx.save();GROW=1;IN_ROOT=true;
   let T=layerXf(cam,3);useXf(T);drawSkyBase(L);drawSky(L,t,1);drawCelestial(L,t,2);drawNebula(L,t);drawFireworks(L,t);
   T=layerXf(cam,1.3);useXf(T);drawFar(L,0,2);drawClouds(L,t);
   T=layerXf(cam,1.0);useXf(T);drawFloaters(L,t);
@@ -2346,7 +2481,7 @@ function beatsAt(tau){
 }
 let TRIP=null,GLITCH=0,SEED=0,chain=[],root=null,FT=0,rush=false,rushIdx=-1,lastIdx=-1,u=0,tSwap=-10;
 function durOf(L){const c=L.children[L.target];return DUR0*Math.log(1/c.r)/LN9}
-function pushEntry(L,start){const D=durOf(L),m=S.scripts?L.moment:null,e={L,start,D,P:0,a:0,r:RAMP,h:0,m};if(m){e.h=m.hold;e.P=m.hold+RAMP;e.a=m.at*D}chain.push(e);const tc=L.children[L.target];if(!tc.level)tc.level=makeChild(L,tc);tc.level.rootStart=start+D+e.P}
+function pushEntry(L,start){tallyLevel(L);const D=durOf(L),m=S.scripts?L.moment:null,e={L,start,D,P:0,a:0,r:RAMP,h:0,m};if(m){e.h=m.hold;e.P=m.hold+RAMP;e.a=m.at*D}chain.push(e);const tc=L.children[L.target];if(!tc.level)tc.level=makeChild(L,tc);tc.level.rootStart=start+D+e.P}
 function resetChain(seed){SEED=(seed>>>0)||1;chain=[];const L=makeLevel(SEED);if(!L.moment)L.moment=pickMoment(L,true);L.born=INTRO*.35;L.rootStart=INTRO;pushEntry(L,INTRO);FT=0;lastIdx=-1}
 function entryAt(T){
   for(;;){const e=chain[chain.length-1];if(T<e.start+e.D+e.P)break;const c=e.L.children[e.L.target];pushEntry(c.level,e.start+e.D+e.P)}
@@ -3073,12 +3208,14 @@ const SLUG=s=>s.toUpperCase().replace(/&/g,'AND').replace(/[^A-Z0-9]+/g,'-').rep
 const TEXTURES=['hex','crumb','grain','cloud','ripple','glitter','stars','knit','wood','foil','dots','candy','scales','cracks','quilt','fur','lace'];
 function festOf(key,val){return FESTIVALS.filter(F=>(F[key]||[]).includes(val)).map(F=>F.n)}
 function buildRegistry(){
-  const out=[];const add=(type,name,draw,fest=[])=>out.push({type,name,id:`GOO-SPIRAL-${type}-${SLUG(name)}-V1`,draw,fest});
+  const out=[];const add=(type,name,draw,fest=[],key)=>out.push({type,name,key:key||name,num:out.length+1,id:`GOO-SPIRAL-${type}-${SLUG(name)}-V1`,draw,fest});
   CP.forEach(c=>add('CENTER',c.n,(L,t)=>c.f(L,t,2,0,.3,.25),festOf('centers',c.n)));
   [...new Set(GROUND_PROPS)].forEach(k=>add('PROP',k,(L,t)=>drawPropAt(L,{k,seed:3.7+GSEED%7,dep:.5},t,0,.36,.62),festOf('props',k)));
   [...new Set(FLORA)].forEach(k=>add('FLORA',k,(L,t)=>drawFlora(L,{k,seed:5.3+GSEED%11},0,.38,.7,t),festOf('flora',k)));
-  add('CRITTER','snow sprite',(L,t)=>drawCritter(L,{k:'sprite',seed:2.2+GSEED%5},0,.3,.55,t),festOf('critters','sprite'));
-  add('CRITTER','gooling',(L,t)=>drawCritter(L,{k:'gooling',seed:4.1+GSEED%9},0,.3,.55,t),festOf('critters','gooling'));
+  add('CRITTER','snow sprite',(L,t)=>drawCritter(L,{k:'sprite',seed:2.2+GSEED%5},0,.3,.55,t),festOf('critters','sprite'),'sprite');
+  add('CRITTER','gooling',(L,t)=>drawCritter(L,{k:'gooling',seed:4.1+GSEED%9},0,.3,.55,t),festOf('critters','gooling'),'gooling');
+  FAUNA_ALL.forEach(k=>add('CRITTER',k,(L,t)=>drawCritter(L,{k,seed:3.3+GSEED%7},0,.3,.6,t),Object.keys(FAUNA_FEST).filter(f=>FAUNA_FEST[f].includes(k)),k));
+  MATERIALS.forEach(m=>add('GROUND',m.n,(L,t)=>{const o=[L.snow,L.mat,L.terr,L.snow2,L.groundTex];L.mat=m;L.snow={top:m.top,bot:m.bot};L.snow2=null;L.groundTex=m.tex||null;L.terr={k:'hills',amp:.8,freq:2.4,ph:1,steps:3};L.hz=-.1;ctx.save();ctx.beginPath();rrect(-.44,-.44,.88,.88,.08);ctx.clip();ctx.fillStyle=lin(0,-.44,0,.1,L.sky.c);ctx.fillRect(-.44,-.44,.88,.88);for(let b=0;b<NBAND;b++)drawBand(L,b);ctx.restore();[L.snow,L.mat,L.terr,L.snow2,L.groundTex]=o;L.hz=.3},Object.keys(MAT_FEST).filter(f=>MAT_FEST[f].includes(m.n))));
   add('CRITTER','polar bear',(L,t)=>polarBear(.05,.3,.55,t,3,false,SCARVES[GSEED%7],1));
   add('CRITTER','snowman',(L,t)=>snowman(L,0,.34,.5,GSEED,t));
   add('CRITTER','skater',(L,t)=>skater(0,.32,.4,1,t,GSEED%9));
@@ -3091,9 +3228,9 @@ function buildRegistry(){
    ['nebula',L=>drawNebula(L,GT)],['cloud bank',L=>drawClouds(L,GT)]].forEach(([n,f])=>add('CELEBRATION',n,(L,t)=>f(L)));
   ANOMALIES.forEach(k=>add('ANOMALY',k,(L,t)=>{L.anom=k;if(k==='moonblink'){L.cel='moon';drawCelestial(L,t,2)}else if(k==='glitchtree')drawFlora(L,{k:'ftree',seed:9,glitch:1},0,.34,.5,t);else if(['peeker','door','shadow'].includes(k)){ctx.translate(0,-.1);drawBand(L,0);drawAnomalyBand(L,t,k==='shadow'?0:2)}else drawAnomalySky(L,t)}));
   [...new Set(CELS)].forEach(k=>add('CELESTIAL',k,(L,t)=>{L.cel=k;L.celX=0;L.celY=0;drawCelestial(L,t,2)}));
-  MOMENT_KEYS.forEach(k=>add('MOMENT',MOMENTS[k].n,(L,t)=>{const M={k,p:(t*.1)%1,seed:7,hf:1},B={x0:-.45,y0:-.45,w:.9,h:.9,ax:0,ay:.26,U:.17,unit:.9};drawMoment(M,L,B,t,'all');drawCurtains(M,L,B)}));
+  MOMENT_KEYS.forEach(k=>add('MOMENT',MOMENTS[k].n,(L,t)=>{const M={k,p:(t*.1)%1,seed:7,hf:1},B={x0:-.45,y0:-.45,w:.9,h:.9,ax:0,ay:.26,U:.17,unit:.9};drawMoment(M,L,B,t,'all');drawCurtains(M,L,B)},[],k));
   add('SKY','floating isle',(L,t)=>{L.rock=null;floatIsle(L,{x:0,y:-.05,w:.22,seed:5+GSEED%9,fall:true,item:'ftree',item2:'glowshroom'},t)});
-  ['hills','terraces','dunes','valley','mesa','pools'].forEach(k=>add('TERRAIN',k,(L,t)=>{const o=L.terr;L.terr={k,amp:1.1,freq:2.2,ph:1,steps:4};L.water=L.water||'#7fe8ff';L.hz=-.1;ctx.save();ctx.beginPath();rrect(-.44,-.44,.88,.88,.08);ctx.clip();ctx.fillStyle=lin(0,-.44,0,.1,L.sky.c);ctx.fillRect(-.44,-.44,.88,.88);for(let b=0;b<NBAND;b++)drawBand(L,b);ctx.restore();L.terr=o;L.hz=.3}));
+  TERRAINS.concat(['pools']).filter(k=>k!=='drifts').forEach(k=>add('TERRAIN',k,(L,t)=>{const o=L.terr;L.terr={k,amp:1.1,freq:2.2,ph:1,steps:4};L.water=L.water||'#7fe8ff';L.hz=-.1;ctx.save();ctx.beginPath();rrect(-.44,-.44,.88,.88,.08);ctx.clip();ctx.fillStyle=lin(0,-.44,0,.1,L.sky.c);ctx.fillRect(-.44,-.44,.88,.88);for(let b=0;b<NBAND;b++)drawBand(L,b);ctx.restore();L.terr=o;L.hz=.3}));
   add('EYE','vortex eye',(L,t)=>eye(0,0,.3,t,GSEED,0,0,L.goo[0],L.goo[2]));
   for(let i=0;i<3;i++)add('SNOWFLAKE','generated flake '+(i+1),(L,t)=>drawFlake(0,0,.36,t*.2,flakeShape(GSEED*3+i),'#F4E9FF',rgba(L.goo[1],.35)));
   TEXTURES.forEach(k=>add('TEXTURE',k,(L,t)=>{ctx.fillStyle=L.goo[(TEXTURES.indexOf(k))%3];ctx.beginPath();rrect(-.42,-.42,.84,.84,.08);ctx.fill();TX(k,.42,1)}));
@@ -3131,7 +3268,8 @@ function drawGallery(t){
     try{a.draw(L,t)}catch(e){}
     g.restore();g.setTransform(DPR,0,0,DPR,0,0);g.globalAlpha=1;g.globalCompositeOperation='source-over';
     g.strokeStyle=i===GSEL?'#E8FF65':'rgba(255,255,255,.16)';g.lineWidth=i===GSEL?2.5:1;g.strokeRect(cx+3,cy+3,cell-6,cell-6);
-    g.fillStyle='#F4E9FF';g.font='700 11px system-ui,sans-serif';g.textAlign='center';g.fillText(a.name.length>18?a.name.slice(0,17)+'…':a.name,cx+cell/2,cy+cell+12)});
+    g.fillStyle='#F4E9FF';g.font='700 11px system-ui,sans-serif';g.textAlign='center';const nm='#'+String(a.num).padStart(3,'0')+' '+a.name;g.fillText(nm.length>22?nm.slice(0,21)+'…':nm,cx+cell/2,cy+cell+12);
+    const cat={CENTER:'center',PROP:'prop',FLORA:'flora',CRITTER:'critter',FESTIVAL:'fest',TERRAIN:'terrain',GROUND:'mat',MOMENT:'moment'}[a.type];if(cat){const n=tallyOf(cat,a.key);g.textAlign='left';g.font='700 10px system-ui,sans-serif';g.fillStyle=n?'#E8FF65':'rgba(244,233,255,.55)';g.fillText(n?'seen ×'+n:'unseen',cx+8,cy+17)}});
   ctx=save;AL=sAL;GROW=sGR;
 }
 
@@ -3139,7 +3277,7 @@ function drawGallery(t){
 const $=id=>document.getElementById(id);
 function announce(idx){
   const names=chain.slice(Math.max(0,idx-7),idx+1).reverse().map(e=>e.L.name);
-  $('num').textContent='#'+(idx+1);$('wname').textContent=names[0];$('wrule').textContent='rule: '+chain[idx].L.fest.rule;try{$('wsong').textContent=songDNA(chain[idx].L)}catch(e){}
+  $('num').textContent='#'+(idx+1);$('wname').textContent=names[0];$('wrule').textContent='rule: '+chain[idx].L.fest.rule;try{$('wsong').textContent=songDNA(chain[idx].L);const Lw=chain[idx].L;$('wvar').textContent='ground: '+Lw.mat.n+(Lw.snow2?' → blend':'')+' · '+Lw.terr.k+' · variety memory: '+TALLY_WORLDS+' worlds · most seen: '+tallyTop(3)}catch(e){}
   $('log').innerHTML=names.map(n=>'<li>'+n+'</li>').join('');
   cv.setAttribute('aria-label','Falling endlessly through spiraling GOOAE snow globes. Now inside: '+names[0]);
 }
@@ -3157,6 +3295,8 @@ $('pause').onclick=togglePause;
 function fallNow(){rush=true;rushIdx=entryAt(FT);if(S.paused)togglePause()}
 $('fall').onclick=fallNow;
 $('snd').onclick=()=>aToggle(!A.on);
+$('tallyreset').onclick=()=>{TALLY={};TALLY_WORLDS=0;tallySave();$('wvar').textContent='variety memory cleared'};
+addEventListener('pagehide',tallySave);
 $('gopen').onclick=()=>openGallery(true);$('gclose').onclick=()=>{openGallery(false);$('gopen').focus()};
 $('greroll').onclick=()=>{GSEED=1+((Math.random()*99999)|0);GL=galleryLevel();GREG=buildRegistry();layoutGallery()};
 $('gcopy').onclick=()=>{const txt=GREG.map(a=>`${a.id}\t${a.type}\t${a.name}${a.fest.length?'\t'+a.fest.join(', '):''}`).join('\n');try{navigator.clipboard.writeText(txt).then(()=>{$('ginfo').textContent='inventory copied ('+GREG.length+' assets)'},()=>{$('ginfo').textContent='copy blocked here'})}catch(e){$('ginfo').textContent='copy blocked here'}};
