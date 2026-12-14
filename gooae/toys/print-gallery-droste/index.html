@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="en" data-mode="toy">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="/gooae/shell/gooae-shell.css">
+<script src="/gooae/shell/gooae-shell.js" data-toy="print-gallery-droste" data-dev="#dev" data-bar="#bar" data-panel="#bench" data-frame="full"></script>
+<title>Print Gallery Droste</title>
+<meta name="claude:search" content="A full-screen interactive Droste spiral in the manner of Escher's Print Gallery: four turning rings of turquoise, gold, vermilion and pink light and nested film frames are wrapped by a log-polar complex map into one endless spiral that keeps falling inward. Drag to set how fast and which way you fall, twist with two fingers to change the number of spiral arms, tap to drop a new ring that ripples through every layer at once, and hold to pull the rings into phase. Iridescent goo melts along several seams per layer, colour and energy run through the whole spectrum, every moving thing throws fractal echoes ahead along its direction of motion, motion bands run on ahead of a hard fling, and finger paint falls inward through every layer. DEV MODE shows the zoom ratio, arms, twist, palette, goo seams, spectrum, energy, echoes and motion bands controls.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=Instrument+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE play, nonverbal until DEV MODE
+   IDEA the turning rings of Turn ≋ Repeat wrapped into Escher's Print Gallery: one picture that holds itself forever
+   PICTURE one GPU fragment shader: log z, times one complex number, wrap, rings drawn in the wrapped space
+   COLOUR night ground with turquoise, gold, vermilion and pink light (Hush); Neon, Goo and Print palettes in DEV MODE
+   TYPE Syne + Instrument Sans, only in DEV MODE
+   LAYOUT the spiral fills the screen; DEV MODE lays a bench top-left; one pill toolbar bottom centre */
+:root{color-scheme:dark;--bg:#0a0910;--ink:#efe7da;--dim:#b3aaa1;--gd:#f4c34f;--line:rgba(239,231,218,.16)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);overflow:hidden;font:16px/1.55 "Instrument Sans",system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
+#gl{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#gl:active{cursor:grabbing}
+#nogl{position:fixed;inset:0;display:none;place-items:center;padding:24px;text-align:center;color:var(--dim)}
+.devonly{display:none}
+html[data-mode=dev] .devonly{display:block}
+#bench{position:fixed;z-index:3;left:max(14px,env(safe-area-inset-left));top:max(14px,env(safe-area-inset-top));width:min(380px,calc(100% - 28px));max-height:calc(100% - 100px - env(safe-area-inset-bottom));overflow:auto;background:rgba(10,9,16,.84);border:1px solid var(--line);border-radius:16px;padding:16px 16px 12px;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+#bench h1{font:800 clamp(24px,5.5vw,32px)/1.05 Syne,sans-serif;letter-spacing:-.02em;margin:0 0 8px;text-wrap:balance}
+#bench p{margin:0 0 8px;font-size:15px}
+#bench .k{color:var(--dim);font-size:13.5px}
+.ctl{display:grid;gap:2px;margin-top:10px;padding-top:8px;border-top:1px solid var(--line)}
+.ctl label{display:grid;grid-template-columns:7.4em minmax(0,1fr) 3.2em;align-items:center;gap:10px;font-size:14px}
+.ctl output{font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+.read{font-size:13.5px;color:var(--dim);margin:6px 0 0}
+.read b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:40px;margin:0;background:transparent}
+input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:var(--line)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;border-radius:50%;background:var(--gd);margin-top:-9px;border:0}
+input[type=range]::-moz-range-track{height:4px;border-radius:2px;background:var(--line)}
+input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;background:var(--gd);border:0}
+.btns{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+button{font:600 14px "Instrument Sans",sans-serif;color:var(--ink);background:rgba(239,231,218,.08);border:1px solid var(--line);border-radius:999px;min-height:40px;padding:0 14px;cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--gd);outline-offset:2px}
+#bar{position:fixed;z-index:5;left:50%;bottom:max(12px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:6px;padding:5px;border-radius:999px;background:rgba(10,9,16,.72);border:1px solid var(--line)}
+#bar button{min-height:44px;white-space:nowrap}
+details{margin-top:10px;padding-top:8px;border-top:1px solid var(--line)}summary{cursor:pointer;font-weight:600;font-size:14px;min-height:32px}details p{margin-top:8px}
+html[data-mode=dev] #bench{padding-bottom:16px}
+@media (max-width:560px){#bench{max-height:52vh}}
+</style>
+</head>
+<body>
+<canvas id="gl" aria-label="Droste spiral of turning rings. Drag to fall, twist with two fingers to change the arms, tap to drop a ring, hold to pull the rings into phase."></canvas>
+<div id="nogl">This toy needs WebGL2, which this browser didn't provide.</div>
+
+<aside id="bench" class="devonly" aria-label="Controls">
+<h1>Print Gallery ≋ the turning rings</h1>
+<p>The four rings of Turn ≋ Repeat and the turning film frames of Frame Within Frame, wrapped so that one full turn lands exactly one zoom step deeper. Goo melts along several seams per layer, colour runs through the whole spectrum, every moving thing throws echoes ahead of itself, and anything you paint falls inward through every layer.</p>
+<div class="ctl">
+<label>Zoom ratio <input type="range" id="s" min="0.7" max="2.8" step=".01" value="1.39"><output id="so"></output></label>
+<label>Spiral arms <input type="range" id="a" min="-4" max="4" step="1" value="1"><output id="ao"></output></label>
+<label>Twist <input type="range" id="b" min="1" max="3" step="1" value="1"><output id="bo"></output></label>
+<label>Fall <input type="range" id="f" min="-1.5" max="1.5" step=".01" value=".18"><output id="fo"></output></label>
+<label>Tempo spread <input type="range" id="t" min="0" max="2" step=".05" value="1"><output id="to"></output></label>
+<label>Phase pull <input type="range" id="k" min="0" max="5" step=".1" value="2.6"><output id="ko"></output></label>
+<label>Frame turn <input type="range" id="fr" min="0" max="1.5" step=".01" value=".35"><output id="fro"></output></label>
+<label>Paint fade <input type="range" id="fd" min="0" max="3" step=".05" value=".5"><output id="fdo"></output></label>
+<label>Goo seams <input type="range" id="gs" min="1" max="4" step="1" value="3"><output id="gso"></output></label>
+<label>Spectrum <input type="range" id="sp" min="0" max="1" step=".01" value=".6"><output id="spo"></output></label>
+<label>Energy <input type="range" id="en" min="0" max="1.5" step=".01" value=".6"><output id="eno"></output></label>
+<label>Echoes <input type="range" id="ec" min="0" max="8" step="1" value="5"><output id="eco"></output></label>
+<label>Motion bands <input type="range" id="mb" min="0" max="1.5" step=".01" value=".6"><output id="mbo"></output></label>
+<div class="btns" id="pals"></div>
+<div class="btns"><button id="frames" aria-pressed="true">Film frames</button><button id="goo" aria-pressed="true">Goo seam</button><button id="frame" aria-pressed="false">Gold seam</button><button id="clr">Clear paint</button></div>
+<div class="btns"><button id="mut">Mutate</button><button id="rst">Reset</button></div>
+<details><summary>How it works</summary>
+<p>Escher's 1956 lithograph Print Gallery shows a young man looking at a print of the town he is standing in. In 2003 Bart de Smit and Hendrik Lenstra worked out the map behind it.</p>
+<p>Take the log of each point, so zooming becomes sliding sideways and turning becomes sliding up. Multiply by one complex number, so that one full turn lands one zoom step deeper. Wrap, and the nested copies join into one spiral. The rings are ritual turquoise, musical gold, dance vermilion and social pink.</p>
+<p class="k">Drag up or down to set the fall, sideways to spin. Twist two fingers (or press [ and ]) for more or fewer arms, pinch to step through layers. Tap to drop a ring, which ripples through every layer at once. Hold still to pull the rings into phase and square the frames: ≋, never =. Fling the fall or the spin hard and motion bands run on ahead of it, finer octaves faster. Turn on Paint and your finger draws into the picture itself, so the stroke lives in every layer and falls inward with them.</p>
+</details>
+<p class="read">In phase <b id="rph">0%</b> · rings <b id="rn">4</b> · layers fallen <b id="rz">0</b></p>
+</div>
+</aside>
+
+<nav id="bar" aria-label="Toolbar"><button id="snd" aria-pressed="false">Sound</button><button id="paint" aria-pressed="false">Paint</button><button id="dev" aria-pressed="false">DEV MODE</button></nav>
+
+<script>
+{
+const TAU=Math.PI*2,$=id=>document.getElementById(id),cv=$('gl');
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const clamp=(v,a,b)=>v<a?a:v>b?b:v,mod=(a,m)=>((a%m)+m)%m;
+const gl=cv.getContext('webgl2',{antialias:false,alpha:false,premultipliedAlpha:false,powerPreference:'high-performance'});
+
+/* ---------- palettes: four ring colours, ink, ground ---------- */
+const PALS={
+  Hush:{c:['#36c9b4','#f4c34f','#ff5b3a','#ff9ec4','#efe7da','#0a0910'],g:'#ff6fb0',light:0},
+  Neon:{c:['#3dfff0','#ffe14a','#ff5a2e','#ff4fd8','#f4fff0','#05040a'],g:'#ff3fd0',light:0},
+  Goo:{c:['#b6ff3b','#ff6ad5','#5ef2ff','#ffd34d','#fff0fb','#170622'],g:'#a6f53a',light:0},
+  Print:{c:['#1c6f68','#9a6a10','#b2361f','#a8456f','#1c1712','#efe6d2'],g:'#c2456e',light:1}
+};
+const hex=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255);
+
+/* ---------- state ---------- */
+const S={lnS:1.39,arms:1,folds:1,fall:RM?.06:.18,spin:0,spread:1,K:2.6,pal:'Hush',frame:0,frames:1,goo:1,fturn:.35,fade:.5,seams:3,spec:.6,energy:.6,echo:5,bands:.6,sound:false};
+let paintOn=false,FA=0,FILM=0,BPX=0,BPY=0,GOO=[1,.4,.7];
+let Z=0,R=0,spinV=0,fallV=S.fall,mixT=1,A0=[1,0],A1=[1,0];
+const BASE=[{x:.12,ci:0,w:.09},{x:.37,ci:1,w:.14},{x:.62,ci:2,w:.2},{x:.87,ci:3,w:.06}];
+let rings=[],rips=[];
+function resetRings(){rings=BASE.map((b,i)=>({x:b.x,ph:Math.random(),ci:b.ci,om:b.w,wd:.016,tr:.34,dr:.032,al:1,tal:1,base:1,last:0}))}
+resetRings();
+const alpha=()=>[S.folds,-S.arms*S.lnS/TAU];
+A0=alpha();A1=A0;
+const cmul=(a,b)=>[a[0]*b[0]-a[1]*b[1],a[0]*b[1]+a[1]*b[0]];
+function setShape(){const n=alpha();if(n[0]===A1[0]&&n[1]===A1[1])return;A0=mixT<1?A1:A1;A1=n;mixT=0}
+
+/* ---------- GL ---------- */
+const VS=`#version 300 es
+in vec2 p;void main(){gl_Position=vec4(p,0.,1.);}`;
+const FS=`#version 300 es
+precision highp float;
+uniform vec2 uRes;uniform float uL,uMix,uLight,uFrame,uT,uHold,uFrames,uGooOn,uFa,uFb,uFilm,uSeams,uSpec,uEnergy,uEcho,uBands,uFdir;uniform vec2 uBph,uMot;uniform vec3 uGoo;uniform sampler2D uPaint;
+uniform vec2 uA0,uA1,uO0,uO1;
+uniform int uN;uniform vec4 uR[14];uniform vec4 uW[14];uniform vec4 uP[8];uniform vec3 uC[6];
+out vec4 o;
+const float TAU=6.2831853;
+vec2 cm(vec2 a,vec2 b){return vec2(a.x*b.x-a.y*b.y,a.x*b.y+a.y*b.x);}
+float wr(float d){return d-floor(d+.5);}
+float smin(float a,float b,float k){float h=clamp(.5+.5*(b-a)/k,0.,1.);return mix(b,a,h)-k*h*(1.-h);}
+float h1(float n){return fract(sin(n*127.1+311.7)*43758.5453);}
+float sdBox(vec2 q,vec2 b){vec2 d=abs(q)-b;return length(max(d,0.))+min(max(d.x,d.y),0.);}
+/* the whole spectrum, one hue wheel */
+vec3 spec(float h){vec3 c=.5+.5*cos(TAU*(h-vec3(0.,.33,.67)));return uLight>.5?c*.72:c;}
+void add(vec3 col,float a,inout vec3 acc,inout vec3 sub){acc+=col*a;sub+=(1.-col)*a;}
+/* one Frame Within Frame film frame: square card, sprocket holes, gold corner brackets */
+void film(vec2 pc,float c,float th,float fp,float sd,inout vec3 acc,inout vec3 sub){
+  float h=exp(c-.1733),cs=cos(th),sn=sin(th);vec2 q=mat2(cs,sn,-sn,cs)*pc/h;
+  float pq=fp*length(pc)/h,d=max(abs(q.x),abs(q.y))-1.;
+  float aa=max(.012,pq),b=exp(-d*d/(aa*aa))*(.012/aa);
+  float aa2=max(.006,pq),b2=exp(-pow((d+.07)/aa2,2.))*(.006/aa2);
+  float corner=smoothstep(.6,.7,min(abs(q.x),abs(q.y)));
+  float aa3=max(.022,pq),br=exp(-pow((d-.055)/aa3,2.))*(.022/aa3)*corner;
+  float v=fract((q.y+uFilm*(sd>.5?-1.:1.))/.16)-.5;
+  float hole=sdBox(vec2(abs(q.x)-.865,v*.16),vec2(.024,.03))-.01;
+  float sp=smoothstep(max(.006,pq),-max(.006,pq),hole)*step(abs(q.y),.9)*.28;
+  float card=smoothstep(.02,-.02,d)*.05;
+  vec3 ink=uC[4],gd=uC[1];
+  float a=(b*.7+b2*.4+sp)*uFrames,g=br*1.3*uFrames;
+  acc+=ink*a+gd*g;sub+=(1.-ink)*a+(1.-gd)*g;
+  acc-=acc*card*uFrames;
+}
+/* echoes of a film frame's border, laid out ahead along its turn, each a little smaller */
+void filmEcho(vec2 pc,float c,float th,float fp,inout vec3 acc,inout vec3 sub){
+  for(int k=1;k<=4;k++){float fk=float(k);if(fk>uEcho)break;
+    float h=exp(c-.1733)*(1.-.04*fk),t=th+uFdir*.075*fk*(1.+.4*fk),cs=cos(t),sn=sin(t);vec2 q=mat2(cs,sn,-sn,cs)*pc/h;
+    float pq=fp*length(pc)/h,d=max(abs(q.x),abs(q.y))-1.,aa=max(.008,pq),b=exp(-d*d/(aa*aa))*(.008/aa);
+    vec3 col=mix(uC[4],spec(c*.7+fk*.13+uT*.04),max(uSpec,.35));
+    add(col,b*.42*pow(.64,fk-1.)*uFrames*abs(uFdir),acc,sub);}
+}
+/* melting goo seam: band at the layer edge with drips falling into the next copy down */
+vec3 gooD(float X,float Y){
+  float n=uSeams,xs=fract(X)*n,sd=mod(floor(xs+.5),n),gap=uL/n;
+  float dx=wr(xs)*gap,t=uT+sd*7.3,fl=min(1.,gap/.5);
+  float wob=.012*sin(TAU*5.*Y+t*1.3+sd)+.008*sin(TAU*11.*Y-t*.9)+.005*sin(TAU*17.*Y+t*2.1);
+  float d=abs(dx-wob-.006)-.021;
+  for(int k=0;k<18;k++){float fk=float(k)+sd*31.,yk=(float(k)+h1(fk)*.6)/18.;
+    float dy=wr(Y-yk)*TAU;if(abs(dy)>.35)continue;
+    float ph=fract(t*(.07+.1*h1(fk+9.))+h1(fk+3.)),gr=smoothstep(0.,.72,ph);
+    float l=.03+(.14+.12*h1(fk+5.))*gr*fl,r=.024-.008*gr;
+    float px=clamp(dx,-l,0.),cap=length(vec2(dx-px,dy))-mix(r,.03,smoothstep(-l*.4,-l,px));
+    d=smin(d,cap,.035);
+    if(ph>.72){float u=(ph-.72)/.28,dr=.028*(1.-u*.85),xd=dx+l+.04+u*max(.05,gap*.85-l);
+      d=min(d,length(vec2(xd,dy))-dr);
+      /* echo droplets flung ahead of the falling drop */
+      for(int e=1;e<=3;e++){float fe=float(e);if(fe>uEcho)break;
+        d=min(d,length(vec2(xd+fe*.034*(.6+u),dy+.006*sin(fe*2.+fk)))-dr*pow(.6,fe));}}}
+  return vec3(d,sd,dx);
+}
+void scene(vec2 s,float fp,inout vec3 acc,inout vec3 sub){
+  float X=s.x/uL,Y=s.y/TAU;
+  for(int i=0;i<14;i++){if(i>=uN)break;
+    vec4 r=uR[i],w=uW[i];float ci=r.z;
+    vec3 col=mix(uC[int(ci)],spec(Y+X*.6+uT*.04+ci*.25),uSpec);
+    float dir=w.w<0.?-1.:1.,spd=abs(w.w);
+    float dx=wr(X-r.x)*uL;
+    float aa=max(w.x,fp*.8),line=exp(-dx*dx/(aa*aa))*(w.x/aa);
+    float d=fract(r.y-Y),tr=d<w.y?pow(1.-d/w.y,1.7):0.;
+    float dy=wr(Y-r.y)*TAU,dd=dx*dx+dy*dy;
+    float ad=max(w.z,fp),k=w.z*w.z/(ad*ad);
+    float dt=exp(-dd/(ad*ad))*k,gw=exp(-dd/(14.*ad*ad))*k*.3;
+    float pulse=pow(.5+.5*sin(TAU*(3.*Y-dir*uT*.45*(.5+spd)+ci*.25)),6.);
+    float en=1.+uEnergy*(1.4*pulse+.5*tr);
+    float a=r.w*(line*(.2+1.1*tr)*en+dt*1.6*(1.+uEnergy*.5)+gw*(1.+uEnergy));
+    add(col,a,acc,sub);
+    /* echoes: banded rings laid out ahead of the dot along its direction of motion, shrinking by the same ratio each step, branching after the second */
+    float ahead=dy*dir,reach=.05*min(spd,2.2)/.26+.06;
+    if(uEcho>0.&&spd>.01&&abs(dx)<.09&&ahead>-.06&&ahead<reach){float off=0.,stp=.05*min(spd,2.2);
+      for(int k=1;k<=8;k++){float fk=float(k);if(fk>uEcho)break;
+        off+=stp;stp*=.74;float rk=w.z*(.95*pow(.8,fk)),ak=r.w*pow(.72,fk)*(1.+uEnergy*.4);
+        float ey=dy-dir*off,de=sqrt(dx*dx+ey*ey),aw=max(rk*.35,fp);
+        float ring=exp(-pow((de-rk)/aw,2.))*min(1.,rk*.35/aw);
+        vec3 ec=mix(col,spec(Y+fk*.11+uT*.05+ci*.25),.5+.5*uSpec);
+        add(ec,ring*ak*1.3,acc,sub);
+        if(k>=2){float cx=rk*1.9,cr=rk*.5,awc=max(cr*.4,fp);
+          float c1=exp(-pow((length(vec2(dx-cx,ey+dir*rk))-cr)/awc,2.)),c2=exp(-pow((length(vec2(dx+cx,ey+dir*rk))-cr)/awc,2.));
+          add(spec(Y+fk*.11+.5+uT*.05),(c1+c2)*ak*.55*min(1.,cr*.4/awc),acc,sub);}}}}
+  /* three waves that borrow the rings' phases */
+  for(int k=0;k<3;k++){float xk=.5+(float(k)-1.)*.026;
+    float ph=uR[k].y,yy=X-(xk+.009*sin(TAU*(6.*Y+ph)));float dx=wr(yy)*uL;
+    float aa=max(.005,fp*.8),a=exp(-dx*dx/(aa*aa))*(.005/aa)*(.35+.4*uHold);
+    add(mix(uC[4],spec(2.*Y+uT*.05+float(k)*.33),uSpec*.8),a*.5*(1.+uEnergy*.5),acc,sub);}
+  /* finger paint, painted straight into the picture so it lives in every layer */
+  vec4 pt=texture(uPaint,vec2(Y,X));acc+=pt.rgb*1.35;sub+=(pt.a-pt.rgb)*1.35;
+  /* Frame Within Frame: two film frames per layer, the inner one turning at half speed */
+  if(uFrames>0.){float xw=fract(X)*uL;vec2 pc=exp(xw)*vec2(cos(s.y),sin(s.y));
+    film(pc,.25*uL,uFa*.5,fp,0.,acc,sub);film(pc,.75*uL,uFa,fp,1.,acc,sub);
+    if(uEcho>0.){filmEcho(pc,.25*uL,uFa*.5,fp,acc,sub);filmEcho(pc,.75*uL,uFa,fp,acc,sub);}}
+  /* ripples */
+  for(int j=0;j<8;j++){vec4 q=uP[j];if(q.z<0.||q.z>3.2)continue;
+    float dx=wr(X-q.x)*uL,dy=wr(Y-q.y)*TAU,dist=sqrt(dx*dx+dy*dy);
+    float rad=q.z*.55,bw=max(.016+q.z*.004,fp);
+    float a=exp(-pow((dist-rad)/bw,2.))*exp(-q.z*1.5)*(.016/bw)*1.7;
+    float a2=exp(-pow(wr(X-q.x)*uL/max(.01,fp),2.))*exp(-q.z*2.5)*.35*min(1.,.01/max(.01,fp));
+    vec3 col=mix(uC[int(q.w)],spec(q.w*.25+q.z*.3+uT*.05),uSpec*.6);add(col,a+a2,acc,sub);
+    float ro=0.,st=.08;for(int k=1;k<=5;k++){float fk=float(k);if(fk>uEcho)break;ro+=st;st*=.62;
+      float bk=max(.01*pow(.8,fk),fp),ak=exp(-pow((dist-rad-ro*min(1.,q.z*1.5))/bk,2.))*exp(-q.z*1.5)*pow(.6,fk)*(.01*pow(.8,fk)/bk)*1.6;
+      add(spec(q.w*.25+fk*.14+q.z*.3+uT*.05),ak,acc,sub);}}
+  /* motion bands: octave stripes that run on ahead of the fall and the spin, finer octaves faster */
+  if(uBands>0.){float bf=uBands*smoothstep(.02,.7,abs(uMot.x)),bs=uBands*smoothstep(.05,1.2,abs(uMot.y));
+    for(int o=0;o<4;o++){float fo=float(o),f=4.*exp2(fo),g=pow(.55,fo),sp=exp2(fo)*(1.+.35*fo);
+      if(bf>0.){float per=uL/f/max(fp,1e-4),fade=smoothstep(5.,12.,per);
+        float ln=pow(.5+.5*cos(TAU*(X*f-uBph.x*sp)),16.)*fade;
+        add(spec(X*1.5+fo*.17+uT*.03),ln*bf*g*.55,acc,sub);}
+      if(bs>0.){float per=TAU/f/max(fp,1e-4),fade=smoothstep(5.,12.,per);
+        float ln=pow(.5+.5*cos(TAU*(Y*f*2.-uBph.y*sp)),16.)*fade;
+        add(spec(Y*1.5+fo*.17+.5+uT*.03),ln*bs*g*.4,acc,sub);}}}
+  /* the frame: where one layer meets the next */
+  float fx=wr(X)*uL,fa=max(.004,fp*.8);
+  float fr=(exp(-pow((abs(fx)-.024)/fa,2.))+.6*exp(-pow((abs(fx)-.04)/fa,2.)))*(.004/fa)*uFrame*.55;
+  float tick=step(.94,fract(Y*48.))*smoothstep(.06,.0,abs(fx))*.18*uFrame*min(1.,.01/max(.01,fp));
+  acc+=uC[1]*(fr+tick);sub+=(1.-uC[1])*(fr+tick);
+}
+vec3 shade(vec2 w,vec2 A,vec2 O,float rp){
+  vec3 acc=vec3(0.),sub=vec3(0.);
+  float fp=length(A)/max(rp,1e-3);
+  scene(cm(A,w)+O,fp,acc,sub);
+  float far=smoothstep(.07,.3,fp);
+  vec3 avg=vec3(0.);for(int i=0;i<4;i++)avg+=uC[int(uR[i].z)]*.05;
+  acc=mix(acc,avg,far);sub=mix(sub,(1.-avg)*.3,far);
+  vec3 c=uLight>.5?uC[5]*exp(-sub*1.25):uC[5]+(1.-exp(-acc*1.25))*(1.-uC[5]);
+  if(uGooOn>0.){vec2 sg=cm(A,w)+O;vec3 gd=gooD(sg.x/uL,sg.y/TAU);float d=gd.x;
+    float aa=max(.003,fp),cov=smoothstep(aa,-aa,d)*(1.-far)*uGooOn;
+    vec2 n=vec2(dFdx(d),dFdy(d));n/=max(length(n),1e-6);
+    float depth=clamp(-d/.03,0.,1.);
+    float hi=pow(max(0.,dot(n,normalize(vec2(-.55,.8)))),5.)*smoothstep(-.03,-.004,d);
+    float rim=smoothstep(-.012,-.002,d);
+    vec3 base=mix(uGoo,spec(depth*.6+n.x*.12+sg.y/TAU*2.+uT*.05+gd.y*.31),uSpec*.75);
+    float surge=uEnergy*pow(.5+.5*sin(TAU*(gd.z*7.+uT*.8+gd.y*.3)),6.)*depth;
+    vec3 gc=base*(.45+.55*depth)+uC[4]*hi*.85+base*rim*.35+spec(gd.z*3.+uT*.1)*surge*.45;
+    if(uLight>.5)gc=base*(.7+.3*depth)+vec3(1.)*hi*.6-surge*.15;
+    c=mix(c,gc,cov*.94);}
+  return c;
+}
+void main(){
+  vec2 p=gl_FragCoord.xy-.5*uRes;float rp=length(p),m=.5*min(uRes.x,uRes.y);
+  vec2 w=vec2(log(max(rp,1e-3)/m),atan(p.y,p.x));
+  vec3 c=shade(w,uA1,uO1,rp);
+  if(uMix<1.)c=mix(shade(w,uA0,uO0,rp),c,smoothstep(0.,1.,uMix));
+  float glow=exp(-rp/(m*.05));c+=(uLight>.5?-.25:.5)*glow*mix(mix(uC[1],uC[4],.5),spec(uT*.05),uSpec*.5)*(.4+.6*uHold+uEnergy*.2);
+  vec2 v=p/m;c*=1.-.06*dot(v,v);
+  o=vec4(c,1.);
+}`;
+let P=null,U={},ok=!!gl;
+function mk(type,src){const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(s));return s}
+if(ok){try{P=gl.createProgram();gl.attachShader(P,mk(gl.VERTEX_SHADER,VS));gl.attachShader(P,mk(gl.FRAGMENT_SHADER,FS));gl.bindAttribLocation(P,0,'p');gl.linkProgram(P);if(!gl.getProgramParameter(P,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(P));
+  const n=gl.getProgramParameter(P,gl.ACTIVE_UNIFORMS);for(let i=0;i<n;i++){const a=gl.getActiveUniform(P,i);U[a.name.replace('[0]','')]=gl.getUniformLocation(P,a.name)}
+  const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0)}catch(e){console.error(e);ok=false}}
+if(!ok)$('nogl').style.display='grid';
+/* ---------- paint layer: a canvas in the picture's own coordinates (angle across, log-radius down) ---------- */
+const PW=1024;let PC=document.createElement('canvas'),PG,PH=0,ptex=null,pdirty=true;
+function paintSize(){const h=clamp(Math.round(PW*S.lnS/TAU),64,1024);if(h===PH)return;const n=document.createElement('canvas');n.width=PW;n.height=h;const g=n.getContext('2d');if(PH)g.drawImage(PC,0,0,PW,h);PC=n;PG=g;PH=h;pdirty=true}
+paintSize();
+if(ok){ptex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,ptex);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.REPEAT);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.REPEAT)}
+let pcol=0,plast=null;
+function dab(X,Y,r,col){const x=Y*PW,y=X*PH,rp=r/TAU*PW;
+  for(const ox of [0,-PW,PW])for(const oy of [0,-PH,PH]){const cx=x+ox,cy=y+oy;if(cx<-rp||cx>PW+rp||cy<-rp||cy>PH+rp)continue;
+    const g=PG.createRadialGradient(cx,cy,0,cx,cy,rp);g.addColorStop(0,col(.9));g.addColorStop(.45,col(.5));g.addColorStop(1,col(0));PG.fillStyle=g;PG.beginPath();PG.arc(cx,cy,rp,0,TAU);PG.fill()}
+  pdirty=true}
+function paintAt(cx,cy,first){const[X,Y]=srcOf(cx,cy),m=.5*Math.min(W,H),rs=Math.max(4,Math.hypot(cx-W/2,cy-H/2));
+  const r=clamp(Math.hypot(A1[0],A1[1])*(m*.026)/rs,.005,.14);
+  const cols=PALS[S.pal].c;pcol+=.04;const i=Math.floor(pcol)%4,j=(i+1)%4,f=pcol%1,a=hex(cols[i]),b=hex(cols[j]);
+  const rgb=a.map((v,k)=>Math.round((v+(b[k]-v)*f)*255));const col=al=>`rgba(${rgb[0]},${rgb[1]},${rgb[2]},${al})`;
+  if(first||!plast){dab(X,Y,r,col)}else{const dX=X-plast[0]-Math.round(X-plast[0]),dY=Y-plast[1]-Math.round(Y-plast[1]);
+    const dist=Math.hypot(dX*S.lnS,dY*TAU),n=Math.min(60,Math.ceil(dist/(r*.35)));
+    for(let k=1;k<=n;k++)dab((plast[0]+dX*k/n+1)%1,(plast[1]+dY*k/n+1)%1,r,col)}
+  plast=[X,Y]}
+function clearPaint(){PG.clearRect(0,0,PW,PH);pdirty=true}
+let W=1,H=1,SC=1,ft=16;
+function resize(){W=innerWidth;H=innerHeight;const d=Math.min(2,devicePixelRatio||1)*SC;cv.width=Math.max(2,Math.round(W*d));cv.height=Math.max(2,Math.round(H*d))}
+resize();addEventListener('resize',resize);
+cv.addEventListener('webglcontextlost',e=>{e.preventDefault();ok=false});
+
+/* ---------- sound (soft, starts on a finished tap) ---------- */
+const A={ctx:null};
+const PENTA=[146.83,164.81,185,220,246.94,293.66,329.63,369.99,440,493.88,587.33,659.25,739.99,880];
+function ainit(){if(A.ctx)return;try{const X=new (window.AudioContext||window.webkitAudioContext)();A.ctx=X;A.m=X.createGain();A.m.gain.value=.7;const c=X.createDynamicsCompressor();A.m.connect(c);c.connect(X.destination);
+  const n=Math.floor(X.sampleRate*3),ir=X.createBuffer(2,n,X.sampleRate);for(let ch=0;ch<2;ch++){const d=ir.getChannelData(ch);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/n,2.8)}
+  A.rv=X.createConvolver();A.rv.buffer=ir;const g=X.createGain();g.gain.value=.55;A.rv.connect(g);g.connect(A.m);
+  A.hum=X.createGain();A.hum.gain.value=0;[73.42,110,146.83].forEach((f,i)=>{const o=X.createOscillator();o.frequency.value=f;o.detune.value=(i-1)*5;o.connect(A.hum);o.start()});A.hum.connect(A.m);A.hum.connect(A.rv)}catch(e){A.ctx=null}}
+function unlock(){try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}if(A.ctx){try{if(A.ctx.state!=='running')A.ctx.resume();const b=A.ctx.createBuffer(1,1,22050),s=A.ctx.createBufferSource();s.buffer=b;s.connect(A.ctx.destination);s.start(0)}catch(e){}}}
+function tone(f,d,v,type='sine',delay=0){const X=A.ctx;if(!X||!S.sound||X.state!=='running')return;const t=X.currentTime+.02+delay,o=X.createOscillator(),g=X.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(v,t+.012);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g);g.connect(A.m);const s=X.createGain();s.gain.value=.7;g.connect(s);s.connect(A.rv);o.start(t);o.stop(t+d+.05)}
+
+/* ---------- play ---------- */
+let ptrs=new Map(),drag=null,two=null,holding=false,hold=0,T=0;
+function srcOf(cx,cy){const px=cx-W/2,py=-(cy-H/2),m=.5*Math.min(W,H),r=Math.max(1e-3,Math.hypot(px,py));
+  const w=[Math.log(r/m),Math.atan2(py,px)],s=cmul(A1,w),o=offset(A1);return[mod((s[0]+o[0])/S.lnS,1),mod((s[1]+o[1])/TAU,1)]}
+function offset(A){const c=cmul(A,[-Z,R]);return[mod(c[0],S.lnS),mod(c[1],TAU)]}
+function tap(cx,cy){const[x,y]=srcOf(cx,cy);const ci=rings.length%4;
+  rips.push({x,y,age:0,ci});if(rips.length>8)rips.shift();
+  rings.push({x,ph:y,ci,om:(.05+Math.random()*.2)*(Math.random()<.85?1:-1),wd:.011,tr:.24,dr:.023,al:0,tal:1,base:0,last:0});
+  const extra=rings.filter(r=>!r.base&&r.tal>0);if(extra.length>9)extra[0].tal=0;
+  const base=Math.floor(x*7);[0,2,4].forEach((k,i)=>tone(PENTA[base+k],2.4,.045,'sine',i*.07));tone(PENTA[base]/2,2.8,.035,'triangle')}
+cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(ptrs.size===1){drag={x:e.clientX,y:e.clientY,t0:performance.now(),moved:0};if(paintOn){plast=null;paintAt(e.clientX,e.clientY,true)}}
+  else if(ptrs.size===2){drag=null;holding=false;const[p,q]=[...ptrs.values()];two={a:Math.atan2(q.y-p.y,q.x-p.x),d:Math.hypot(q.x-p.x,q.y-p.y),acc:0}}});
+cv.addEventListener('pointermove',e=>{const pt=ptrs.get(e.pointerId);if(!pt)return;const dx=e.clientX-pt.x,dy=e.clientY-pt.y;pt.x=e.clientX;pt.y=e.clientY;
+  if(two&&ptrs.size>=2){const[p,q]=[...ptrs.values()],a=Math.atan2(q.y-p.y,q.x-p.x),d=Math.hypot(q.x-p.x,q.y-p.y);
+    let da=a-two.a;da=Math.atan2(Math.sin(da),Math.cos(da));two.acc+=da;two.a=a;
+    if(Math.abs(two.acc)>.5){S.arms=clamp(S.arms+(two.acc>0?1:-1),-4,4);two.acc=0;setShape();syncUI();tone(PENTA[6+S.arms]||440,1.6,.04,'triangle')}
+    if(d>10&&two.d>10)Z+=Math.log(d/two.d)*1.4;two.d=d;return}
+  if(!drag)return;drag.moved+=Math.abs(dx)+Math.abs(dy);
+  if(paintOn){paintAt(e.clientX,e.clientY,false);return}
+  if(drag.moved>9){holding=false;fallV=clamp(fallV-dy*.006,-1.5,1.5);S.fall=fallV;spinV=clamp(spinV+dx*.006,-3,3);syncUI(true)}});
+function up(e){const was=ptrs.has(e.pointerId);ptrs.delete(e.pointerId);if(!was)return;
+  if(ptrs.size<2)two=null;
+  if(drag&&ptrs.size===0){const dt=performance.now()-drag.t0;if(drag.moved<=9&&dt<320&&!holding&&!paintOn)tap(e.clientX,e.clientY);drag=null;plast=null}
+  if(ptrs.size===0)holding=false;
+  ainit();unlock()}
+cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',e=>{ptrs.delete(e.pointerId);drag=null;two=null;holding=false});
+cv.addEventListener('wheel',e=>{e.preventDefault();if(e.ctrlKey||e.shiftKey){Z-=e.deltaY*.004}else{fallV=clamp(fallV-e.deltaY*.0015,-1.5,1.5);S.fall=fallV;syncUI(true)}},{passive:false});
+addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;const k=e.key;
+  if(k==='['||k===']'){S.arms=clamp(S.arms+(k===']'?1:-1),-4,4);setShape();syncUI()}
+  else if(k==='ArrowUp'||k==='ArrowDown'){fallV=clamp(fallV+(k==='ArrowUp'?.1:-.1),-1.5,1.5);S.fall=fallV;syncUI(true);e.preventDefault()}
+  else if(k==='ArrowLeft'||k==='ArrowRight'){spinV+=k==='ArrowRight'?.4:-.4;e.preventDefault()}
+  else if(k===' '){holding=true;e.preventDefault()}
+  else if(k==='Enter'&&document.activeElement===document.body){tap(W/2+(Math.random()-.5)*W*.6,H/2+(Math.random()-.5)*H*.6)}});
+addEventListener('keyup',e=>{if(e.key===' ')holding=false});
+
+/* ---------- DEV MODE ---------- */
+const root=document.documentElement;
+function setDev(on){root.dataset.mode=on?'dev':'toy';$('dev').setAttribute('aria-pressed',on);$('dev').textContent=on?'DEV MODE · ON':'DEV MODE'}
+$('dev').onclick=()=>setDev(root.dataset.mode!=='dev');
+if(location.hash==='#dev')setDev(true);
+const fmt={gs:v=>v+'',sp:v=>(+v).toFixed(2),en:v=>(+v).toFixed(2),ec:v=>v+'',mb:v=>(+v).toFixed(2),s:v=>Math.exp(v).toFixed(1)+'×',a:v=>v==0?'0':(v>0?'+':'')+v,b:v=>v+'×',f:v=>(+v).toFixed(2),t:v=>(+v).toFixed(2),k:v=>(+v).toFixed(1)};
+function syncUI(onlyFall){if(onlyFall){$('f').value=S.fall;$('fo').textContent=fmt.f(S.fall);return}
+  const m={s:S.lnS,a:S.arms,b:S.folds,f:S.fall,t:S.spread,k:S.K,gs:S.seams,sp:S.spec,en:S.energy,ec:S.echo,mb:S.bands};for(const id in m){$(id).value=m[id];$(id+'o').textContent=fmt[id](m[id])}
+  document.querySelectorAll('#pals button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.p===S.pal))}
+$('pals').innerHTML=Object.keys(PALS).map(p=>`<button data-p="${p}" aria-pressed="false">${p}</button>`).join('');
+$('pals').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.pal=b.dataset.p;applyPal();syncUI()};
+$('s').oninput=e=>{S.lnS=+e.target.value;A0=A1=alpha();mixT=1;paintSize();syncUI()};
+$('a').oninput=e=>{S.arms=+e.target.value;setShape();syncUI()};
+$('b').oninput=e=>{S.folds=+e.target.value;setShape();syncUI()};
+$('f').oninput=e=>{S.fall=fallV=+e.target.value;syncUI(true)};
+$('t').oninput=e=>{S.spread=+e.target.value;syncUI()};
+$('k').oninput=e=>{S.K=+e.target.value;syncUI()};
+[['gs','seams'],['sp','spec'],['en','energy'],['ec','echo'],['mb','bands']].forEach(([id,key])=>$(id).oninput=e=>{S[key]=+e.target.value;syncUI()});
+const TG={frame:'frame',frames:'frames',goo:'goo'};
+function syncToggles(){for(const id in TG)$(id).setAttribute('aria-pressed',!!S[TG[id]]);$('paint').setAttribute('aria-pressed',paintOn);$('paint').textContent=paintOn?'Paint · ON':'Paint'}
+for(const id in TG)$(id).onclick=()=>{S[TG[id]]=S[TG[id]]?0:1;syncToggles()};
+$('paint').onclick=()=>{paintOn=!paintOn;syncToggles()};
+$('clr').onclick=clearPaint;
+$('fr').oninput=e=>{S.fturn=+e.target.value;$('fro').textContent=S.fturn.toFixed(2)};
+$('fd').oninput=e=>{S.fade=+e.target.value;$('fdo').textContent=S.fade.toFixed(2)};
+$('snd').onclick=e=>{S.sound=!S.sound;e.target.setAttribute('aria-pressed',S.sound);ainit();unlock()};
+$('mut').onclick=()=>{S.lnS=+(.9+Math.random()*1.6).toFixed(2);S.arms=[-3,-2,-1,1,2,3][Math.floor(Math.random()*6)];S.folds=Math.random()<.7?1:2;S.spread=+(.4+Math.random()*1.4).toFixed(2);S.pal=Object.keys(PALS)[Math.floor(Math.random()*4)];S.seams=1+Math.floor(Math.random()*4);S.spec=+(.3+Math.random()*.7).toFixed(2);S.energy=+(Math.random()*1.2).toFixed(2);S.echo=2+Math.floor(Math.random()*7);S.bands=+(.3+Math.random()*1.1).toFixed(2);A0=A1=alpha();mixT=1;paintSize();applyPal();syncUI()};
+$('rst').onclick=()=>{Object.assign(S,{lnS:1.39,arms:1,folds:1,fall:RM?.06:.18,spread:1,K:2.6,pal:'Hush'});fallV=S.fall;spinV=0;Z=0;R=0;rips=[];resetRings();Object.assign(S,{frame:0,frames:1,goo:1,fturn:.35,fade:.5,seams:3,spec:.6,energy:.6,echo:5,bands:.6});A0=A1=alpha();mixT=1;paintSize();clearPaint();applyPal();syncUI();syncToggles()};
+let COLS=new Float32Array(18);
+function applyPal(){const p=PALS[S.pal];COLS=new Float32Array(p.c.flatMap(hex));GOO=hex(p.g);root.style.setProperty('--bg',p.c[5])}
+applyPal();syncUI();syncToggles();$('fro').textContent=S.fturn.toFixed(2);$('fdo').textContent=S.fade.toFixed(2);
+
+/* ---------- loop ---------- */
+let last=performance.now();
+const uR=new Float32Array(56),uW=new Float32Array(56),uP=new Float32Array(32);
+function frame(ts){const dt=Math.min(.05,(ts-last)/1000);last=ts;T+=dt;ft=ft*.94+Math.min(80,dt*1000)*.06;
+  if(drag&&!paintOn&&!holding&&drag.moved<=9&&performance.now()-drag.t0>360)holding=true;
+  hold+=((holding?1:0)-hold)*(1-Math.exp(-dt*(holding?2.2:1.2)));
+  const sp=RM?.4:1;
+  /* rings: own tempos, pulled into phase while held (Kuramoto) */
+  const live=rings.filter(r=>r.al>.02),K=S.K*hold;
+  for(const r of rings){let pull=0;if(K>0)for(const q of live)pull+=Math.sin(TAU*(q.ph-r.ph));
+    r.ph+=dt*sp*(r.om*S.spread*(r.base?1:1)+(K>0?K*pull/Math.max(1,live.length)/TAU:0));
+    const cyc=Math.floor(r.ph);if(cyc!==r.last){if(r.al>.5)tone(PENTA[4+r.ci*2+(r.base?0:1)],1.8,r.base?.03:.02);r.last=cyc}
+    r.al+=(r.tal-r.al)*(1-Math.exp(-dt*1.5))}
+  rings=rings.filter(r=>r.tal>0||r.al>.01);
+  for(const q of rips)q.age+=dt;rips=rips.filter(q=>q.age<3.2);
+  /* view */
+  Z+=fallV*dt*sp;spinV*=Math.exp(-dt*.6);R+=spinV*dt*sp;
+  if(mixT<1){mixT=Math.min(1,mixT+dt/.7);if(mixT>=1)A0=A1}
+  FA+=dt*sp*S.fturn-hold*Math.sin(4*FA)*dt*1.2;FILM+=dt*sp*(.05+.25*hold);BPX=(BPX+dt*fallV*.9)%64;BPY=(BPY-dt*spinV*.35)%64;
+  if(S.fade>0&&(frame.pf=(frame.pf||0)+dt)>.25){frame.pf=0;PG.globalCompositeOperation='destination-out';PG.fillStyle=`rgba(0,0,0,${.012*S.fade})`;PG.fillRect(0,0,PW,PH);PG.globalCompositeOperation='source-over';pdirty=true}
+  let ph=0,qx=0,qy=0;const bs=rings.filter(r=>r.base);for(const r of bs){qx+=Math.cos(TAU*r.ph);qy+=Math.sin(TAU*r.ph)}ph=Math.hypot(qx,qy)/bs.length;
+  if(A.hum&&A.ctx.state==='running')A.hum.gain.setTargetAtTime(S.sound?.012*hold+.004*ph*hold:0,A.ctx.currentTime,.3);
+  if(ok){
+    if(!frame.lock&&ft>28&&SC>.5){SC=Math.max(.5,SC-.1);resize();ft=20}else if(ft<17.5&&SC<1){SC=Math.min(1,SC+.05);resize();ft=19}
+    const n=Math.min(14,rings.length);uR.fill(0);uW.fill(0);
+    for(let i=0;i<n;i++){const r=rings[i];uR.set([r.x,mod(r.ph,1),r.ci,r.al],i*4);uW.set([r.wd,r.tr,r.dr,(r.om>=0?1:-1)*Math.min(2.2,Math.abs(r.om*S.spread)/.14)],i*4)}
+    uP.fill(-1);rips.forEach((q,j)=>uP.set([q.x,q.y,q.age,q.ci],j*4));
+    gl.viewport(0,0,cv.width,cv.height);gl.useProgram(P);
+    gl.uniform2f(U.uRes,cv.width,cv.height);gl.uniform1f(U.uL,S.lnS);gl.uniform1f(U.uMix,mixT);gl.uniform1f(U.uLight,PALS[S.pal].light);gl.uniform1f(U.uFrame,S.frame);gl.uniform1f(U.uT,T);gl.uniform1f(U.uHold,hold);
+    gl.uniform2fv(U.uA0,A0);gl.uniform2fv(U.uA1,A1);gl.uniform2fv(U.uO0,offset(A0));gl.uniform2fv(U.uO1,offset(A1));
+    gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,ptex);
+    if(pdirty){gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,PC);pdirty=false}
+    gl.uniform1i(U.uPaint,0);gl.uniform1f(U.uFrames,S.frames);gl.uniform1f(U.uGooOn,S.goo);gl.uniform1f(U.uFa,FA);gl.uniform1f(U.uFilm,FILM);gl.uniform3fv(U.uGoo,GOO);
+    gl.uniform1f(U.uSeams,S.seams);gl.uniform1f(U.uSpec,S.spec);gl.uniform1f(U.uEnergy,S.energy);gl.uniform1f(U.uEcho,S.echo);gl.uniform1f(U.uBands,S.bands);gl.uniform1f(U.uFdir,Math.sign(S.fturn)*Math.min(1,Math.abs(S.fturn)/.2));gl.uniform2f(U.uBph,BPX,BPY);gl.uniform2f(U.uMot,fallV,spinV);
+    gl.uniform1i(U.uN,n);gl.uniform4fv(U.uR,uR);gl.uniform4fv(U.uW,uW);gl.uniform4fv(U.uP,uP);gl.uniform3fv(U.uC,COLS);
+    gl.drawArrays(gl.TRIANGLES,0,3)}
+  if(root.dataset.mode==='dev'&&(frame.n=(frame.n|0)+1)%10===0){$('rph').textContent=Math.round(ph*100)+'%';$('rn').textContent=rings.filter(r=>r.tal>0).length;$('rz').textContent=(Z/S.lnS).toFixed(1)}
+  requestAnimationFrame(frame)}
+requestAnimationFrame(frame);
+document.addEventListener('visibilitychange',()=>{if(A.ctx)document.hidden?A.ctx.suspend():S.sound&&A.ctx.resume()});
+window.__pg={S,tap,paint:(on)=>{paintOn=on;syncToggles()},stroke:(pts)=>{plast=null;pts.forEach((q,i)=>paintAt(q[0],q[1],i===0));plast=null},setDev,hold:v=>{holding=v},rings:()=>rings,set:o=>{Object.assign(S,o);fallV=S.fall;A0=A1=alpha();mixT=1;applyPal();syncUI()},z:v=>{Z=v},ok:()=>ok,lock:v=>{frame.lock=1;SC=v;resize()}};
+}
+</script>
+</body>
+</html>

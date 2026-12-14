@@ -1,0 +1,1158 @@
+<!DOCTYPE html>
+<html lang="en" data-mode="toy">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Singularity Arena · GOOAE</title>
+<meta name="claude:search" content="A neon GOOAE arena shooter on a wrap-around torus of flowing spacetime with no edges: fly a little warp ship against Void Aliens or friends on the same screen. Black-hole Mouths sprout tiny, grow slowly, drag space into them, swallow ships, merge with a gravitational-wave ring and fade away; wormhole pairs sprout tiny, grow slowly, pass ships and shots across, then fade away. Tap to fire light beams that bend around the Mouths and hit harder when blueshifted (fired up out of a well or against the flow), hold to launch a Natário warp bolt that pierces and drags, hold past c for a faster-than-light Alcubierre ram. Light that skims a photon ring gets trapped as a battery to collect. Floating cloth walls reflect, tear and re-weave.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Silkscreen&family=Cinzel+Decorative:wght@700&display=swap">
+<link rel="stylesheet" href="/gooae/shell/gooae-shell.css">
+<script src="/gooae/shell/gooae-shell.js" data-toy="singularity-arena" data-dev="#devbtn" data-bar="#bar" data-panel="#bench, header, #rules" data-frame="full"></script>
+
+<style>
+:root{--goo-void:#100817;--goo-abyss:#25072F;--goo-purple:#7200C9;--goo-neon:#B000FF;--goo-magenta:#F000A8;--goo-pink:#FF4BBF;--goo-cyan:#25D9FF;--goo-toxic:#00F0C8;--goo-lime:#E8FF65;--goo-gold:#FFCB37;--goo-fae:#D9A5FF;--goo-milk:#F4E9FF;
+  --goo-rainbow:linear-gradient(120deg,#F000A8,#B000FF,#25D9FF,#00F0C8,#E8FF65,#FFCB37,#FF4BBF)}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--goo-void);color:var(--goo-milk);font:15px/1.45 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-text-size-adjust:100%;overscroll-behavior:none;-webkit-user-select:none;user-select:none}
+#stage{position:fixed;inset:0;overflow:hidden;touch-action:none;background:radial-gradient(ellipse at 20% 10%,rgba(114,0,201,.45),transparent 55%),radial-gradient(ellipse at 85% 85%,rgba(240,0,168,.32),transparent 50%),linear-gradient(180deg,var(--goo-abyss),var(--goo-void))}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none}
+#hud{position:absolute;left:50%;bottom:calc(10px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:6px;align-items:center;z-index:6;max-width:calc(100% - 20px)}
+.chip{all:unset;box-sizing:border-box;height:36px;min-width:36px;padding:0 12px;display:inline-flex;align-items:center;gap:7px;border-radius:999px;font:400 11px/1 'Silkscreen',ui-monospace,monospace;letter-spacing:.06em;text-transform:uppercase;color:var(--goo-milk);
+  background:linear-gradient(180deg,rgba(255,255,255,.22) 0%,rgba(255,255,255,.05) 44%,rgba(176,0,255,.12) 56%,rgba(16,8,23,.4) 100%);border:1px solid rgba(255,255,255,.24);box-shadow:inset 0 1px 0 rgba(255,255,255,.4),inset 0 -8px 14px rgba(176,0,255,.2),0 6px 20px rgba(7,2,13,.35);
+  -webkit-backdrop-filter:blur(12px) saturate(1.6);backdrop-filter:blur(12px) saturate(1.6);cursor:pointer;white-space:nowrap;transition:transform 140ms cubic-bezier(.34,1.56,.64,1)}
+.chip:active{transform:scale(1.06,.9)}
+.chip:focus-visible{outline:3px solid var(--goo-lime);outline-offset:3px}
+#msg{max-width:min(46vw,420px);overflow:hidden;text-overflow:ellipsis}
+#msg.big{color:#100817;background:var(--goo-rainbow)}
+@media (max-width:520px){#msg{max-width:42vw}.chip{padding:0 9px;font-size:10px}}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+header,#bench,#rules{display:none}
+#bar{position:fixed;left:50%;bottom:calc(56px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:20}
+#bar button{font:600 11px/1 ui-monospace,monospace;letter-spacing:.12em;color:#fff;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.28);border-radius:999px;padding:9px 14px;cursor:pointer}
+html[data-mode=dev] body{padding:18px;-webkit-user-select:auto;user-select:auto}
+html[data-mode=dev] header{display:block;max-width:1400px;margin:0 auto 12px}
+html[data-mode=dev] header h1{font:700 26px/1.1 'Cinzel Decorative',Georgia,serif;margin:0 0 6px;background:var(--goo-rainbow);-webkit-background-clip:text;background-clip:text;color:transparent}
+html[data-mode=dev] header p{margin:0;color:var(--goo-fae);max-width:900px}
+html[data-mode=dev] main{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;max-width:1400px;margin:0 auto}
+html[data-mode=dev] #stage{position:relative;inset:auto;height:min(74vh,820px);border-radius:28px;border:1px solid rgba(255,255,255,.18);box-shadow:0 0 40px rgba(176,0,255,.35)}
+html[data-mode=dev] #bench{display:block;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.18);border-radius:22px;padding:14px 16px;max-height:min(74vh,820px);overflow:auto;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+html[data-mode=dev] #rules{display:block;max-width:1400px;margin:18px auto 0;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.18);border-radius:22px;padding:16px 20px}
+@media (max-width:860px){html[data-mode=dev] main{grid-template-columns:1fr} html[data-mode=dev] #stage{height:66vh} html[data-mode=dev] #bench{max-height:none} html[data-mode=dev] body{padding:10px}}
+#bench h3{font:400 11px/1 'Silkscreen',monospace;letter-spacing:.12em;text-transform:uppercase;color:var(--goo-lime);margin:14px 0 6px}
+#bench h3:first-child{margin-top:2px}
+.row{display:grid;grid-template-columns:108px 1fr 46px;align-items:center;gap:8px;margin:4px 0}
+.row label{font-size:12px;color:var(--goo-fae)}
+.row output{font:11px ui-monospace,monospace;text-align:right;color:var(--goo-milk)}
+.row input[type=range]{width:100%;accent-color:#FF4BBF}
+.chk{display:flex;align-items:center;gap:6px;font-size:12px;margin:3px 12px 3px 0;color:var(--goo-fae)}
+.chks{display:flex;flex-wrap:wrap}
+.btns{display:flex;flex-wrap:wrap;gap:6px}
+.btns button,#bench select{font:600 12px ui-sans-serif,system-ui;padding:7px 11px;border-radius:999px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.1);color:var(--goo-milk);cursor:pointer}
+#bench select option{color:#111}
+textarea{width:100%;height:130px;font:11px/1.35 ui-monospace,monospace;border:1px solid rgba(255,255,255,.2);border-radius:12px;padding:8px;background:rgba(16,8,23,.6);color:var(--goo-milk)}
+#devhud{font:11px/1.5 ui-monospace,monospace;white-space:pre;color:var(--goo-milk);background:rgba(16,8,23,.55);border-radius:12px;padding:8px;margin-top:6px;overflow:auto}
+#rules h2{font:700 17px 'Cinzel Decorative',Georgia,serif;margin:0 0 8px;color:var(--goo-gold)}
+#rules .two{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+@media (max-width:860px){#rules .two{grid-template-columns:1fr}}
+#rules li{margin:4px 0;color:var(--goo-milk)}
+#rules small{color:var(--goo-fae)}
+@media (prefers-reduced-motion:reduce){.chip{transition:none}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Singularity Arena</h1>
+  <p>Warp ships duelling on a torus of flowing spacetime 🌒🌕🌘 Mouths sprout tiny, grow, swallow, merge and fade. Light bends round them; fired out of a well it arrives blue and hot. Hold to warp; hold past c to go faster than light. ✧ 333 · 5555 · 999</p>
+</header>
+<main>
+  <div id="stage">
+    <canvas id="cv" tabindex="0" aria-label="Arena of flowing space. Touch: left half moves, right half aims; tap to fire light, hold to charge a warp bolt, hold past c for a faster-than-light ram. Keyboard: WASD to move, F or Space to fire (hold to charge), mouse aims. Player two: arrow keys and Enter."></canvas>
+    <div id="hud">
+      <button class="chip" id="mode" aria-label="Mode: tap to change">You vs 2 aliens</button>
+      <button class="chip" id="msg" aria-label="Status">Melt them all</button>
+      <button class="chip" id="snd" aria-label="Sound on" title="Sound">♪</button>
+    </div>
+    <div class="sr" aria-live="polite" id="live"></div>
+  </div>
+  <aside id="bench">
+    <h3>Match</h3>
+    <div class="btns"><button id="newm">New match</button><button id="show">Alien show</button><button id="merge">Merge now</button><button id="slow">Slow-mo</button></div>
+    <div id="devhud"></div>
+    <h3>Space</h3>
+    <div id="sliders"></div>
+    <h3>Show</h3>
+    <div class="chks" id="checks"></div>
+    <h3>Recipe</h3>
+    <textarea id="recipe" spellcheck="false"></textarea>
+    <div class="btns" style="margin-top:6px"><button id="copy">Copy</button><button id="apply">Apply</button></div>
+  </aside>
+</main>
+<section id="rules">
+  <div class="two">
+  <div>
+  <h2>How to play</h2>
+  <ol>
+    <li><b>Move:</b> touch the left half and drag (a stick appears where you press). Keys: WASD. Gamepad: left stick.</li>
+    <li><b>Aim and fire:</b> touch the right half and drag to aim. <b>Tap</b> fires a light beam. <b>Hold</b> charges a ring round your ship: past the first mark it's a <b>Natário warp bolt</b>; past the c mark it's an <b>Alcubierre FTL ram</b>. Keys: F or Space (mouse aims). Gamepad: right stick and RT or A.</li>
+    <li><b>Energy</b> (the outer arc) pays for shots and refills by itself. <b>Trapped light</b> (stars orbiting a Mouth) is a battery: fly through it for energy and a little health.</li>
+    <li><b>Countdown:</b> space wakes up over the 3·2·1, and everyone begins well away from the Mouths. Your ship waits, shielded and anchored, until you first move or shoot (after every respawn too).</li>
+    <li><b>Lives:</b> three each. You lose one when your hull melts or a Mouth slurps you. The last ship flying wins.</li>
+    <li><b>No edges:</b> the arena is a torus. Fly off one side and you come in the other; shots, Mouths and light wrap too, so you can shoot an alien in the back across the seam (the dashed rainbow border).</li>
+    <li><b>Modes:</b> tap the mode chip: you vs 1, 2 or 3 Void Aliens, a 2-player duel, 2 players vs 2 aliens, or the alien show. Two players share the screen: in landscape player 1 has the left half and player 2 the right; on a phone held upright player 2 sits across the table with the top half. Keyboard: player 2 uses the arrows and Enter.</li>
+  </ol>
+  </div>
+  <div>
+  <h2>The physics</h2>
+  <ul>
+    <li><b>Space flows.</b> A ship moves at its own velocity plus X, the velocity of space. The mapping lines are a grid pushed by X and by gravity, live.</li>
+    <li><b>Mouths</b> (the black discs with goo teeth) come and go. One sprouts tiny a few seconds in, grows slowly (about half a minute) to full size, lives a minute or so, then shrinks away while another sprouts elsewhere; at most two at once by default. Each is a Gullstrand–Painlevé river hole, X = −c√(rₛ/r) r̂ (tapered, with spin), plus a pull, and its reach grows with it, so a young Mouth barely tugs. They wander, eat ships and shots, and get fatter from what they eat. Two that touch merge with rₛ = √(rₛ₁² + rₛ₂²) and send out a gravitational-wave ring that shoves everything; a fresh tiny Mouth sprouts elsewhere soon after. One that grows too big burps trapped light.</li>
+    <li><b>Light beams</b> are null rays: H = c|p| + X·p, so they bend round Mouths and through wormholes and bounce off cloth. A beam hits with the energy the flowing space measures where it lands, g = |p|/|p₀| (ships ride the flow, so that's what they feel). Light climbing out of a well or fired against the current arrives blueshifted and harder (damage ∝ g^1.5), hot enough past g = 1.45 to rip a wall; light falling with the flow reddens and softens. So the strongest shot is the risky one, fired from near a Mouth. Light that skims a photon ring is trapped there.</li>
+    <li><b>Warp bolts</b> are little bubbles with a real shift field. Natário (∇·X = 0) pierces ships and walls and drags them with its wake. Alcubierre past c outruns its own light: you only see its Cherenkov-like wedge and the bent grid. When a bolt dies, what it carried keeps the velocity.</li>
+    <li><b>Wormholes come and go.</b> A pair sprouts tiny, grows slowly (about half a minute) to full size, lives a minute or so, then shrinks away and another pair sprouts somewhere else. Each swirls space by how big it is. In one mouth, out the other, turned by the difference of the mouths' angles.</li>
+    <li><b>Two cloth walls</b> float in the middle: strings of gripped cloth particles (veil-wrap in one dimension). Hard hits tear them; they re-weave after a few seconds.</li>
+  </ul>
+  <p><small>GOOAE canon: Singularity Arena is <b>PROPOSED</b> (EXPERIMENTAL) · GOO-DC-GAME-SINGULARITY-ARENA-V001 · Dark Carnival arcade, sibling of Geodesic Pool; touches the Void Aliens, the 🌒🌕🌘 cycle and the Jelly Sea (the jelly ships).</small></p>
+  </div>
+  </div>
+</section>
+<div id="bar"><button id="devbtn" aria-pressed="false">DEV MODE</button></div>
+<script>
+/*SIM-START*/
+// ===== Singularity Arena core: warp ships duelling in flowing space, on a torus =====
+// World x ∈ [−1, 1), y ∈ [−0.6, 0.6), wrapped both ways: fly off one side, come in the other; every
+// distance is the shortest one round the torus. Space flows with a shift field X: wandering Mouths are
+// river holes (space falls in at c·√(rs/r)), wormhole mouths swirl it, warp bolts carry it. Ships and bolts
+// move by their own velocity plus X. Beams are null rays: H = c|p| + X·p, and they hit with the energy the
+// flowing space measures there, g = |p|/|p₀|. Wormholes are born tiny, grow slowly, live a while and fade.
+const SAP = {
+  c: 2.6, shipR: 0.034, thrust: 3.2, drag: 1.1, vmax: 2.1, hp: 100, lives: 3,
+  energy: 100, regen: 14, beamCost: 7, nCost: 22, ftlCost: 42, beamLen: 2.4, beamDmg: 9,
+  chargeN: 0.22, chargeFTL: 1.0, nSpeed: 1.25, ftlSpeed: 3.3, boltR: 0.07, boltSig: 70, boltLife: 2.2, nDmg: 20, ftlDmg: 38,
+  mouths: 2, rs0: 0.055, mouthStart: 0.012, mouthGrow: 35, mouthLife: 70, mouthFade: 6, mouthGap: 12, mouthFirst: 3, rsMax: 0.12, reach: 0.17, mouthG: 0.5, spin: 0.8, wander: 0.09, mouthPull: 0.05, mergeOn: true, feed: 0.004,
+  wormPairs: 2, wormMax: 0.045, wormStart: 0.006, wormGrow: 30, wormLife: 60, wormFade: 6, wormGap: 14, wormSwirl: 0.3, wormFirst: 4,
+  orbValue: 22, orbLife: 12,
+  railN: 10, railK: 900, railDamp: 10, tear: 0.04, railBreak: 1.7, reweave: 6,
+  ringSpeed: 1.7, ringKick: 1.4, invuln: 1.5, respawn: 1.6, aiAim: 0.05, aiSkill: 0.75, warmup: 2.5
+};
+const SCOL = ['#FF4BBF', '#25D9FF', '#E8FF65', '#FFCB37'];
+const TW = 2, TH = 1.2; // the torus
+const wX = d => d - TW * Math.round(d / TW), wY = d => d - TH * Math.round(d / TH);
+const wrapX = x => ((x + 1) % TW + TW) % TW - 1, wrapY = y => ((y + 0.6) % TH + TH) % TH - 0.6;
+const tDist = (ax, ay, bx, by) => Math.hypot(wX(ax - bx), wY(ay - by));
+function saWarp(out, px, py, cx, cy, ux, uy, v, R, sig, metric){
+  const dx = px - cx, dy = py - cy, r2 = dx * dx + dy * dy, ro = R + 10 / sig;
+  if (r2 > ro * ro || v === 0) return;
+  const r = Math.sqrt(r2), a = Math.tanh(sig * (r + R)), b = Math.tanh(sig * (r - R)), n = 2 * Math.tanh(sig * R);
+  const s = (a - b) / n, ds = sig * (b * b - a * a) / n;
+  if (metric === 'alcubierre'){ out[0] += v * s * ux; out[1] += v * s * uy; return; }
+  const al = dx * ux + dy * uy, qx = dx - al * ux, qy = dy - al * uy, rho2 = qx * qx + qy * qy, ri = r > 1e-9 ? 1 / r : 0;
+  const xa = v * (s + 0.5 * ds * rho2 * ri), k = -0.5 * v * ds * al * ri;
+  out[0] += xa * ux + k * qx; out[1] += xa * uy + k * qy;
+}
+function mkRail(a, b, nrm, N, two){
+  const r = { n: nrm, two, N, x: new Float64Array(N * 2), rest: new Float64Array(N * 2), v: new Float64Array(N * 2), grip: new Uint8Array(N).fill(1), seg: new Uint8Array(N - 1).fill(1), L: 0, weave: 1, torn: 0 };
+  for (let i = 0; i < N; i++){ const u = i / (N - 1); r.rest[2 * i] = r.x[2 * i] = a[0] + (b[0] - a[0]) * u; r.rest[2 * i + 1] = r.x[2 * i + 1] = a[1] + (b[1] - a[1]) * u; }
+  r.L = Math.hypot(b[0] - a[0], b[1] - a[1]) / (N - 1); return r;
+}
+const smooth = u => u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u);
+function Arena(P, roster, seed){
+  this.P = P; this.t = 0; this.events = []; this.over = false; this.winner = -1; this.seed = seed || 1;
+  this.rnd = () => ((this.seed = (this.seed * 16807) % 2147483647) / 2147483647);
+  this.mouths = [];
+  this.nextMouth = P.mouthFirst; this.mouthK = 0;
+  this.worms = []; this.nextWorm = P.wormFirst;
+  this.rails = [mkRail([-0.33, -0.08], [-0.33, -0.4], [1, 0], P.railN, true), mkRail([0.33, 0.08], [0.33, 0.4], [-1, 0], P.railN, true)];
+  this.ships = roster.map((r, i) => ({ i, name: r.name, kind: r.kind, col: r.col || SCOL[i % 4], x: 0, y: 0, vx: 0, vy: 0, ang: 0, hp: P.hp, en: P.energy, lives: P.lives,
+    alive: true, dead: 0, inv: P.invuln, hold: -1, in: { mx: 0, my: 0, ax: 0, ay: 0, fire: false }, hits: 0, kills: 0, carried: [0, 0], ai: r.kind === 'ai' ? { t: 0, aimT: 0, hold: 0, want: 0, strafe: this.rnd() * 6 } : null }));
+  const sp = [[-0.8, 0.05], [0.8, -0.05], [0.28, 0.5], [-0.28, -0.5]];
+  this.ships.forEach((s, i) => {
+    let best = sp[i % 4], bs = -9;
+    for (let k = 0; k < 80; k++){
+      const x = k ? -1 + this.rnd() * 2 : sp[i % 4][0], y = k ? -0.6 + this.rnd() * 1.2 : sp[i % 4][1];
+      let sc = 9; for (const m of this.mouths) sc = Math.min(sc, tDist(x, y, m.x, m.y) - m.rs * 6);
+      for (let j = 0; j < i; j++) sc = Math.min(sc, tDist(x, y, this.ships[j].x, this.ships[j].y) * 0.45);
+      if (k === 0) sc += 0.08; // keep the home spot when it's safe
+      if (sc > bs){ bs = sc; best = [x, y]; }
+    }
+    s.x = best[0]; s.y = best[1]; s.ang = Math.atan2(-s.y, -s.x); s.inv = P.invuln + P.warmup; s.idle = s.kind === 'human';
+  });
+  this.bolts = []; this.orbs = []; this.rings = []; this.beams = [];
+  this._X = [0, 0]; this._A = [0, 0];
+}
+const AP = Arena.prototype;
+AP.setMouths = function(n){ // more: the next one sprouts now; fewer: the oldest start to fade
+  if (this.mouths.length < n) this.nextMouth = this.t;
+  let extra = this.mouths.length - n; const old = this.mouths.slice().sort((a, b) => b.age - a.age);
+  for (const m of old) if (extra > 0 && m.age < m.life){ m.age = m.life; extra--; }
+};
+AP.sproutMouth = function(){
+  const P = this.P; let x = 0, y = 0, best = -1;
+  for (let k = 0; k < 40; k++){ const px = -1 + this.rnd() * 2, py = -0.6 + this.rnd() * 1.2; let d = 9; for (const m of this.mouths) d = Math.min(d, tDist(px, py, m.x, m.y)); for (const w of this.worms) for (const e of [w.a, w.b]) d = Math.min(d, tDist(px, py, e.x, e.y) * 1.5); for (const s of this.ships) if (s.alive) d = Math.min(d, tDist(px, py, s.x, s.y) * 1.2); if (d > best){ best = d; x = px; y = py; } }
+  this.mouths.push(this.newMouth(x, y, this.mouthK++)); this.events.push({ type: 'pop', x, y });
+};
+AP.dropMouth = function(m){
+  const idx = this.mouths.indexOf(m); if (idx < 0) return;
+  this.mouths.splice(idx, 1);
+  this.orbs = this.orbs.filter(o => o.k !== idx).map(o => (o.k > idx && (o.k--), o));
+};
+AP.setWorms = function(n){ let extra = this.worms.length - n; for (const w of this.worms) if (extra > 0 && w.age < w.life){ w.age = w.life; extra--; } };
+AP.newMouth = function(x, y, k){ return { x, y, rs: this.P.mouthStart, age: 0, fed: 0, fade: 1, life: this.P.mouthLife * (0.75 + 0.5 * this.rnd()), vx: 0, vy: 0, ph: k * 2.1 + 0.3, cx: x, cy: y, ax: 0.18 + 0.08 * (k % 2), ay: 0.12 + 0.05 * ((k + 1) % 2), w: 0.21 + 0.07 * (k % 4), wob: 0, born: this.t }; };
+// a fresh wormhole pair, far from the Mouths and from each other's ends; born tiny
+AP.newWorm = function(){
+  const P = this.P, pick = avoid => { let best = null, bs = -1; for (let k = 0; k < 40; k++){ const x = -1 + this.rnd() * 2, y = -0.6 + this.rnd() * 1.2; let d = 9;
+    for (const m of this.mouths) d = Math.min(d, tDist(x, y, m.x, m.y) - m.rs * 3); for (const w of this.worms) for (const e of [w.a, w.b]) d = Math.min(d, tDist(x, y, e.x, e.y) - 0.15);
+    for (const s of this.ships) if (s.alive) d = Math.min(d, tDist(x, y, s.x, s.y) * 0.8); if (avoid) d = Math.min(d, tDist(x, y, avoid.x, avoid.y) - 0.5);
+    if (d > bs){ bs = d; best = { x, y, ang: this.rnd() * 6.2832 - 3.1416 }; } } return best; };
+  const a = pick(null), b = pick(a);
+  this.worms.push({ a, b, r: P.wormStart, age: 0, life: P.wormLife * (0.75 + 0.5 * this.rnd()) });
+  this.events.push({ type: 'wormborn', x: a.x, y: a.y, x2: b.x, y2: b.y });
+};
+// ---- the field ----
+AP.field = function(x, y, out, skip){
+  out[0] = out[1] = 0;
+  const P = this.P, c = P.c, ir = 1 / P.reach;
+  for (const m of this.mouths){
+    const dx = wX(x - m.x), dy = wY(y - m.y), r = Math.sqrt(dx * dx + dy * dy) + 1e-6, q = r * ir / Math.sqrt(Math.max(0.15, m.rs / P.rs0)), q2 = q * q, taper = 1 / (1 + q2 * q2);
+    if (taper < 1e-4) continue;
+    let mag = c * Math.sqrt(m.rs / r); if (mag > 2 * c) mag = 2 * c; mag *= taper;
+    out[0] -= mag * dx / r; out[1] -= mag * dy / r;
+    const sw = P.spin * mag / r; out[0] -= sw * dy; out[1] += sw * dx;
+  }
+  for (const w of this.worms){
+    const sz = w.r / P.wormMax, s2 = Math.pow(w.r * 2.3, 2);
+    for (const [m, sg] of [[w.a, 1], [w.b, -1]]){
+      const dx = wX(x - m.x), dy = wY(y - m.y), r2 = dx * dx + dy * dy; if (r2 > 9 * s2) continue;
+      const e = Math.exp(-r2 / s2), k = sg * P.wormSwirl * sz * e / (Math.sqrt(r2) + 0.03); out[0] -= k * dy; out[1] += k * dx;
+    }
+  }
+  for (const b of this.bolts){ if (b === skip) continue; const v = Math.hypot(b.vx, b.vy); if (v > 1e-6) saWarp(out, b.x + wX(x - b.x), b.y + wY(y - b.y), b.x, b.y, b.vx / v, b.vy / v, v, P.boltR, P.boltSig, b.metric); }
+  for (const g of this.rings){ // a merger's gravitational ring pushes outward as it passes
+    const dx = wX(x - g.x), dy = wY(y - g.y), r = Math.hypot(dx, dy) + 1e-6, f = r - g.r, e = Math.exp(-f * f / 0.004) * g.a;
+    if (e > 1e-3){ out[0] += P.ringKick * e * dx / r; out[1] += P.ringKick * e * dy / r; }
+  }
+};
+AP.accel = function(x, y, out){
+  out[0] = out[1] = 0; const P = this.P;
+  for (const m of this.mouths){ const dx = wX(m.x - x), dy = wY(m.y - y), r2 = dx * dx + dy * dy + 0.006, k = P.mouthG * m.rs / (r2 * Math.sqrt(r2)); out[0] += dx * k; out[1] += dy * k; }
+};
+// a wormhole crossing: in one mouth (radius w.r), out the other, turned by the difference of their angles
+AP.through = function(o, vxk, vyk, pad, minR){
+  for (const w of this.worms){
+    if (w.r < minR) continue;
+    for (const [m, e] of [[w.a, w.b], [w.b, w.a]]){
+      if (tDist(o.x, o.y, m.x, m.y) >= w.r) continue;
+      const rot = e.ang - m.ang + Math.PI, c = Math.cos(rot), s = Math.sin(rot), vx = o[vxk] * c - o[vyk] * s, vy = o[vxk] * s + o[vyk] * c, q = Math.hypot(vx, vy) || 1;
+      o.x = wrapX(e.x + vx / q * (w.r + pad)); o.y = wrapY(e.y + vy / q * (w.r + pad)); o[vxk] = vx; o[vyk] = vy;
+      return rot;
+    }
+  }
+  return null;
+};
+// ---- light: a beam as a null ray; returns its path (NaN breaks where it wraps or tunnels), Doppler g and what it hit ----
+AP.ray = function(x, y, ang, len, owner, opts){
+  const P = this.P, c = P.c, X = this._X, coarse = opts && opts.coarse, pts = [x, y], g = [1];
+  let px = Math.cos(ang), py = Math.sin(ang), dist = 0, hit = null, steps = 0, teleports = 0, orbitM = -1, orbitN = 0, bounces = 0;
+  const dt0 = coarse ? 0.006 : 0.0028, e = 1e-3;
+  const phi = (xx, yy) => { this.field(xx, yy, X); return X[0] * px + X[1] * py; };
+  while (dist < len && steps++ < (coarse ? 420 : 1400)){
+    let dm = 9; for (const m of this.mouths) dm = Math.min(dm, tDist(x, y, m.x, m.y) - m.rs * 0.8);
+    const dt = Math.min(dt0, Math.max(0.0006, 0.12 * dm / c));
+    const pl = Math.hypot(px, py); this.field(x, y, X);
+    let nx = x + (X[0] + c * px / pl) * dt, ny = y + (X[1] + c * py / pl) * dt;
+    const gx = (phi(x + e, y) - phi(x - e, y)) / (2 * e), gy = (phi(x, y + e) - phi(x, y - e)) / (2 * e);
+    px -= gx * dt; py -= gy * dt; dist += Math.hypot(nx - x, ny - y);
+    if (nx < -1 || nx >= 1 || ny < -0.6 || ny >= 0.6){ pts.push(nx, ny, NaN, NaN); g.push(Math.hypot(px, py), 0); nx = wrapX(nx); ny = wrapY(ny); pts.push(nx, ny); g.push(Math.hypot(px, py)); }
+    x = nx; y = ny;
+    const gg = Math.hypot(px, py);
+    for (const s of this.ships){ if (!s.alive || s.i === owner || (s.inv > 0 && !(opts && opts.probe))) continue; if (tDist(s.x, s.y, x, y) < P.shipR){ hit = { type: 'ship', s, x, y, g: gg }; break; } }
+    if (hit) break;
+    // Mouths swallow light; light that skims the photon ring gets trapped there as a battery
+    let inM = -1;
+    for (let k = 0; k < this.mouths.length; k++){ const m = this.mouths[k], d = tDist(x, y, m.x, m.y); if (d < m.rs * 0.9){ hit = { type: 'mouth', k, x, y, g: gg }; break; } if (d < m.rs * 1.9 && d > m.rs * 1.15) inM = k; }
+    if (hit) break;
+    if (inM >= 0 && inM === orbitM) orbitN++; else { orbitM = inM; orbitN = inM >= 0 ? 1 : 0; }
+    if (orbitN > (coarse ? 45 : 110)){ hit = { type: 'orbit', k: orbitM, x, y, g: gg }; break; }
+    // walls: mirrors, unless the light is hot enough to rip them
+    for (const r of this.rails){
+      if (r.weave < 1) continue;
+      for (let i = 0; i < r.N - 1; i++){
+        if (!r.seg[i]) continue;
+        const ax = r.x[2 * i], ay = r.x[2 * i + 1], bx = r.x[2 * i + 2], by = r.x[2 * i + 3], ex = bx - ax, ey = by - ay, L2 = ex * ex + ey * ey;
+        const u = ((x - ax) * ex + (y - ay) * ey) / L2; if (u < 0 || u > 1) continue;
+        const d = ((x - ax) * ey - (y - ay) * ex) / Math.sqrt(L2);
+        if (Math.abs(d) > 0.006) continue;
+        if (gg > 1.45 && !(opts && opts.probe)){ hit = { type: 'wall', r, i, x, y, g: gg }; break; }
+        if (bounces < 4){ const L = Math.sqrt(L2), nx2 = ey / L, ny2 = -ex / L, pn = px * nx2 + py * ny2; px -= 2 * pn * nx2; py -= 2 * pn * ny2; x += nx2 * Math.sign(-pn || 1) * 0.008; y += ny2 * Math.sign(-pn || 1) * 0.008; bounces++; }
+        break;
+      }
+      if (hit) break;
+    }
+    if (hit) break;
+    if (teleports < 3){
+      const o = { x, y, px, py }, ox = x, oy = y;
+      if (this.through(o, 'px', 'py', 0.006, 0.012) !== null){ pts.push(ox, oy, NaN, NaN); g.push(gg, 0); x = o.x; y = o.y; px = o.px; py = o.py; teleports++; pts.push(x, y); g.push(gg); }
+    }
+    if (steps % 3 === 0){ pts.push(x, y); g.push(gg); }
+  }
+  pts.push(x, y); g.push(Math.hypot(px, py));
+  return { pts, g, hit, teleports };
+};
+// ---- shooting ----
+AP.fire = function(s, held){
+  const P = this.P;
+  if (!s.alive || s.dead > 0) return;
+  if (held < P.chargeN){
+    if (s.en < P.beamCost) return;
+    s.en -= P.beamCost;
+    const r = this.ray(wrapX(s.x + Math.cos(s.ang) * P.shipR * 1.2), wrapY(s.y + Math.sin(s.ang) * P.shipR * 1.2), s.ang, P.beamLen, s.i);
+    this.beams.push({ pts: r.pts, g: r.g, t: 0, owner: s.i, col: s.col });
+    this.events.push({ type: 'beam', s: s.i, x: s.x, y: s.y });
+    const h = r.hit;
+    if (h && h.type === 'ship'){ const dmg = P.beamDmg * Math.pow(clampN(h.g, 0.3, 4), 1.5); this.hurt(h.s, dmg, s, Math.cos(s.ang) * 0.25 * h.g, Math.sin(s.ang) * 0.25 * h.g); this.events.push({ type: 'zap', x: h.x, y: h.y, g: h.g, dmg }); }
+    else if (h && h.type === 'mouth'){ const m = this.mouths[h.k]; m.fed += P.feed * 0.15; m.wob = 0.6; }
+    else if (h && h.type === 'orbit'){ const m = this.mouths[h.k]; this.orbs.push({ k: h.k, a: Math.atan2(wY(h.y - m.y), wX(h.x - m.x)), owner: s.i, v: P.orbValue * clampN(h.g, 0.8, 2.5), life: P.orbLife, x: h.x, y: h.y }); this.events.push({ type: 'orb', x: h.x, y: h.y }); }
+    else if (h && h.type === 'wall'){ this.tearAt(h.r, h.i, 0.06); this.events.push({ type: 'rip', x: h.x, y: h.y }); }
+    return;
+  }
+  const ftl = held >= P.chargeFTL && s.en >= P.ftlCost;
+  const cost = ftl ? P.ftlCost : P.nCost; if (s.en < cost) return; s.en -= cost;
+  const sp = ftl ? P.ftlSpeed : P.nSpeed + (held - P.chargeN) * 0.6;
+  const d = P.shipR + P.boltR + 0.01;
+  this.bolts.push({ x: wrapX(s.x + Math.cos(s.ang) * d), y: wrapY(s.y + Math.sin(s.ang) * d), vx: Math.cos(s.ang) * sp, vy: Math.sin(s.ang) * sp, metric: ftl ? 'alcubierre' : 'natario', ftl, owner: s.i, life: P.boltLife, hit: new Set(), cool: 0 });
+  this.events.push({ type: ftl ? 'ftl' : 'bolt', s: s.i, x: s.x, y: s.y });
+};
+function clampN(x, a, b){ return x < a ? a : x > b ? b : x; }
+AP.hurt = function(s, dmg, from, kx, ky){
+  if (!s.alive || s.inv > 0) return;
+  s.hp -= dmg; s.vx += kx || 0; s.vy += ky || 0; s.lastHit = from ? from.i : -1; s.lastHitT = this.t; s.flash = 1; if (from) from.hits++;
+  if (s.hp <= 0) this.lose(s, 'melt');
+};
+AP.lose = function(s, how){
+  if (!s.alive || this.over) return; // the match is decided: the winner keeps flying
+  s.alive = false; s.lives--; s.dead = this.P.respawn; s.how = how;
+  const k = s.lastHit != null && s.lastHit >= 0 && s.lastHit !== s.i ? this.ships[s.lastHit] : null; if (k && this.t - (s.lastHitT || 0) < 6) k.kills++;
+  this.events.push({ type: how, s: s.i, x: s.x, y: s.y });
+  const alive = this.ships.filter(z => z.lives > 0);
+  const hum = this.ships.filter(z => z.kind === 'human');
+  if (alive.length <= 1 && this.ships.length > 1){ this.over = true; this.winner = alive.length ? alive[0].i : -1; this.events.push({ type: 'win', s: this.winner }); }
+  else if (hum.length && hum.every(z => z.lives <= 0)){ // every person is out: the Void wins, crowned by its best alien
+    alive.sort((p, q) => q.lives - p.lives || q.hp - p.hp); this.over = true; this.winner = alive[0].i; this.events.push({ type: 'win', s: this.winner });
+  }
+};
+AP.respawn = function(s){
+  const P = this.P; let best = null, bs = -1;
+  for (let k = 0; k < 40; k++){
+    const x = -1 + this.rnd() * 2, y = -0.6 + this.rnd() * 1.2; let sc = 9;
+    for (const m of this.mouths) sc = Math.min(sc, tDist(x, y, m.x, m.y) - m.rs * 4);
+    for (const o of this.ships) if (o !== s && o.alive) sc = Math.min(sc, tDist(x, y, o.x, o.y) * 0.7);
+    if (sc > bs){ bs = sc; best = [x, y]; }
+  }
+  s.x = best[0]; s.y = best[1]; s.vx = s.vy = 0; s.hp = P.hp; s.en = Math.max(s.en, 60); s.alive = true; s.inv = P.invuln; s.hold = -1; s.lastHit = -1; s.idle = s.kind === 'human';
+  this.events.push({ type: 'spawn', s: s.i, x: s.x, y: s.y });
+};
+// ---- one frame ----
+AP.step = function(dt){
+  const n = Math.max(1, Math.ceil(dt * 240)), h = dt / n;
+  for (let i = 0; i < n; i++) this.sub(h);
+  for (const b of this.beams) b.t += dt;
+  this.beams = this.beams.filter(b => b.t < 0.45);
+};
+AP.sub = function(h){
+  const P = this.P, X = this._X, A = this._A;
+  this.t += h;
+  // wormholes: born tiny, grow slowly, live a while, shrink away; a new pair blooms after a gap
+  for (const w of this.worms){
+    w.age += h;
+    const grow = P.wormStart + (P.wormMax - P.wormStart) * smooth(w.age / P.wormGrow), fade = smooth((w.life + P.wormFade - w.age) / P.wormFade);
+    w.r = grow * fade;
+  }
+  const gone = this.worms.filter(w => w.age > w.life + P.wormFade);
+  if (gone.length){ for (const w of gone) this.events.push({ type: 'wormgone', x: w.a.x, y: w.a.y, x2: w.b.x, y2: w.b.y }); this.worms = this.worms.filter(w => !gone.includes(w)); this.nextWorm = Math.min(this.nextWorm, this.t + P.wormGap * 0.5); }
+  if (this.worms.length < P.wormPairs && this.t >= this.nextWorm){ this.newWorm(); this.nextWorm = this.t + P.wormGap * (0.7 + 0.6 * this.rnd()); }
+  // Mouths: sprout tiny, grow slowly, live a while (fattened by what they eat), shrink away
+  for (const m of this.mouths){
+    m.age += h; m.fed *= Math.exp(-h / 15); // it digests what it ate, slowly
+    const grow = P.mouthStart + (P.rs0 - P.mouthStart) * smooth(m.age / P.mouthGrow);
+    m.fade = smooth((m.life + P.mouthFade - m.age) / P.mouthFade);
+    m.rs = Math.max(0.002, (grow + m.fed) * m.fade);
+  }
+  for (const m of this.mouths.filter(m => m.age > m.life + P.mouthFade)){ this.dropMouth(m); this.events.push({ type: 'mouthgone', x: m.x, y: m.y }); this.nextMouth = Math.min(this.nextMouth, this.t + P.mouthGap * 0.5); }
+  if (this.mouths.length < P.mouths && this.t >= this.nextMouth){ this.sproutMouth(); this.nextMouth = this.t + P.mouthGap * (0.7 + 0.6 * this.rnd()); }
+  // Mouths wander (round the torus), feed, merge
+  for (const m of this.mouths){
+    const tx = m.cx + m.ax * Math.sin(this.t * m.w + m.ph), ty = m.cy + m.ay * Math.sin(this.t * m.w * 1.37 + m.ph * 1.7);
+    m.vx += (wX(tx - m.x) * 0.6 - m.vx * 0.8) * h; m.vy += (wY(ty - m.y) * 0.6 - m.vy * 0.8) * h;
+    for (const o of this.mouths){ if (o === m) continue; const dx = wX(o.x - m.x), dy = wY(o.y - m.y), r2 = dx * dx + dy * dy + 0.01; m.vx += P.mouthPull * o.rs / r2 * dx * h; m.vy += P.mouthPull * o.rs / r2 * dy * h; }
+    const sp = Math.hypot(m.vx, m.vy); if (sp > P.wander){ m.vx *= P.wander / sp; m.vy *= P.wander / sp; }
+    m.x = wrapX(m.x + m.vx * h); m.y = wrapY(m.y + m.vy * h);
+    if (m.wob > 0) m.wob = Math.max(0, m.wob - h * 1.5);
+    if (m.rs > P.rsMax){ // too big: it burps a ring of batteries and shrinks
+      for (let k = 0; k < 5; k++) this.orbs.push({ k: this.mouths.indexOf(m), a: k * 1.2566, owner: -1, v: P.orbValue, life: P.orbLife, x: m.x, y: m.y });
+      m.fed = 0; m.rs = Math.min(m.rs, P.rs0); m.wob = 1; this.events.push({ type: 'burp', x: m.x, y: m.y });
+    }
+  }
+  if (P.mergeOn) for (let i = 0; i < this.mouths.length; i++) for (let j = i + 1; j < this.mouths.length; j++){
+    const a = this.mouths[i], b = this.mouths[j];
+    if (tDist(a.x, a.y, b.x, b.y) < (a.rs + b.rs) * 0.9){
+      const big = a.rs >= b.rs ? a : b, sm = big === a ? b : a, bx = a.x + wX(b.x - a.x), by = a.y + wY(b.y - a.y);
+      const nx = wrapX((a.x * a.rs + bx * b.rs) / (a.rs + b.rs)), ny = wrapY((a.y * a.rs + by * b.rs) / (a.rs + b.rs));
+      const target = Math.min(P.rsMax * 1.05, Math.sqrt(a.rs * a.rs + b.rs * b.rs));
+      big.fed = Math.max(0, big.fed + (target - big.rs) / Math.max(0.2, big.fade)); big.rs = target; big.x = nx; big.y = ny; big.wob = 1;
+      this.dropMouth(sm);
+      this.rings.push({ x: big.x, y: big.y, r: big.rs, a: 1 });
+      this.events.push({ type: 'merge', x: big.x, y: big.y });
+      this.nextMouth = Math.min(this.nextMouth, this.t + 5);
+      return; // one merger per substep
+    }
+  }
+  for (const g of this.rings){ g.r += P.ringSpeed * h; g.a *= Math.exp(-h * 0.9); }
+  this.rings = this.rings.filter(g => g.a > 0.03 && g.r < 1.1);
+  // ships
+  for (const s of this.ships){
+    if (!s.alive){ if (s.lives > 0 && !this.over){ s.dead -= h; if (s.dead <= 0) this.respawn(s); } continue; }
+    if (this.over) s.inv = Math.max(s.inv, 0.5); // a victory lap: shielded
+    if (s.inv > 0) s.inv -= h;
+    const I = s.in, mm = Math.hypot(I.mx, I.my), k = mm > 1 ? 1 / mm : 1;
+    s.vx += I.mx * k * P.thrust * h; s.vy += I.my * k * P.thrust * h;
+    if (Math.hypot(I.ax, I.ay) > 0.2) s.ang = Math.atan2(I.ay, I.ax); else if (mm > 0.2 && s.kind !== 'ai' && !s.aimLock) s.ang = Math.atan2(I.my, I.mx);
+    // a person's ship waits, shielded and anchored, until they first move or shoot
+    if (s.idle && (mm > 0.1 || I.fire || Math.hypot(I.ax, I.ay) > 0.2)) s.idle = false;
+    if (s.idle){ s.inv = Math.max(s.inv, 0.8); s.vx *= 0.9; s.vy *= 0.9; }
+    const wake = s.idle ? 0 : smooth(this.t / Math.max(0.01, P.warmup)); // space wakes up over the countdown
+    this.accel(s.x, s.y, A); s.vx += A[0] * h * wake; s.vy += A[1] * h * wake;
+    const dr = Math.exp(-P.drag * h); s.vx *= dr; s.vy *= dr;
+    const sp = Math.hypot(s.vx, s.vy); if (sp > P.vmax){ s.vx *= P.vmax / sp; s.vy *= P.vmax / sp; }
+    this.field(s.x, s.y, X); X[0] *= wake; X[1] *= wake; s.carried[0] = X[0]; s.carried[1] = X[1];
+    s.x = wrapX(s.x + (s.vx + X[0]) * h); s.y = wrapY(s.y + (s.vy + X[1]) * h);
+    s.en = Math.min(P.energy, s.en + P.regen * h);
+    if (I.fire){ if (s.hold < 0) s.hold = 0; s.hold += h; } else if (s.hold >= 0){ this.fire(s, s.hold); s.hold = -1; }
+    for (const m of this.mouths){
+      const dx = wX(s.x - m.x), dy = wY(s.y - m.y), d = Math.hypot(dx, dy);
+      if (d >= m.rs * 0.9) continue;
+      if (s.inv > 0){ // a shielded ship skates on the horizon instead of falling in
+        const nx = dx / (d || 1), ny = dy / (d || 1), vn = s.vx * nx + s.vy * ny; s.x = wrapX(m.x + nx * m.rs * 0.92); s.y = wrapY(m.y + ny * m.rs * 0.92); if (vn < 0){ s.vx -= 1.8 * vn * nx; s.vy -= 1.8 * vn * ny; } s.vx += nx * 0.6; s.vy += ny * 0.6; continue;
+      }
+      s.lastHitT = this.t; this.lose(s, 'slurp'); m.fed += P.feed * 4; m.wob = 1; break;
+    }
+    if (!s.alive) continue;
+    if (!s.wcool || s.wcool <= 0){ const rot = this.through(s, 'vx', 'vy', P.shipR + 0.01, 0.012); if (rot !== null){ s.ang += rot; s.wcool = 0.35; this.events.push({ type: 'bloop', s: s.i, x: s.x, y: s.y }); } }
+    else s.wcool -= h;
+    for (const o of this.orbs) if (o.life > 0 && tDist(s.x, s.y, o.x, o.y) < P.shipR + 0.025){ s.en = Math.min(P.energy * 1.5, s.en + o.v * (o.owner === s.i ? 1.5 : 1)); s.hp = Math.min(P.hp, s.hp + o.v * 0.3); o.life = 0; this.events.push({ type: 'gulp', s: s.i, x: o.x, y: o.y }); }
+  }
+  // ship–ship bumps
+  for (let i = 0; i < this.ships.length; i++) for (let j = i + 1; j < this.ships.length; j++){
+    const a = this.ships[i], b = this.ships[j]; if (!a.alive || !b.alive) continue;
+    const dx = wX(b.x - a.x), dy = wY(b.y - a.y), L = Math.hypot(dx, dy); if (L >= 2 * P.shipR || L < 1e-9) continue;
+    const nx = dx / L, ny = dy / L, pen = 2 * P.shipR - L; a.x = wrapX(a.x - nx * pen / 2); a.y = wrapY(a.y - ny * pen / 2); b.x = wrapX(b.x + nx * pen / 2); b.y = wrapY(b.y + ny * pen / 2);
+    const rv = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny; if (rv < 0){ const j2 = -1.6 * rv / 2; a.vx -= j2 * nx; a.vy -= j2 * ny; b.vx += j2 * nx; b.vy += j2 * ny; a.lastHit = b.i; b.lastHit = a.i; a.lastHitT = b.lastHitT = this.t; }
+  }
+  // bolts: little warp bubbles
+  for (const b of this.bolts){
+    b.life -= h; if (b.cool > 0) b.cool -= h;
+    this.field(b.x, b.y, X, b);
+    b.x = wrapX(b.x + (b.vx + X[0] * 0.5) * h); b.y = wrapY(b.y + (b.vy + X[1] * 0.5) * h);
+    for (const s of this.ships){
+      if (!s.alive || s.i === b.owner || s.inv > 0 || b.hit.has(s.i)) continue;
+      if (tDist(s.x, s.y, b.x, b.y) < P.boltR + P.shipR * 0.5){ b.hit.add(s.i); s.lastHitT = this.t; this.hurt(s, b.ftl ? P.ftlDmg : P.nDmg, this.ships[b.owner], b.ftl ? b.vx * 0.35 : 0, b.ftl ? b.vy * 0.35 : 0); this.events.push({ type: b.ftl ? 'ram' : 'pierce', x: s.x, y: s.y }); }
+    }
+    for (const m of this.mouths) if (tDist(b.x, b.y, m.x, m.y) < m.rs){ b.life = 0; m.fed += P.feed; m.wob = 0.8; this.events.push({ type: 'eat', x: m.x, y: m.y }); }
+    if (b.cool <= 0 && this.through(b, 'vx', 'vy', P.boltR, 0.012) !== null){ b.cool = 0.3; this.events.push({ type: 'bloop', x: b.x, y: b.y }); }
+    if (b.ftl) for (const r of this.rails){ if (r.weave < 1) continue; for (let i = 0; i < r.N; i++) if (r.grip[i] && Math.hypot(r.x[2 * i] - b.x, r.x[2 * i + 1] - b.y) < P.boltR){ this.tearAt(r, Math.min(i, r.N - 2), 0.08); this.events.push({ type: 'rip', x: b.x, y: b.y }); break; } }
+  }
+  const dead = this.bolts.filter(b => b.life <= 0);
+  for (const b of dead){ // a collapsing bolt hands its carried motion to what it was carrying
+    this.bolts.splice(this.bolts.indexOf(b), 1);
+    for (const s of this.ships){ if (!s.alive) continue; const Y = [0, 0]; this.field(s.x, s.y, Y); const Z = [0, 0]; this.bolts.push(b); this.field(s.x, s.y, Z); this.bolts.pop(); s.vx += (Z[0] - Y[0]) * 0.8; s.vy += (Z[1] - Y[1]) * 0.8; }
+  }
+  // orbs ride the photon ring
+  for (const o of this.orbs){
+    o.life -= h; const m = this.mouths[o.k]; if (!m){ o.life = 0; continue; }
+    o.a += h * 2.2 / Math.max(0.5, m.rs * 10); const r = m.rs * 1.55; o.x = wrapX(m.x + Math.cos(o.a) * r); o.y = wrapY(m.y + Math.sin(o.a) * r);
+  }
+  this.orbs = this.orbs.filter(o => o.life > 0);
+  // walls
+  for (const r of this.rails) this.railStep(r, h);
+  for (const s of this.ships) if (s.alive) this.railHit(s);
+};
+AP.tearAt = function(r, i, kick){ for (const k of [i, i + 1]){ if (k < 0 || k >= r.N) continue; r.grip[k] = 0; r.v[2 * k] += r.n[0] * -kick * 20; r.v[2 * k + 1] += r.n[1] * -kick * 20; } r.seg[Math.min(i, r.N - 2)] = 0; r.torn = this.t; };
+AP.railStep = function(r, h){
+  const P = this.P, N = r.N, x = r.x, v = r.v, rest = r.rest;
+  if (r.weave < 1){ r.weave = Math.min(1, r.weave + h / 1.2); for (let i = 0; i < 2 * N; i++){ x[i] += (rest[i] - x[i]) * Math.min(1, h * 6); v[i] *= 0.9; } if (r.weave >= 1){ r.grip.fill(1); r.seg.fill(1); x.set(rest); v.fill(0); } return; }
+  if (r.torn && this.t - r.torn > P.reweave){ r.torn = 0; r.weave = 0; return; }
+  for (let i = 0; i < N; i++){
+    const k = 2 * i;
+    if (r.grip[i]){ const dx = x[k] - rest[k], dy = x[k + 1] - rest[k + 1]; v[k] += (-P.railK * dx - P.railDamp * v[k]) * h; v[k + 1] += (-P.railK * dy - P.railDamp * v[k + 1]) * h; if (Math.hypot(dx, dy) > P.tear){ r.grip[i] = 0; r.torn = this.t; } }
+    else { this.field(x[k], x[k + 1], this._X); v[k] = v[k] * (1 - 2 * h) + this._X[0] * 2 * h; v[k + 1] = v[k + 1] * (1 - 2 * h) + this._X[1] * 2 * h; }
+    x[k] += v[k] * h; x[k + 1] += v[k + 1] * h;
+  }
+  for (let i = 0; i < N - 1; i++){
+    if (!r.seg[i]) continue;
+    const a = 2 * i, b = a + 2, dx = x[b] - x[a], dy = x[b + 1] - x[a + 1], L = Math.hypot(dx, dy) || 1e-9;
+    if (L > r.L * P.railBreak){ r.seg[i] = 0; r.torn = this.t; continue; }
+    const f = 0.5 * (L - r.L) / L, wa = r.grip[i] ? 0.25 : 1, wb = r.grip[i + 1] ? 0.25 : 1;
+    x[a] += dx * f * wa; x[a + 1] += dy * f * wa; x[b] -= dx * f * wb; x[b + 1] -= dy * f * wb;
+  }
+};
+AP.railHit = function(s){
+  const P = this.P, R = P.shipR;
+  for (const r of this.rails){
+    if (r.weave < 1) continue;
+    for (let i = 0; i < r.N - 1; i++){
+      if (!r.seg[i]) continue;
+      const x = r.x, ax = x[2 * i], ay = x[2 * i + 1], bx = x[2 * i + 2], by = x[2 * i + 3], ex = bx - ax, ey = by - ay, L2 = ex * ex + ey * ey;
+      let u = ((s.x - ax) * ex + (s.y - ay) * ey) / L2; if (u < 0) u = 0; else if (u > 1) u = 1;
+      const px = ax + ex * u, py = ay + ey * u, dx = s.x - px, dy = s.y - py, d = Math.hypot(dx, dy);
+      if (d >= R) continue;
+      const mx = d > 1e-9 ? dx / d : r.n[0], my = d > 1e-9 ? dy / d : r.n[1];
+      s.x = px + mx * R; s.y = py + my * R;
+      const vn = s.vx * mx + s.vy * my;
+      if (vn < 0){ s.vx -= 1.6 * vn * mx; s.vy -= 1.6 * vn * my; const imp = -vn * 1.1; r.v[2 * i] -= mx * imp * (1 - u); r.v[2 * i + 1] -= my * imp * (1 - u); r.v[2 * i + 2] -= mx * imp * u; r.v[2 * i + 3] -= my * imp * u; if (-vn > 0.6) this.events.push({ type: 'boing', v: -vn, x: px, y: py }); }
+    }
+  }
+};
+// ---- the Void Aliens ----
+AP.think = function(s, dt){
+  const P = this.P, a = s.ai, I = s.in; if (!s.alive){ I.mx = I.my = 0; I.fire = false; return; }
+  a.t += dt;
+  const calm = this.t < P.warmup;
+  let fx = 0, fy = 0, dmax = 0;
+  // look where the ship is and where it will be in 0.45 s; flee both, and brake when closing on a Mouth
+  for (const m of this.mouths){
+    for (const [qx, qy, wt] of [[s.x, s.y, 1], [s.x + (s.vx + s.carried[0]) * 0.45, s.y + (s.vy + s.carried[1]) * 0.45, 1.3]]){
+      const dx = wX(qx - m.x), dy = wY(qy - m.y), d = Math.hypot(dx, dy) + 1e-6, danger = m.rs * 6.5;
+      if (d < danger){ const w = Math.pow((danger - d) / danger, 1.3) * 5 * wt; fx += dx / d * w - dy / d * w * 0.3; fy += dy / d * w + dx / d * w * 0.3; dmax = Math.max(dmax, (danger - d) / danger); }
+    }
+    const dx = wX(m.x - s.x), dy = wY(m.y - s.y), d = Math.hypot(dx, dy), closing = (s.vx * dx + s.vy * dy) / (d || 1);
+    if (d < m.rs * 7 && closing > 0.2){ fx -= s.vx * 1.5; fy -= s.vy * 1.5; }
+  }
+  for (const b of this.bolts){ if (b.owner === s.i) continue; const dx = wX(s.x - b.x), dy = wY(s.y - b.y), d = Math.hypot(dx, dy), v = Math.hypot(b.vx, b.vy) || 1, ahead = -(dx * b.vx + dy * b.vy) / v; if (d < 0.5 && ahead < 0){ const px = -b.vy / v, py = b.vx / v, side = Math.sign(dx * px + dy * py) || 1; fx += px * side * 2.2 * P.aiSkill; fy += py * side * 2.2 * P.aiSkill; } }
+  // a target: the nearest living rival round the torus; keep a duelling distance, strafe
+  let tg = null, td = 9, tdx = 0, tdy = 0;
+  for (const o of this.ships) if (o !== s && o.alive){ const dx = wX(o.x - s.x), dy = wY(o.y - s.y), d = Math.hypot(dx, dy); if (d < td){ td = d; tg = o; tdx = dx; tdy = dy; } }
+  let ob = null, odist = 0.45, obx = 0, oby = 0; for (const o of this.orbs){ const dx = wX(o.x - s.x), dy = wY(o.y - s.y), d = Math.hypot(dx, dy); if (d < odist && s.en < 80){ odist = d; ob = o; obx = dx; oby = dy; } }
+  if (ob){ fx += obx / odist * 1.2; fy += oby / odist * 1.2; }
+  if (tg){
+    const want = 0.6, k = (td - want) * 1.4 * (1 - Math.min(1, dmax * 1.5));
+    fx += tdx / td * k; fy += tdy / td * k;
+    const st = Math.sin(a.t * 0.9 + a.strafe); fx += -tdy / td * st * 0.8; fy += tdx / td * st * 0.8;
+    // aim: try a fan of bent rays and keep the angle that passes closest to where the target will be
+    a.aimT -= dt;
+    if (a.aimT <= 0){
+      a.aimT = 0.3 + (1 - P.aiSkill) * 0.4;
+      const lead = td / P.c, pxw = wrapX(tg.x + tg.vx * lead), pyw = wrapY(tg.y + tg.vy * lead), base = Math.atan2(wY(pyw - s.y), wX(pxw - s.x));
+      let best = base, bd = 9;
+      for (let k = -4; k <= 4; k++){
+        const ang = base + k * 0.07, r = this.ray(s.x, s.y, ang, Math.min(P.beamLen, td * 1.6 + 0.2), s.i, { coarse: true, probe: true });
+        if (r.hit && r.hit.type === 'ship' && r.hit.s === tg){ best = ang; bd = 0; break; }
+        const pts = r.pts; for (let i = 0; i < pts.length; i += 2){ if (Number.isNaN(pts[i])) continue; const d = tDist(pts[i], pts[i + 1], pxw, pyw); if (d < bd){ bd = d; best = ang; } }
+      }
+      a.aim = best + (this.rnd() - 0.5) * P.aiAim * 2; a.good = bd < P.shipR * 2.2;
+      let nearM = 9; for (const m of this.mouths) nearM = Math.min(nearM, tDist(tg.x, tg.y, m.x, m.y) / m.rs);
+      if (!a.hold){
+        if (s.en > P.ftlCost + 20 && this.rnd() < 0.12 * P.aiSkill) a.want = P.chargeFTL + 0.05;
+        else if (s.en > P.nCost + 10 && (nearM < 4 || this.rnd() < 0.15)) a.want = P.chargeN + 0.25;
+        else a.want = a.good && s.en > P.beamCost ? 0.01 : 0;
+        if (a.good && s.en > P.beamCost && this.rnd() < 0.65) a.want = 0.01; // light first: it's cheap and it bends
+      }
+    }
+    if (a.aim != null){ I.ax = Math.cos(a.aim); I.ay = Math.sin(a.aim); }
+    if (calm){ a.want = 0; a.hold = 0; }
+    if (a.want > 0){ I.fire = a.hold < a.want; a.hold += dt; if (!I.fire){ a.hold = 0; a.want = 0; } }
+    else I.fire = false;
+  } else { I.fire = false; }
+  const fm = Math.hypot(fx, fy); I.mx = fm > 1 ? fx / fm : fx; I.my = fm > 1 ? fy / fm : fy;
+};
+/*SIM-END*/
+
+</script>
+<script>
+{
+'use strict';
+const $ = s => document.querySelector(s);
+const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
+const lerp = (a, b, t) => a + (b - a) * t;
+const html = document.documentElement;
+const reduced = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+const hexRGB = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+
+// ---------------- modes ----------------
+const H_ = (n, c) => ({ name: n, kind: 'human', col: c }), A_ = (n, c) => ({ name: n, kind: 'ai', col: c });
+const MODES = [
+  { id: '1v2', label: 'You vs 2 aliens', roster: () => [H_('You', '#FF4BBF'), A_('Void Alien', '#E8FF65'), A_('Void Alien II', '#FFCB37')] },
+  { id: '1v1', label: 'You vs 1 alien', roster: () => [H_('You', '#FF4BBF'), A_('Void Alien', '#E8FF65')] },
+  { id: '1v3', label: 'You vs 3 aliens', roster: () => [H_('You', '#FF4BBF'), A_('Void Alien', '#E8FF65'), A_('Void Alien II', '#FFCB37'), A_('Void Alien III', '#00F0C8')] },
+  { id: '2p', label: '2P duel', roster: () => [H_('Player 1', '#FF4BBF'), H_('Player 2', '#25D9FF')] },
+  { id: '2v2', label: '2P vs 2 aliens', roster: () => [H_('Player 1', '#FF4BBF'), H_('Player 2', '#25D9FF'), A_('Void Alien', '#E8FF65'), A_('Void Alien II', '#FFCB37')] },
+  { id: 'show', label: 'Alien show', roster: () => [A_('Pink Alien', '#FF4BBF'), A_('Cyan Alien', '#25D9FF'), A_('Lime Alien', '#E8FF65'), A_('Gold Alien', '#FFCB37')] },
+];
+
+// ---------------- state ----------------
+const cv = $('#cv'), ctx = cv.getContext('2d'), stage = $('#stage');
+let P = Object.assign({}, SAP, { map: 1, mapK: 1.3, motes: 500, cones: true, sound: true, speed: 1, shake: true });
+let A = null, mode = 0, seed = 7, humans = [];
+let W = 1, H = 1, DPR = 1, S = 100, ox = 0, oy = 0, portrait = false, tNow = 0, overT = 0, shakeA = 0;
+let pops = [], motes = [], hint = 6;
+
+function newMatch(){
+  const ro = MODES[mode].roster();
+  A = new Arena(P, ro, (seed = (seed * 48271) % 2147483647));
+  humans = A.ships.filter(s => s.kind === 'human');
+  evI = 0; pops = []; overT = 0; spawnMotes(true);
+  $('#mode').textContent = MODES[mode].label; $('#mode').setAttribute('aria-label', 'Mode: ' + MODES[mode].label + '. Tap to change.');
+  setMsg(humans.length ? 'Melt them all ✧' : 'The Void dances', false);
+  say('New match: ' + MODES[mode].label + '.');
+  sticks.clear(); hint = humans.length ? 6 : 0;
+  resize();
+}
+function setMsg(t, big){ const m = $('#msg'); m.textContent = t; m.classList.toggle('big', !!big); }
+function say(t){ $('#live').textContent = t; }
+
+// ---------------- view (rotated on portrait screens) ----------------
+function resize(){
+  const r = stage.getBoundingClientRect(); DPR = Math.min(2, window.devicePixelRatio || 1);
+  W = Math.max(50, r.width); H = Math.max(50, r.height); cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
+  portrait = H > W * 1.05;
+  const top = portrait ? 86 : 58, bot = 56;
+  if (portrait){ S = Math.min((W - 14) / 1.3, (H - top - bot) / 2.1); }
+  else { S = Math.min((W - 20) / 2.1, (H - top - bot) / 1.3); }
+  ox = W / 2; oy = top + (H - top - bot) / 2;
+}
+const sx = (x, y) => portrait ? ox - y * S : ox + x * S;
+const sy = (x, y) => portrait ? oy - x * S : oy - y * S;
+function toWorld(px, py){ return portrait ? [(oy - py) / S, (ox - px) / S] : [(px - ox) / S, (oy - py) / S]; }
+const sdir = (dx, dy) => portrait ? [-dy, -dx] : [dx, -dy];
+const s2w = (a, b) => portrait ? [-b, -a] : [a, -b];
+// the torus: anything near an edge is also drawn where it pokes in from the other side
+function imgs(x, y, m){ const out = []; for (const ox of [0, -2, 2]) for (const oy of [0, -1.2, 1.2]){ const X = x + ox, Y = y + oy; if (X > -1 - m && X < 1 + m && Y > -0.6 - m && Y < 0.6 + m) out.push([X, Y]); } return out; }
+function clipArena(){ const xa = sx(-1, -0.6) * DPR, xb = sx(1, 0.6) * DPR, ya = sy(-1, -0.6) * DPR, yb = sy(1, 0.6) * DPR; ctx.beginPath(); ctx.rect(Math.min(xa, xb), Math.min(ya, yb), Math.abs(xb - xa), Math.abs(yb - ya)); ctx.clip(); }
+
+// ---------------- the live mapping field (rings included) ----------------
+const MX = [0, 0], MA = [0, 0];
+function disp(x, y, out){
+  A.field(x, y, MX); A.accel(x, y, MA);
+  let dx = (0.05 * MX[0] + 0.004 * MA[0]) * P.mapK, dy = (0.05 * MX[1] + 0.004 * MA[1]) * P.mapK;
+  const L = Math.hypot(dx, dy), cap = 0.08; if (L > cap){ dx *= cap / L; dy *= cap / L; }
+  out[0] = x + dx; out[1] = y + dy; return L;
+}
+const NB = 14, buckets = Array.from({ length: NB }, () => []);
+function drawMap(t){
+  const step = 0.05, sub = 0.025, o = [0, 0], prev = [0, 0];
+  for (const b of buckets) b.length = 0;
+  const line = (x0, y0, dxs, dys, n) => {
+    for (let k = 0; k <= n; k++){
+      const x = x0 + dxs * k, y = y0 + dys * k, L = disp(x, y, o);
+      if (k){ const hue = ((x + 1) * 70 + (y + 0.6) * 40 + t * 22 + L * 2200) % 360, bi = Math.floor(hue / 360 * NB) % NB;
+        buckets[bi].push(sx(prev[0], prev[1]) * DPR, sy(prev[0], prev[1]) * DPR, sx(o[0], o[1]) * DPR, sy(o[0], o[1]) * DPR, clamp(L / 0.03, 0, 1)); }
+      prev[0] = o[0]; prev[1] = o[1];
+    }
+  };
+  for (let j = -12; j <= 12; j++) line(-1.0, j * step, sub, 0, 80);
+  for (let i = -20; i <= 20; i++) line(i * step, -0.6, 0, sub, 48);
+  ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+  for (let bi = 0; bi < NB; bi++){
+    const B = buckets[bi]; if (!B.length) continue;
+    const hue = (bi + 0.5) / NB * 360;
+    for (const [w, a] of [[3.2, 0.09], [1.1, 0.38]]){
+      ctx.beginPath();
+      for (let i = 0; i < B.length; i += 5){ ctx.moveTo(B[i], B[i + 1]); ctx.lineTo(B[i + 2], B[i + 3]); }
+      ctx.strokeStyle = `hsla(${hue},100%,64%,${a * P.map})`; ctx.lineWidth = w * DPR; ctx.stroke();
+    }
+    ctx.beginPath(); let any = false;
+    for (let i = 0; i < B.length; i += 5){ if (B[i + 4] < 0.35) continue; ctx.moveTo(B[i], B[i + 1]); ctx.lineTo(B[i + 2], B[i + 3]); any = true; }
+    if (any){ ctx.strokeStyle = `hsla(${hue},100%,78%,${0.5 * P.map})`; ctx.lineWidth = 1.8 * DPR; ctx.stroke(); }
+  }
+  ctx.globalCompositeOperation = 'source-over';
+}
+function spawnMotes(all){
+  if (all) motes = [];
+  const n = reduced ? Math.min(P.motes, 150) : P.motes;
+  while (motes.length < n){ const x = -1 + Math.random() * 2, y = -0.6 + Math.random() * 1.2; motes.push({ x, y, life: 2 + Math.random() * 5, h: Math.random() * 360, px: x, py: y }); }
+  motes.length = Math.min(motes.length, n);
+}
+function stepMotes(dt){
+  for (const m of motes){
+    m.px = m.x; m.py = m.y; A.field(m.x, m.y, MX);
+    m.x += (MX[0] * 0.55 + 0.03 * Math.sin(m.y * 9 + tNow)) * dt; m.y += (MX[1] * 0.55 + 0.03 * Math.cos(m.x * 9 + tNow)) * dt; m.life -= dt;
+    if (m.x < -1 || m.x >= 1 || m.y < -0.6 || m.y >= 0.6){ m.x = wrapX(m.x); m.y = wrapY(m.y); m.px = m.x; m.py = m.y; }
+    let dead = m.life < 0;
+    for (const h of A.mouths) if (Math.hypot(wX(m.x - h.x), wY(m.y - h.y)) < h.rs * 0.8) dead = true;
+    for (const w of A.worms) for (const [a, b] of [[w.a, w.b], [w.b, w.a]]) if (Math.hypot(wX(m.x - a.x), wY(m.y - a.y)) < w.r * 0.6){ m.x = wrapX(b.x + (Math.random() - 0.5) * w.r * 1.5); m.y = wrapY(b.y + (Math.random() - 0.5) * w.r * 1.5); m.px = m.x; m.py = m.y; }
+    if (dead){ m.x = m.px = -1 + Math.random() * 2; m.y = m.py = -0.6 + Math.random() * 1.2; m.life = 2 + Math.random() * 5; }
+  }
+}
+function drawMotes(){
+  ctx.globalCompositeOperation = 'lighter'; ctx.lineWidth = 2 * DPR;
+  for (const m of motes){
+    ctx.strokeStyle = `hsla(${(m.h + tNow * 40) % 360},100%,70%,${clamp(m.life, 0, 1) * 0.8})`;
+    ctx.beginPath(); ctx.moveTo(sx(m.px, m.py) * DPR, sy(m.px, m.py) * DPR); ctx.lineTo(sx(m.x, m.y) * DPR + 0.6, sy(m.x, m.y) * DPR + 0.6); ctx.stroke();
+  }
+  ctx.globalCompositeOperation = 'source-over';
+}
+
+// ---------------- arena pieces ----------------
+function rrect(x, y, w, h, r){ ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+function drawFloor(t){
+  const xa = sx(-1, -0.6) * DPR, xb = sx(1, 0.6) * DPR, ya = sy(-1, -0.6) * DPR, yb = sy(1, 0.6) * DPR;
+  const x0 = Math.min(xa, xb), x1 = Math.max(xa, xb), y0 = Math.min(ya, yb), y1 = Math.max(ya, yb), pad = 0.035 * S * DPR;
+  rrect(x0 - pad, y0 - pad, x1 - x0 + 2 * pad, y1 - y0 + 2 * pad, 0.08 * S * DPR);
+  const g = ctx.createLinearGradient(x0, y0, x1, y1); g.addColorStop(0, 'rgba(37,7,47,.78)'); g.addColorStop(1, 'rgba(16,8,23,.9)');
+  ctx.fillStyle = g; ctx.fill();
+  const rg = ctx.createLinearGradient(x0, y0, x1, y1), sh = (t * 0.05) % 1;
+  ['#F000A8', '#B000FF', '#25D9FF', '#00F0C8', '#E8FF65', '#FFCB37', '#FF4BBF'].forEach((c, i) => rg.addColorStop(((i / 6) + sh) % 1, c));
+  ctx.strokeStyle = rg; ctx.lineWidth = 1.5 * DPR; ctx.globalAlpha = 0.35; ctx.stroke(); ctx.globalAlpha = 1;
+  // the seam where the torus closes: a marching rainbow dash, no wall
+  ctx.beginPath(); ctx.rect(x0, y0, x1 - x0, y1 - y0); ctx.setLineDash([6 * DPR, 10 * DPR]); ctx.lineDashOffset = -t * 24 * DPR; ctx.strokeStyle = rg; ctx.lineWidth = 2 * DPR; ctx.globalAlpha = 0.7; ctx.stroke(); ctx.globalAlpha = 1; ctx.setLineDash([]);
+}
+function drawRails(){
+  ctx.lineCap = 'round';
+  for (const r of A.rails){
+    for (const [w, c] of [[7, 'rgba(240,0,168,.25)'], [3.2, r.two ? '#25D9FF' : '#FFCB37'], [1.2, '#F4E9FF']]){
+      ctx.beginPath(); let pen = false;
+      for (let i = 0; i < r.N; i++){
+        const X = sx(r.x[2 * i], r.x[2 * i + 1]) * DPR, Y = sy(r.x[2 * i], r.x[2 * i + 1]) * DPR;
+        if (i && r.seg[i - 1] && pen) ctx.lineTo(X, Y); else ctx.moveTo(X, Y);
+        pen = true;
+      }
+      ctx.strokeStyle = c; ctx.lineWidth = w * DPR; ctx.stroke();
+    }
+    if (r.weave < 1){
+      ctx.strokeStyle = `rgba(232,255,101,${0.8 * (1 - r.weave)})`; ctx.lineWidth = 6 * DPR; ctx.beginPath();
+      ctx.moveTo(sx(r.rest[0], r.rest[1]) * DPR, sy(r.rest[0], r.rest[1]) * DPR); ctx.lineTo(sx(r.rest[2 * r.N - 2], r.rest[2 * r.N - 1]) * DPR, sy(r.rest[2 * r.N - 2], r.rest[2 * r.N - 1]) * DPR); ctx.stroke();
+    }
+  }
+}
+function drawMouths(t){
+  for (const h of A.mouths) for (const [hx, hy] of imgs(h.x, h.y, h.rs * 3.5)){
+    const X = sx(hx, hy) * DPR, Y = sy(hx, hy) * DPR, r = h.rs * S * DPR * (1 + 0.3 * h.wob * Math.sin(h.wob * 18));
+    // the photon ring, where light can orbit and be trapped
+    ctx.strokeStyle = 'rgba(255,203,55,.28)'; ctx.lineWidth = 1 * DPR; ctx.setLineDash([2 * DPR, 5 * DPR]); ctx.beginPath(); ctx.arc(X, Y, r * 1.55, 0, 6.2832); ctx.stroke(); ctx.setLineDash([]);
+    ctx.save(); ctx.translate(X, Y); ctx.rotate(-t * (1.1 + P.spin) * (portrait ? -1 : 1));
+    for (let k = 0; k < 3; k++){
+      ctx.beginPath();
+      for (let a = 0; a < 6.3; a += 0.12){ const rr = r * (1.2 + a * 0.2 + k * 0.08), xx = Math.cos(a + k * 2.09) * rr, yy = Math.sin(a + k * 2.09) * rr; if (a === 0) ctx.moveTo(xx, yy); else ctx.lineTo(xx, yy); }
+      ctx.strokeStyle = `hsla(${(k * 120 + t * 60) % 360},100%,65%,.55)`; ctx.lineWidth = 2.2 * DPR; ctx.stroke();
+    }
+    ctx.restore();
+    const g = ctx.createRadialGradient(X, Y, 0, X, Y, r * 1.35);
+    g.addColorStop(0, '#000'); g.addColorStop(0.66, '#05010a'); g.addColorStop(0.82, 'rgba(240,0,168,.85)'); g.addColorStop(1, 'rgba(240,0,168,0)');
+    ctx.fillStyle = g; ctx.beginPath();
+    for (let a = 0; a <= 6.3; a += 0.15){ const rr = r * 1.35 * (1 + 0.06 * Math.sin(a * 5 + t * 3) + 0.22 * h.wob * Math.sin(a * 3 - t * 12)); const xx = X + Math.cos(a) * rr, yy = Y + Math.sin(a) * rr; if (a === 0) ctx.moveTo(xx, yy); else ctx.lineTo(xx, yy); }
+    ctx.fill();
+    // a crown of little goo teeth round the lip
+    ctx.fillStyle = 'rgba(244,233,255,.75)';
+    for (let k = 0; k < 12; k++){ const a = k * 0.5236 + t * 0.4, rr = r * 0.95; ctx.beginPath(); ctx.arc(X + Math.cos(a) * rr, Y + Math.sin(a) * rr, Math.max(1, r * 0.06), 0, 6.2832); ctx.fill(); }
+  }
+}
+function drawWorms(t){
+  for (const w of A.worms){
+    const k = clamp(w.r / P.wormMax, 0, 1);
+    for (const [m, sg] of [[w.a, 1], [w.b, -1]]) for (const [mx, my] of imgs(m.x, m.y, w.r * 3)){
+      const X = sx(mx, my) * DPR, Y = sy(mx, my) * DPR, r = Math.max(w.r * S, 3) * DPR, halo = w.r * 2.3 * S * DPR;
+      // the swirl it stirs, faint, then the throat
+      ctx.strokeStyle = `rgba(37,217,255,${0.18 * k})`; ctx.lineWidth = 1 * DPR; ctx.setLineDash([2 * DPR, 6 * DPR]); ctx.beginPath(); ctx.arc(X, Y, halo, 0, 6.2832); ctx.stroke(); ctx.setLineDash([]);
+      const g = ctx.createRadialGradient(X, Y, 0, X, Y, r);
+      g.addColorStop(0, 'rgba(244,233,255,.95)'); g.addColorStop(0.35, 'rgba(37,217,255,.6)'); g.addColorStop(0.75, 'rgba(176,0,255,.4)'); g.addColorStop(1, 'rgba(176,0,255,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(X, Y, r, 0, 6.2832); ctx.fill();
+      ctx.save(); ctx.translate(X, Y); ctx.rotate(sg * t * (2 + 2 * (1 - k)));
+      for (let j = 0; j < 6; j++){ ctx.beginPath(); ctx.arc(0, 0, r * 0.95, j * 1.047, j * 1.047 + 0.7); ctx.strokeStyle = `hsl(${j * 60 + t * 90},100%,65%)`; ctx.lineWidth = Math.max(1.2, 3 * k) * DPR; ctx.stroke(); }
+      ctx.restore();
+      const [dx, dy] = sdir(Math.cos(m.ang), Math.sin(m.ang));
+      ctx.beginPath(); ctx.moveTo(X + dx * r * 0.6, Y + dy * r * 0.6); ctx.lineTo(X + dx * r * 1.35, Y + dy * r * 1.35); ctx.strokeStyle = '#E8FF65'; ctx.lineWidth = 2 * DPR; ctx.stroke();
+    }
+  }
+}
+function drawOrbs(t){
+  ctx.globalCompositeOperation = 'lighter';
+  for (const o of A.orbs) for (const [qx, qy] of imgs(o.x, o.y, 0.05)){
+    const X = sx(qx, qy) * DPR, Y = sy(qx, qy) * DPR, r = (6 + 2 * Math.sin(t * 9 + o.a * 3)) * DPR, a = clamp(o.life / 2, 0, 1);
+    const g = ctx.createRadialGradient(X, Y, 0, X, Y, r * 2.2); g.addColorStop(0, `rgba(255,255,230,${a})`); g.addColorStop(0.35, `rgba(255,203,55,${0.8 * a})`); g.addColorStop(1, 'rgba(240,0,168,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(X, Y, r * 2.2, 0, 6.2832); ctx.fill();
+    ctx.strokeStyle = `rgba(255,255,255,${a})`; ctx.lineWidth = 1.2 * DPR; ctx.beginPath(); ctx.moveTo(X - r, Y); ctx.lineTo(X + r, Y); ctx.moveTo(X, Y - r); ctx.lineTo(X, Y + r); ctx.stroke();
+  }
+  ctx.globalCompositeOperation = 'source-over';
+}
+function drawRings(){
+  ctx.globalCompositeOperation = 'lighter';
+  for (const g of A.rings) for (const [qx, qy] of imgs(g.x, g.y, g.r + 0.05)){
+    const X = sx(qx, qy) * DPR, Y = sy(qx, qy) * DPR;
+    for (let k = 0; k < 3; k++){ ctx.strokeStyle = `hsla(${k * 110 + g.r * 200},100%,70%,${0.7 * g.a})`; ctx.lineWidth = (4 - k) * DPR; ctx.beginPath(); ctx.arc(X, Y, Math.max(1, (g.r - k * 0.02) * S * DPR), 0, 6.2832); ctx.stroke(); }
+  }
+  ctx.globalCompositeOperation = 'source-over';
+}
+// beams: the null ray as it went, Doppler-coloured (blue where it gained energy, red where it lost)
+function dopHue(g){ const t2 = clamp(Math.log2(g) / 0.6, -1, 1); return t2 > 0 ? lerp(300, 185, t2) : lerp(300, 345, -t2); }
+function drawBeams(){
+  ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+  for (const b of A.beams){
+    const a = 1 - b.t / 0.45, pts = b.pts, gg = b.g;
+    for (let i = 2; i < pts.length; i += 2){
+      if (Number.isNaN(pts[i]) || Number.isNaN(pts[i - 2])) continue;
+      const g = gg[i / 2] || 1;
+      ctx.strokeStyle = `hsla(${dopHue(g)},100%,${60 + 12 * clamp(g - 1, 0, 1.5)}%,${a})`; ctx.lineWidth = (1.6 + 1.6 * clamp(g, 0.5, 3)) * DPR;
+      ctx.beginPath(); ctx.moveTo(sx(pts[i - 2], pts[i - 1]) * DPR, sy(pts[i - 2], pts[i - 1]) * DPR); ctx.lineTo(sx(pts[i], pts[i + 1]) * DPR, sy(pts[i], pts[i + 1]) * DPR); ctx.stroke();
+    }
+  }
+  ctx.globalCompositeOperation = 'source-over';
+}
+function drawBolts(t){
+  ctx.globalCompositeOperation = 'lighter';
+  for (const b of A.bolts) for (const [qx, qy] of imgs(b.x, b.y, 0.35)){
+    const X = sx(qx, qy) * DPR, Y = sy(qx, qy) * DPR, r = P.boltR * S * DPR, v = Math.hypot(b.vx, b.vy) || 1, [dx, dy] = sdir(b.vx / v, b.vy / v);
+    const col = A.ships[b.owner].col, rgb = hexRGB(col);
+    if (!b.ftl){
+      const g = ctx.createRadialGradient(X, Y, r * 0.7, X, Y, r * 1.25); g.addColorStop(0, `rgba(${rgb},0)`); g.addColorStop(0.5, `rgba(${rgb},.55)`); g.addColorStop(1, 'rgba(37,217,255,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(X, Y, r * 1.25, 0, 6.2832); ctx.fill();
+      for (const [sg, c] of [[1, 'rgba(37,217,255,.95)'], [-1, 'rgba(240,0,168,.95)']]){ const a0 = Math.atan2(dy * sg, dx * sg); ctx.beginPath(); ctx.arc(X, Y, r, a0 - 1.1, a0 + 1.1); ctx.strokeStyle = c; ctx.lineWidth = 2.6 * DPR; ctx.stroke(); }
+    } else {
+      // faster than its own light: a Cherenkov-like wedge, half-angle asin(c/v)
+      const ha = Math.asin(clamp(P.c / v, 0, 1)), L = 0.28 * S * DPR, a0 = Math.atan2(dy, dx) + Math.PI;
+      for (let k = 0; k < 5; k++){
+        const off = k * 0.06 * S * DPR;
+        ctx.strokeStyle = `hsla(${(k * 60 + t * 300) % 360},100%,70%,${0.7 - k * 0.12})`; ctx.lineWidth = 2 * DPR; ctx.beginPath();
+        ctx.moveTo(X - dx * off + Math.cos(a0 - ha) * L, Y - dy * off + Math.sin(a0 - ha) * L); ctx.lineTo(X - dx * off, Y - dy * off); ctx.lineTo(X - dx * off + Math.cos(a0 + ha) * L, Y - dy * off + Math.sin(a0 + ha) * L); ctx.stroke();
+      }
+      ctx.fillStyle = `rgba(${rgb},.9)`; ctx.beginPath(); ctx.arc(X, Y, 3 * DPR, 0, 6.2832); ctx.fill();
+    }
+  }
+  ctx.globalCompositeOperation = 'source-over';
+}
+// ships: little jelly craft with a tentacle wake, a light cone, and their state worn as arcs
+function drawShip(s, t){ if (s.alive) for (const [qx, qy] of imgs(s.x, s.y, 0.2)) drawShipAt(s, t, qx, qy); }
+function drawShipAt(s, t, qx, qy){
+  const R = Math.max(P.shipR * S, 9) * DPR, X = sx(qx, qy) * DPR, Y = sy(qx, qy) * DPR, rgb = hexRGB(s.col);
+  const [dx, dy] = sdir(Math.cos(s.ang), Math.sin(s.ang)), sa = Math.atan2(dy, dx);
+  // light cone: where light from the ship gets in a moment, carried by space
+  if (P.cones){ const tau = 0.045, cx = qx + tau * s.carried[0], cy = qy + tau * s.carried[1]; ctx.strokeStyle = `rgba(${rgb},.45)`; ctx.lineWidth = 1 * DPR; ctx.setLineDash([2 * DPR, 4 * DPR]); ctx.beginPath(); ctx.arc(sx(cx, cy) * DPR, sy(cx, cy) * DPR, tau * P.c * S * DPR, 0, 6.2832); ctx.stroke(); ctx.setLineDash([]); }
+  // tentacles
+  ctx.lineCap = 'round';
+  for (let k = -1; k <= 1; k++){
+    ctx.beginPath();
+    for (let u = 0; u <= 1.001; u += 0.1){ const d = R * (0.6 + u * 2.2), w = Math.sin(u * 7 - t * 9 + k * 2) * R * 0.35 * u + k * R * 0.35 * (1 - u * 0.4);
+      const px = X - dx * d - dy * w, py = Y - dy * d + dx * w; if (u === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py); }
+    ctx.strokeStyle = `hsla(${(k * 60 + t * 120) % 360},100%,70%,.75)`; ctx.lineWidth = R * 0.28; ctx.stroke();
+  }
+  ctx.save(); ctx.translate(X, Y); ctx.rotate(sa);
+  if (s.inv > 0 && Math.floor(t * 12) % 2) ctx.globalAlpha = 0.45;
+  ctx.globalCompositeOperation = 'lighter';
+  const gl = ctx.createRadialGradient(0, 0, R * 0.5, 0, 0, R * 2.4); gl.addColorStop(0, `rgba(${rgb},.45)`); gl.addColorStop(1, `rgba(${rgb},0)`); ctx.fillStyle = gl; ctx.beginPath(); ctx.arc(0, 0, R * 2.4, 0, 6.2832); ctx.fill();
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.beginPath(); ctx.moveTo(R * 1.55, 0); ctx.bezierCurveTo(R * 0.8, R * 1.05, -R * 1.1, R * 1.05, -R * 0.9, 0); ctx.bezierCurveTo(-R * 1.1, -R * 1.05, R * 0.8, -R * 1.05, R * 1.55, 0);
+  const bg = ctx.createRadialGradient(-R * 0.2, -R * 0.3, R * 0.1, 0, 0, R * 1.4); bg.addColorStop(0, '#fff'); bg.addColorStop(0.4, s.col); bg.addColorStop(1, `rgb(${rgb.map(v => v * 0.4 | 0)})`);
+  ctx.fillStyle = s.flash > 0 ? '#fff' : bg; ctx.fill();
+  // an eye: the aliens' looks where they aim; humans get a star visor
+  if (s.kind === 'ai'){ ctx.fillStyle = '#F4E9FF'; ctx.beginPath(); ctx.ellipse(R * 0.25, 0, R * 0.5, R * 0.42 * (Math.sin(t * 0.7 + s.i) > 0.97 ? 0.15 : 1), 0, 0, 6.2832); ctx.fill(); ctx.fillStyle = '#100817'; ctx.beginPath(); ctx.arc(R * 0.42, 0, R * 0.22, 0, 6.2832); ctx.fill(); }
+  else { ctx.fillStyle = '#100817'; ctx.beginPath(); ctx.ellipse(R * 0.35, 0, R * 0.45, R * 0.3, 0, 0, 6.2832); ctx.fill(); ctx.fillStyle = `hsl(${(t * 140) % 360},100%,75%)`; ctx.font = `${R * 0.6}px Silkscreen, monospace`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('✧', R * 0.35, R * 0.04); }
+  ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.beginPath(); ctx.ellipse(-R * 0.25, -R * 0.45, R * 0.28, R * 0.12, 0, 0, 6.2832); ctx.fill();
+  ctx.restore(); ctx.globalAlpha = 1;
+  if (s.kind === 'human'){ const tag = (humans.length > 1 ? 'P' + (humans.indexOf(s) + 1) : 'YOU') + (s.idle ? ' · MOVE TO GO' : ''); ctx.font = `${9 * DPR}px Silkscreen, monospace`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineWidth = 3 * DPR; ctx.strokeStyle = '#100817'; ctx.strokeText(tag, X, Y + R * 3.4); ctx.fillStyle = s.col; ctx.fillText(tag, X, Y + R * 3.4); }
+  // hull (inner) and energy (outer) arcs, and the charge ring with its N and c marks
+  const r1 = R * 2.05, r2 = R * 2.45, a0 = -Math.PI / 2;
+  ctx.lineWidth = 3 * DPR; ctx.strokeStyle = 'rgba(255,255,255,.12)'; ctx.beginPath(); ctx.arc(X, Y, r1, 0, 6.2832); ctx.stroke();
+  ctx.strokeStyle = s.hp > 35 ? s.col : '#F000A8'; ctx.beginPath(); ctx.arc(X, Y, r1, a0, a0 + 6.2832 * clamp(s.hp / P.hp, 0, 1)); ctx.stroke();
+  ctx.lineWidth = 2 * DPR; ctx.strokeStyle = 'rgba(232,255,101,.75)'; ctx.beginPath(); ctx.arc(X, Y, r2, a0, a0 + 6.2832 * clamp(s.en / (P.energy * 1.5), 0, 1)); ctx.stroke();
+  if (s.hold >= 0){
+    const rc = R * 3.0, k = clamp(s.hold / (P.chargeFTL * 1.15), 0, 1), ftl = s.hold >= P.chargeFTL, nb = s.hold >= P.chargeN;
+    ctx.lineWidth = 4 * DPR; ctx.strokeStyle = ftl ? `hsl(${(t * 400) % 360},100%,65%)` : nb ? '#25D9FF' : '#F4E9FF'; ctx.beginPath(); ctx.arc(X, Y, rc, a0, a0 + 6.2832 * k); ctx.stroke();
+    for (const [m, lab] of [[P.chargeN, 'N'], [P.chargeFTL, 'c']]){ const am = a0 + 6.2832 * m / (P.chargeFTL * 1.15); ctx.strokeStyle = '#E8FF65'; ctx.lineWidth = 2 * DPR; ctx.beginPath(); ctx.moveTo(X + Math.cos(am) * (rc - 6 * DPR), Y + Math.sin(am) * (rc - 6 * DPR)); ctx.lineTo(X + Math.cos(am) * (rc + 6 * DPR), Y + Math.sin(am) * (rc + 6 * DPR)); ctx.stroke();
+      ctx.fillStyle = '#E8FF65'; ctx.font = `${9 * DPR}px Silkscreen, monospace`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(lab, X + Math.cos(am) * (rc + 13 * DPR), Y + Math.sin(am) * (rc + 13 * DPR)); }
+    // aim guide while charging
+    ctx.strokeStyle = `rgba(${rgb},.6)`; ctx.setLineDash([3 * DPR, 5 * DPR]); ctx.lineWidth = 1.5 * DPR; ctx.beginPath(); ctx.moveTo(X + dx * rc, Y + dy * rc); ctx.lineTo(X + dx * rc * 3.2, Y + dy * rc * 3.2); ctx.stroke(); ctx.setLineDash([]);
+  }
+}
+// scoreboard: a badge per ship along the top
+function drawBoard(){
+  const n = A.ships.length, w = Math.min(150, (W - 150) / n) * DPR, y = (portrait ? 68 : 50) * DPR, x0 = cv.width / 2 - w * n / 2;
+  ctx.font = `${10 * DPR}px Silkscreen, monospace`; ctx.textBaseline = 'middle';
+  A.ships.forEach((s, i) => {
+    const x = x0 + i * w + 6 * DPR;
+    ctx.globalAlpha = s.lives > 0 ? 1 : 0.35;
+    ctx.fillStyle = s.col; ctx.beginPath(); ctx.arc(x + 5 * DPR, y, 5 * DPR, 0, 6.2832); ctx.fill();
+    ctx.fillStyle = '#F4E9FF'; ctx.textAlign = 'left';
+    const nm = s.kind === 'human' ? s.name : s.name.replace('Void Alien', 'Alien').replace(' Alien', '');
+    ctx.fillText(nm.slice(0, 9), x + 14 * DPR, y - 7 * DPR);
+    ctx.fillStyle = s.col; ctx.fillText('♥'.repeat(Math.max(0, s.lives)) + (s.kills ? ' ✧' + s.kills : ''), x + 14 * DPR, y + 7 * DPR);
+  });
+  ctx.globalAlpha = 1;
+}
+function pop(text, x, y, hue, big){ if (pops.length > 18) pops.shift(); pops.push({ text, x, y, t: 0, hue: hue == null ? Math.random() * 360 : hue, big }); }
+function drawPops(dt){
+  for (const p of pops){
+    p.t += dt; const a = clamp(1.4 - p.t, 0, 1), up = reduced ? 0 : p.t * 40;
+    const X = clamp(sx(p.x, p.y), 70, W - 70) * DPR, Y = clamp(sy(p.x, p.y), 90, H - 70) * DPR - up * DPR, sc = reduced ? 1 : 1 + 0.25 * Math.exp(-p.t * 8);
+    ctx.save(); ctx.translate(X, Y); ctx.scale(sc, sc); ctx.globalAlpha = a; ctx.font = `${(p.big ? 22 : 14) * DPR}px Silkscreen, monospace`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.lineWidth = 4 * DPR; ctx.strokeStyle = '#100817'; ctx.strokeText(p.text, 0, 0); ctx.fillStyle = `hsl(${(p.hue + p.t * 200) % 360},100%,70%)`; ctx.fillText(p.text, 0, 0); ctx.restore();
+  }
+  pops = pops.filter(p => p.t < 1.4);
+}
+function drawCount(){
+  if (A.t > P.warmup + 0.5) return;
+  const left = P.warmup - A.t, txt = left > 0 ? String(Math.ceil(left / (P.warmup / 3))) : 'MELT!', k = left > 0 ? (left / (P.warmup / 3)) % 1 : clamp(1 + left * 2, 0, 1);
+  ctx.save(); ctx.translate(cv.width / 2, cv.height / 2); const sc = reduced ? 1 : 1 + 0.5 * k; ctx.scale(sc, sc); ctx.globalAlpha = left > 0 ? 0.35 + 0.6 * k : k;
+  ctx.font = `${44 * DPR}px Silkscreen, monospace`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineWidth = 7 * DPR; ctx.strokeStyle = '#100817'; ctx.strokeText(txt, 0, 0);
+  ctx.fillStyle = `hsl(${(tNow * 200) % 360},100%,70%)`; ctx.fillText(txt, 0, 0); ctx.restore(); ctx.globalAlpha = 1;
+}
+function drawWin(t){
+  if (!A.over) return;
+  const k = clamp((tNow - overT) / 0.6, 0, 1), w = A.winner >= 0 ? A.ships[A.winner] : null;
+  ctx.fillStyle = `rgba(16,8,23,${0.55 * k})`; ctx.fillRect(0, 0, cv.width, cv.height);
+  const humanWon = w && w.kind === 'human', title = !w ? 'EVERYONE MELTED' : humanWon ? (humans.length > 1 ? w.name.toUpperCase() + ' WINS' : '✧ MELT MORE ✧') : humans.length ? 'THE VOID WINS' : w.name.toUpperCase() + ' WINS';
+  ctx.save(); ctx.translate(cv.width / 2, cv.height / 2 - 10 * DPR); ctx.scale(lerp(0.6, 1, k), lerp(0.6, 1, k)); ctx.globalAlpha = k;
+  ctx.font = `${Math.min(34, W / 14) * DPR}px Silkscreen, monospace`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.lineWidth = 6 * DPR; ctx.strokeStyle = '#100817'; ctx.strokeText(title, 0, 0); ctx.fillStyle = `hsl(${(t * 120) % 360},100%,70%)`; ctx.fillText(title, 0, 0);
+  ctx.font = `${12 * DPR}px Silkscreen, monospace`; ctx.fillStyle = '#F4E9FF'; ctx.fillText(tNow - overT > 1 ? 'tap or press Enter to melt again' : '', 0, 34 * DPR);
+  ctx.restore(); ctx.globalAlpha = 1;
+}
+
+// ---------------- touch sticks: each human gets a zone; its near half moves, its far half aims ----------------
+const sticks = new Map(); // pointerId -> { h (human index), role 'move'|'aim', x0, y0, x, y, moved }
+function zoneOf(px, py){
+  const nh = humans.length; if (!nh) return null;
+  if (nh === 1) return { h: 0, role: px < W / 2 ? 'move' : 'aim' };
+  if (portrait){ // P1 bottom, P2 top (rotated: their left is the screen's right)
+    if (py > H / 2) return { h: 0, role: px < W / 2 ? 'move' : 'aim' };
+    return { h: 1, role: px > W / 2 ? 'move' : 'aim' };
+  }
+  const h = px < W / 2 ? 0 : 1, u = h === 0 ? px / (W / 2) : (px - W / 2) / (W / 2);
+  return { h, role: u < 0.5 ? 'move' : 'aim' };
+}
+const mouse = { on: false, x: 0, y: 0, t: -9, down: false };
+cv.addEventListener('pointerdown', e => {
+  audioStart(); cv.focus({ preventScroll: true });
+  if (A.over){ if (tNow - overT > 1) newMatch(); return; }
+  const r = cv.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top;
+  if (e.pointerType === 'mouse'){ mouse.down = true; mouse.on = true; mouse.x = px; mouse.y = py; mouse.t = tNow; return; }
+  const z = zoneOf(px, py); if (!z) return;
+  for (const s of sticks.values()) if (s.h === z.h && s.role === z.role) return;
+  try { cv.setPointerCapture(e.pointerId); } catch (_) {}
+  sticks.set(e.pointerId, { h: z.h, role: z.role, x0: px, y0: py, x: px, y: py, moved: false }); hint = Math.min(hint, 1.5);
+});
+cv.addEventListener('pointermove', e => {
+  const r = cv.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top;
+  if (e.pointerType === 'mouse'){ mouse.on = true; mouse.x = px; mouse.y = py; mouse.t = tNow; return; }
+  const s = sticks.get(e.pointerId); if (!s) return;
+  s.x = px; s.y = py; if (Math.hypot(px - s.x0, py - s.y0) > 10) s.moved = true;
+  // a stick that's dragged far drags its centre along, so the thumb never runs out of room
+  const R = 60, dx = px - s.x0, dy = py - s.y0, L = Math.hypot(dx, dy); if (L > R * 1.4){ s.x0 = px - dx / L * R * 1.4; s.y0 = py - dy / L * R * 1.4; }
+});
+const upP = e => { if (e.pointerType === 'mouse'){ mouse.down = false; return; } sticks.delete(e.pointerId); };
+cv.addEventListener('pointerup', upP); cv.addEventListener('pointercancel', upP);
+function drawSticks(){
+  for (const s of sticks.values()){
+    const col = humans[s.h] ? humans[s.h].col : '#fff';
+    ctx.strokeStyle = col; ctx.globalAlpha = 0.5; ctx.lineWidth = 2 * DPR; ctx.beginPath(); ctx.arc(s.x0 * DPR, s.y0 * DPR, 60 * DPR, 0, 6.2832); ctx.stroke();
+    ctx.globalAlpha = 0.8; ctx.fillStyle = col; ctx.beginPath(); ctx.arc(s.x * DPR, s.y * DPR, 18 * DPR, 0, 6.2832); ctx.fill(); ctx.globalAlpha = 1;
+  }
+  if (hint > 0 && humans.length){
+    const a = clamp(hint, 0, 1) * 0.75; ctx.globalAlpha = a; ctx.font = `${11 * DPR}px Silkscreen, monospace`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const lab = (x, y, t, rot) => { ctx.save(); ctx.translate(x * DPR, y * DPR); if (rot) ctx.rotate(Math.PI); ctx.lineWidth = 4 * DPR; ctx.strokeStyle = '#100817'; ctx.strokeText(t, 0, 0); ctx.fillStyle = '#F4E9FF'; ctx.fillText(t, 0, 0); ctx.restore(); };
+    if (humans.length === 1 || !portrait){
+      const zw = humans.length === 1 ? W : W / 2;
+      for (let h = 0; h < humans.length; h++){ const x0 = h * zw; lab(x0 + zw * 0.25, H - 80, 'MOVE'); lab(x0 + zw * 0.75, H - 80, 'AIM · TAP / HOLD'); }
+    } else { lab(W * 0.25, H - 80, 'MOVE'); lab(W * 0.75, H - 80, 'AIM · TAP / HOLD'); lab(W * 0.75, 120, 'MOVE', true); lab(W * 0.25, 120, 'AIM · TAP / HOLD', true); }
+    ctx.globalAlpha = 1;
+  }
+}
+
+// ---------------- keys and gamepads ----------------
+const keys = new Set();
+window.addEventListener('keydown', e => {
+  if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT')) return;
+  if (e.target && e.target.tagName === 'BUTTON' && (e.key === 'Enter' || e.key === ' ')) return;
+  const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  if (['w', 'a', 's', 'd', 'f', ' ', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Enter', '/', 'l', 'j'].includes(k)){ e.preventDefault(); audioStart(); }
+  if (A.over && (k === 'Enter' || k === ' ') && tNow - overT > 1){ newMatch(); return; }
+  keys.add(k); hint = Math.min(hint, 1);
+});
+window.addEventListener('keyup', e => keys.delete(e.key.length === 1 ? e.key.toLowerCase() : e.key));
+window.addEventListener('blur', () => { keys.clear(); sticks.clear(); mouse.down = false; });
+function readInputs(){
+  const pads = (navigator.getGamepads ? Array.from(navigator.getGamepads()) : []).filter(Boolean);
+  humans.forEach((s, h) => {
+    const I = s.in; let mx = 0, my = 0, ax = 0, ay = 0, fire = false;
+    // keyboard: P1 WASD (+ arrows when alone), P2 arrows
+    const kU = h === 0 ? (keys.has('w') || (humans.length === 1 && keys.has('ArrowUp'))) : keys.has('ArrowUp');
+    const kD = h === 0 ? (keys.has('s') || (humans.length === 1 && keys.has('ArrowDown'))) : keys.has('ArrowDown');
+    const kL = h === 0 ? (keys.has('a') || (humans.length === 1 && keys.has('ArrowLeft'))) : keys.has('ArrowLeft');
+    const kR = h === 0 ? (keys.has('d') || (humans.length === 1 && keys.has('ArrowRight'))) : keys.has('ArrowRight');
+    const [kx, ky] = s2w((kR ? 1 : 0) - (kL ? 1 : 0), (kD ? 1 : 0) - (kU ? 1 : 0)); mx += kx; my += ky;
+    if (h === 0 && (keys.has('f') || keys.has(' ') || keys.has('j') || (humans.length === 1 && keys.has('Enter')))) fire = true;
+    if (h === 1 && (keys.has('Enter') || keys.has('/') || keys.has('l'))) fire = true;
+    // touch sticks
+    for (const st of sticks.values()){
+      if (st.h !== h) continue;
+      const vx = (st.x - st.x0) / 60, vy = (st.y - st.y0) / 60, [wx, wy] = s2w(vx, vy), L = Math.hypot(wx, wy);
+      if (st.role === 'move'){ mx += wx; my += wy; }
+      else { if (st.moved && L > 0.15){ ax = wx; ay = wy; } fire = true; }
+    }
+    // mouse aims for player 1
+    if (h === 0 && mouse.on && tNow - mouse.t < 4){ const [wx, wy] = toWorld(mouse.x, mouse.y); ax = wx - s.x; ay = wy - s.y; if (mouse.down) fire = true; }
+    // gamepad h
+    const gp = pads[h];
+    if (gp){
+      const dz = v => Math.abs(v) < 0.22 ? 0 : v, a = gp.axes;
+      const [gx, gy] = s2w(dz(a[0] || 0), dz(a[1] || 0)); mx += gx; my += gy;
+      const [rx, ry] = s2w(dz(a[2] || 0), dz(a[3] || 0)); if (Math.hypot(rx, ry) > 0.3){ ax = rx; ay = ry; }
+      const b = gp.buttons; if ((b[7] && b[7].value > 0.3) || (b[0] && b[0].pressed) || (b[5] && b[5].pressed)) fire = true;
+    }
+    const L = Math.hypot(mx, my); I.mx = L > 1 ? mx / L : mx; I.my = L > 1 ? my / L : my;
+    const La = Math.hypot(ax, ay); I.ax = La > 1e-6 ? ax / La : 0; I.ay = La > 1e-6 ? ay / La : 0;
+    s.aimLock = La > 1e-6;
+    I.fire = fire && s.alive;
+  });
+}
+
+// ---------------- sound ----------------
+const AU = { ctx: null };
+function audioStart(){ if (!P.sound) return; if (AU.ctx){ if (AU.ctx.state === 'suspended') AU.ctx.resume(); return; } try { const C = new (window.AudioContext || window.webkitAudioContext)(); AU.ctx = C; AU.m = C.createGain(); AU.m.gain.value = 0.2; const cp = C.createDynamicsCompressor(); AU.m.connect(cp); cp.connect(C.destination); } catch (e) {} }
+function tone(f0, f1, dur, g, type, delay){ const C = AU.ctx; if (!C || !P.sound) return; const t = C.currentTime + (delay || 0), o = C.createOscillator(), a = C.createGain(); o.type = type || 'sine'; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur); a.gain.setValueAtTime(0.0001, t); a.gain.exponentialRampToValueAtTime(g, t + 0.01); a.gain.exponentialRampToValueAtTime(0.0001, t + dur); o.connect(a); a.connect(AU.m); o.start(t); o.stop(t + dur + 0.05); }
+function noise(dur, f, g){ const C = AU.ctx; if (!C || !P.sound) return; const n = C.createBufferSource(), b = C.createBuffer(1, Math.max(1, C.sampleRate * dur | 0), C.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length); n.buffer = b; const bp = C.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = f; bp.Q.value = 2; const a = C.createGain(); a.gain.value = g; n.connect(bp); bp.connect(a); a.connect(AU.m); n.start(); }
+let sndT = {};
+const once = (k, gap, fn) => { if ((sndT[k] || -9) + gap > tNow) return; sndT[k] = tNow; fn(); };
+const SFX = {
+  beam: () => once('beam', 0.05, () => tone(1800, 900, 0.08, 0.06, 'triangle')),
+  zap: g => once('zap', 0.04, () => tone(600 * clamp(g, 0.5, 3), 1600 * clamp(g, 0.5, 3), 0.12, 0.18, 'square')),
+  bolt: () => { tone(220, 660, 0.35, 0.2, 'sine'); noise(0.25, 600, 0.15); },
+  ftl: () => { noise(0.7, 900, 0.45); [333, 444, 555].forEach((f, i) => tone(f, f * 2.5, 0.6, 0.14, 'sine', i * 0.04)); },
+  hit: () => once('hit', 0.06, () => tone(160, 60, 0.25, 0.3, 'sawtooth')),
+  slurp: () => { tone(520, 60, 0.6, 0.45, 'sine'); tone(260, 40, 0.6, 0.2, 'triangle', 0.05); },
+  melt: () => { tone(700, 90, 0.8, 0.3, 'sawtooth'); noise(0.5, 400, 0.3); },
+  bloop: () => once('bloop', 0.08, () => { tone(200, 1600, 0.3, 0.22); }),
+  rip: () => once('rip', 0.12, () => noise(0.3, 2400, 0.5)),
+  merge: () => { tone(90, 30, 1.6, 0.55, 'sine'); [333, 555, 999].forEach((f, i) => tone(f, f, 0.8, 0.1, 'triangle', 0.25 + i * 0.12)); },
+  gulp: () => once('gulp', 0.05, () => [999, 1332].forEach((f, i) => tone(f, f * 1.2, 0.12, 0.12, 'triangle', i * 0.05))),
+  spawn: () => tone(333, 666, 0.3, 0.1, 'triangle'),
+  win: () => [333, 444, 555, 666, 999].forEach((f, i) => tone(f, f, 0.5, 0.18, 'triangle', i * 0.09))
+};
+
+// ---------------- events from the arena ----------------
+let evI = 0, ripT = -9, zapT = -9;
+function readEvents(){
+  const ev = A.events;
+  for (; evI < ev.length; evI++){
+    const e = ev[evI], sh = e.s != null && A.ships[e.s] ? A.ships[e.s] : null;
+    switch (e.type){
+      case 'beam': SFX.beam(); break;
+      case 'zap': if (e.g > 1.25 || tNow - (zapT || -9) > 0.35){ zapT = tNow; pop(e.g > 1.25 ? 'BLUESHIFT ×' + e.g.toFixed(1) : 'ZAP!', e.x, e.y + 0.05, e.g > 1.25 ? 190 : 300); } SFX.zap(e.g); break;
+      case 'bolt': SFX.bolt(); break;
+      case 'ftl': pop('PAST c!', e.x, e.y + 0.08, 280); SFX.ftl(); shake(0.4); break;
+      case 'pierce': pop('SHLUNK!', e.x, e.y + 0.05, 200); SFX.hit(); break;
+      case 'ram': pop('WARP RAM!', e.x, e.y + 0.06, 40, true); SFX.hit(); shake(0.7); break;
+      case 'slurp': pop('SLURP!', e.x, e.y, 320, true); SFX.slurp(); if (sh) say(sh.name + ' was slurped. ' + livesLeft(sh)); break;
+      case 'melt': pop('MELT!', e.x, e.y, 20, true); SFX.melt(); shake(0.5); if (sh) say(sh.name + ' melted. ' + livesLeft(sh)); break;
+      case 'void': pop('INTO THE VOID', clamp(e.x, -0.8, 0.8), clamp(e.y, -0.45, 0.45), 270); SFX.melt(); if (sh) say(sh.name + ' fell into the void. ' + livesLeft(sh)); break;
+      case 'bloop': if (sh) pop('BLOOP!', e.x, e.y, 190); SFX.bloop(); break;
+      case 'rip': if (tNow - ripT > 0.4){ pop('RIIIP!', clamp(e.x * 0.9, -0.9, 0.9), clamp(e.y * 0.9, -0.5, 0.5), 50); ripT = tNow; } SFX.rip(); break;
+      case 'merge': pop('MERGE!', e.x, e.y, 60, true); SFX.merge(); shake(1); say('Two Mouths merged. A gravitational wave ring spreads out.'); break;
+      case 'pop': pop('MOUTH SPROUTS', e.x, e.y, 330); SFX.spawn(); say('A new Mouth sprouts. It starts tiny and grows.'); break;
+      case 'burp': pop('BURRP!', e.x, e.y, 90); SFX.gulp(); break;
+      case 'orb': pop('TRAPPED ✦', e.x, e.y, 50); break;
+      case 'gulp': pop('+✦', e.x, e.y, 60); SFX.gulp(); break;
+      case 'spawn': SFX.spawn(); break;
+      case 'wormborn': pop('WORMHOLE SPROUTS', e.x, e.y, 190); pop('✧', e.x2, e.y2, 190); SFX.bloop(); say('A new wormhole pair sprouts. It starts tiny and grows.'); break;
+      case 'mouthgone': pop('…GULP, GONE', e.x, e.y, 300); say('A Mouth shrank away.'); break;
+      case 'wormgone': pop('…POP', e.x, e.y, 270); pop('…POP', e.x2, e.y2, 270); break;
+      case 'win': overT = tNow; SFX.win(); { const w = A.ships[e.s]; const t = !w ? 'Everyone melted' : w.kind === 'human' ? (humans.length > 1 ? w.name + ' wins!' : 'You win! Melt more ✧') : humans.length ? 'The Void wins' : w.name + ' wins'; setMsg(t, true); say(t + '. Tap or press Enter to play again.'); } break;
+    }
+  }
+  if (ev.length > 600){ A.events = ev.slice(-50); evI = A.events.length; }
+}
+const livesLeft = s => s.lives > 0 ? s.lives + (s.lives === 1 ? ' life' : ' lives') + ' left.' : 'Out.';
+function shake(k){ if (P.shake && !reduced) shakeA = Math.max(shakeA, k); }
+
+// ---------------- loop ----------------
+let last = performance.now(), acc = 0, paused = false, simMs = 0;
+function frame(now){
+  requestAnimationFrame(frame);
+  const dtR = Math.min(0.05, (now - last) / 1000); last = now; acc += dtR;
+  if (acc < 1 / 61) return;
+  const dt = Math.min(acc, 0.05); acc = 0;
+  if (!paused) tick(dt);
+  draw(dt);
+}
+function tick(dt){
+  tNow += dt; if (hint > 0 && tNow > 1) hint -= dt * 0.25;
+  const t0 = performance.now();
+  readInputs();
+  const d = dt * P.speed;
+  if (!A.over){ for (const s of A.ships) if (s.kind === 'ai') A.think(s, d); }
+  else for (const s of A.ships){ s.in.fire = false; s.in.mx = s.in.my = 0; }
+  A.step(d);
+  for (const s of A.ships) if (s.flash > 0) s.flash = Math.max(0, s.flash - dt * 6);
+  simMs = lerp(simMs, performance.now() - t0, 0.1);
+  readEvents(); stepMotes(d);
+  shakeA *= Math.exp(-dt * 6);
+  if (A.over && MODES[mode].id === 'show' && tNow - overT > 5) newMatch();
+}
+function draw(dt){
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height);
+  if (shakeA > 0.01){ ctx.translate((Math.random() - 0.5) * 10 * shakeA * DPR, (Math.random() - 0.5) * 10 * shakeA * DPR); }
+  const t = tNow;
+  drawFloor(t);
+  ctx.save(); clipArena();
+  if (P.map > 0) drawMap(t);
+  drawMotes(); drawRings();
+  drawWorms(t); drawMouths(t); drawOrbs(t); drawRails();
+  drawBeams(); drawBolts(t);
+  for (const s of A.ships) drawShip(s, t);
+  ctx.restore();
+  drawPops(dt);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  drawBoard(); drawSticks(); drawCount(); drawWin(t);
+  if (html.dataset.mode === 'dev') devHud();
+}
+
+// ---------------- HUD chips ----------------
+$('#mode').onclick = () => { mode = (mode + 1) % MODES.length; newMatch(); };
+$('#msg').onclick = () => { if (A.over) newMatch(); };
+$('#snd').onclick = () => { P.sound = !P.sound; if (P.sound) audioStart(); $('#snd').textContent = P.sound ? '♪' : '✕'; $('#snd').setAttribute('aria-label', P.sound ? 'Sound on' : 'Sound off'); syncUI(); };
+
+// ---------------- dev bench ----------------
+const SL = [['c', 'light c', 1.5, 4, 0.05], ['thrust', 'thrust', 1, 6, 0.1], ['drag', 'drag', 0.2, 3, 0.05], ['regen', 'energy regen', 4, 40, 1], ['beamDmg', 'beam damage', 2, 25, 0.5], ['nDmg', 'bolt damage', 5, 50, 1], ['ftlDmg', 'FTL damage', 10, 80, 1],
+  ['chargeN', 'bolt charge s', 0.1, 0.6, 0.01], ['chargeFTL', 'FTL charge s', 0.5, 2, 0.05], ['ftlSpeed', 'FTL speed', 2, 6, 0.1], ['nSpeed', 'bolt speed', 0.5, 2.5, 0.05], ['boltR', 'bubble radius', 0.03, 0.15, 0.005],
+  ['mouths', 'Mouths at once', 0, 6, 1], ['mouthStart', 'Mouth sprout rₛ', 0.003, 0.05, 0.001], ['rs0', 'Mouth full rₛ', 0.02, 0.12, 0.001], ['mouthGrow', 'Mouth grow s', 3, 120, 1], ['mouthLife', 'Mouth life s', 10, 240, 1], ['mouthGap', 'gap between Mouths s', 2, 60, 1], ['rsMax', 'Mouth burp rₛ', 0.08, 0.25, 0.005], ['reach', 'river reach', 0.08, 0.35, 0.005], ['mouthG', 'Mouth pull', 0, 3, 0.05], ['spin', 'Mouth spin', 0, 1.5, 0.05], ['wander', 'Mouth wander', 0, 0.3, 0.005], ['mouthPull', 'Mouth attraction', 0, 0.3, 0.005],
+  ['ringKick', 'GW ring kick', 0, 4, 0.05], ['wormPairs', 'wormhole pairs', 0, 4, 1], ['wormMax', 'wormhole full size', 0.015, 0.09, 0.001], ['wormGrow', 'wormhole grow s', 3, 90, 1], ['wormLife', 'wormhole life s', 10, 180, 1], ['wormGap', 'gap between pairs s', 2, 60, 1], ['wormSwirl', 'wormhole swirl', 0, 1.5, 0.01], ['tear', 'wall tear', 0.015, 0.1, 0.001], ['reweave', 're-weave s', 1, 15, 0.5],
+  ['aiSkill', 'alien skill', 0, 1, 0.05], ['aiAim', 'alien aim noise', 0, 0.3, 0.005], ['speed', 'time', 0.2, 1.5, 0.05], ['mapK', 'map strength', 0, 3, 0.05], ['map', 'map brightness', 0, 1.5, 0.05], ['motes', 'flow motes', 0, 800, 10]];
+const CK = [['cones', 'light cones'], ['mergeOn', 'Mouths merge'], ['sound', 'sound'], ['shake', 'shake']];
+function buildUI(){
+  const sl = $('#sliders');
+  for (const [k, lab, a, b, st] of SL){ const d = document.createElement('div'); d.className = 'row'; d.innerHTML = `<label for=s_${k}>${lab}</label><input type=range min=${a} max=${b} step=${st} id=s_${k}><output id=o_${k}></output>`; sl.appendChild(d);
+    const inp = d.querySelector('input'); inp.addEventListener('input', () => { P[k] = parseFloat(inp.value); $('#o_' + k).textContent = fmt(+inp.value, st); if (k === 'motes') spawnMotes(false); if (k === 'mouths') A.setMouths(P.mouths); if (k === 'wormPairs') A.setWorms(P.wormPairs); writeRecipe(); }); }
+  const ck = $('#checks');
+  for (const [k, lab] of CK){ const l = document.createElement('label'); l.className = 'chk'; l.innerHTML = `<input type=checkbox id=c_${k}> ${lab}`; ck.appendChild(l);
+    l.querySelector('input').addEventListener('change', ev => { P[k] = ev.target.checked; if (k === 'sound' && P.sound) audioStart(); writeRecipe(); }); }
+  $('#newm').onclick = () => newMatch();
+  $('#show').onclick = () => { mode = MODES.findIndex(m => m.id === 'show'); newMatch(); };
+  $('#merge').onclick = () => { if (A.mouths.length > 1){ const a = A.mouths[0], b = A.mouths[1]; b.x = a.x + (a.rs + b.rs) * 0.8; b.y = a.y; } };
+  $('#slow').onclick = () => { P.speed = P.speed < 0.9 ? 1 : 0.35; syncUI(); };
+  $('#copy').onclick = () => { const t = $('#recipe'); t.select(); try { navigator.clipboard.writeText(t.value); } catch (_) { document.execCommand('copy'); } };
+  $('#apply').onclick = () => { try { Object.assign(P, JSON.parse($('#recipe').value)); syncUI(); newMatch(); } catch (e) { $('#recipe').style.borderColor = 'red'; } };
+  syncUI();
+}
+const fmt = (v, st) => v.toFixed(st < 0.001 ? 4 : st < 0.01 ? 3 : st < 1 ? 2 : 0);
+function syncUI(){ for (const [k, , , , st] of SL){ const i = $('#s_' + k); i.value = P[k]; $('#o_' + k).textContent = fmt(+P[k], st); } for (const [k] of CK) $('#c_' + k).checked = !!P[k]; writeRecipe(); }
+function writeRecipe(){ $('#recipe').value = JSON.stringify(P, null, 1); }
+let dhT = 0;
+function devHud(){
+  if (tNow - dhT < 0.25) return; dhT = tNow;
+  $('#devhud').textContent =
+`t ${A.t.toFixed(1)} s · sim ${simMs.toFixed(2)} ms/frame · ${MODES[mode].label}
+Mouths ${A.mouths.map(m => 'rₛ ' + m.rs.toFixed(3)).join('  ')}
+bolts ${A.bolts.length} (${A.bolts.filter(b => b.ftl).length} FTL) · trapped light ${A.orbs.length} · rings ${A.rings.length}
+` + A.ships.map(s => `${s.name.padEnd(14)} ♥${s.lives} hull ${Math.max(0, s.hp).toFixed(0).padStart(3)} energy ${s.en.toFixed(0).padStart(3)} ✧${s.kills} hits ${s.hits}${s.alive ? '' : ' (out)'}`).join('\n');
+}
+
+// ---------------- boot ----------------
+const devb = $('#devbtn');
+devb.onclick = () => { const dev = html.dataset.mode !== 'dev'; html.dataset.mode = dev ? 'dev' : 'toy'; devb.setAttribute('aria-pressed', dev); devb.textContent = dev ? 'DEV MODE · ON' : 'DEV MODE'; requestAnimationFrame(resize); };
+window.addEventListener('resize', () => setTimeout(resize, 120));
+new MutationObserver(() => requestAnimationFrame(resize)).observe(html, { attributes: true, attributeFilter: ['data-mode'] });
+const q = new URLSearchParams(location.search);
+if (q.get('dev') || location.hash === '#dev'){ html.dataset.mode = 'dev'; devb.setAttribute('aria-pressed', 'true'); }
+newMatch(); buildUI(); resize();
+requestAnimationFrame(frame);
+
+}
+</script>
+</body>
+</html>
