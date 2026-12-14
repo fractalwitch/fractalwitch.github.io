@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Spiral Snow Globe Fall · GOOAE</title>
-<meta name="claude:search" content="An endless full-screen pop-up-book animation with generative sound that falls forever through spiraling soap bubbles, rendered with WebGL2. Each bubble holds a festival world with its own rules, music and textures (glitter snow, knit scarves, foil hearts, scaled tendrils), height-mapped snowdrifts, flora, critters and watching eyes. Bubble skins and die-cut layers open onto mirror-vault infinity corridors of nested light frames. Galaxy mushrooms, jeweled Yule trees, starfield doorways, ribbon bows, compass stars and mini snow globes vary by seed. About six in ten worlds hold the fall for a scripted moment framed by pop-up paper curtains: the Slurpy Moth sipping a star, the Rainbow Serpent surfacing, a snowman choir, a goo-deer sleigh dropping gifts, the sky eye opening, a firework finale, a crystal fae ring dance, a jellyfish ascension, or a witch drawing a heart in the sky. Each world also has its own ground shape (rolling hills, terraces, dunes, a valley, mesas or travertine pools) and may float little islands in its sky. Five sweet biomes join the winter festivals: Fractal Candy Wrap; Milk and Cookies, Cinnamon and Spice; Golden Honey Sweetness; Solstice Venusian Spa Bubbles; and Nebula Crystal Gardens. A Dev asset gallery lists every piece. Random trips (motion blur, kaleidoscope, liquid, hue melt, echo trails, mirror, mirror vault), alien glitches and hidden anomalies (a UFO, a sky eye, numbers in the stars, a door in the snow) appear as the camera glides through each world and tears into the next. Tap the note pill for sound.">
+<meta name="claude:search" content="An endless full-screen pop-up-book animation with generative sound that falls forever through spiraling soap bubbles, rendered with WebGL2. Each bubble holds a festival world with its own rules, music and textures (glitter snow, knit scarves, foil hearts, scaled tendrils), height-mapped snowdrifts, flora, critters and watching eyes. Bubble skins and die-cut layers open onto mirror-vault infinity corridors of nested light frames. Galaxy mushrooms, jeweled Yule trees, starfield doorways, ribbon bows, compass stars and mini snow globes vary by seed. About six in ten worlds hold the fall for a scripted moment framed by pop-up paper curtains: the Slurpy Moth sipping a star, the Rainbow Serpent surfacing, a snowman choir, a goo-deer sleigh dropping gifts, the sky eye opening, a firework finale, a crystal fae ring dance, a jellyfish ascension, or a witch drawing a heart in the sky. Each world also has its own ground shape (rolling hills, terraces, dunes, a valley, mesas or travertine pools) and may float little islands in its sky. Ground layers are stacked like pop-up paper and sink out of the way as the camera passes, so nothing stays hidden. Every world composes its own tune from its seed. Five sweet biomes join the winter festivals: Fractal Candy Wrap; Milk and Cookies, Cinnamon and Spice; Golden Honey Sweetness; Solstice Venusian Spa Bubbles; and Nebula Crystal Gardens. A Dev asset gallery lists every piece. Random trips (motion blur, kaleidoscope, liquid, hue melt, echo trails, mirror, mirror vault), alien glitches and hidden anomalies (a UFO, a sky eye, numbers in the stars, a door in the snow) appear as the camera glides through each world and tears into the next. Tap the note pill for sound.">
 
 <style>
 :root{
@@ -50,6 +50,7 @@ h1{margin:0;font-size:17px;line-height:1.25;font-weight:900;background:var(--goo
 .now{font-size:12px;padding:8px 10px;border-radius:14px;background:rgba(255,255,255,.06);margin-bottom:10px;line-height:1.45}
 .now b{color:var(--goo-lime)}
 #wname{display:block;color:var(--goo-milk);font-weight:700}
+#wsong{display:block;opacity:.8;margin-top:3px}
 #wmoment{display:block;color:var(--goo-acid,#E8FF65);margin-top:3px}
 #wrule{display:block;color:var(--goo-fae);font-style:italic;margin-top:3px}
 label.rng{display:block;font-size:12px;font-weight:700;margin:9px 0 2px;color:var(--goo-milk)}
@@ -100,7 +101,7 @@ body.gal .shell,body.gal .panel{visibility:hidden}
   <h1>spiral bubble GOOAE snowy wonderland snow globes~</h1>
   <div class="pbody">
     <p class="sub">each bubble/snow globe growing with a full world and GOOAE bubble, falling infinitely, endlesslyyyyyyy 🫧🌒🌕🌘</p>
-    <div class="now">falling through globe <b id="num">#1</b><span id="wname" aria-live="polite"></span><span id="wrule"></span><span id="wmoment"></span></div>
+    <div class="now">falling through globe <b id="num">#1</b><span id="wname" aria-live="polite"></span><span id="wrule"></span><span id="wsong"></span><span id="wmoment"></span></div>
 
     <label class="rng" for="dur">seconds per globe <output id="o-dur">12s</output></label>
     <input type="range" id="dur" min="5" max="30" step="1" value="12">
@@ -573,7 +574,7 @@ function drawFar(L,t,lod){
   }
 }
 // the ground is a stack of snowdrifts, each a little nearer than the last: the camera flies through them
-function bandTop(L,k,x){return gy(L,x)+k*L.bandD+(k?Math.sin(x*(2.2+k*.7)+L.gp*(k+1))*L.hh*.016+Math.sin(x*(6.1+k))*L.hh*.005:0)+terrOff(L,k,x)}
+function bandTop(L,k,x){return gy(L,x)+k*L.bandD+(k?Math.sin(x*(2.2+k*.7)+L.gp*(k+1))*L.hh*.016+Math.sin(x*(6.1+k))*L.hh*.005:0)+terrOff(L,k,x)+(L.sink?L.sink[k]*L.bandD*3.2:0)}
 function drawBand(L,k){
   const f=k/(NBAND-1);
   if(k>0){const sh=L.bandD*.55;ctx.beginPath();for(let i=0;i<=40;i++){const x=-3.2+i*6.4/40;i?ctx.lineTo(x,bandTop(L,k,x)):ctx.moveTo(x,bandTop(L,k,x))}for(let i=40;i>=0;i--){const x=-3.2+i*6.4/40;ctx.lineTo(x,bandTop(L,k,x)-sh)}ctx.closePath();
@@ -589,6 +590,8 @@ function drawBand(L,k){
     const g=ctx.createRadialGradient(mx-rx*.3,my-ry*.4,0,mx,my,rx);g.addColorStop(0,'rgba(255,255,255,.55)');g.addColorStop(1,'rgba(255,255,255,0)');ctx.fillStyle=g;ctx.beginPath();ctx.ellipse(mx,my,rx,ry,0,0,TAU);ctx.fill()}
   if(k===L.trackBand){ctx.fillStyle=rgba(L.snow.bot,.32);for(let i=0;i<54;i++){const x=-1.6+i*.06,yy=bandTop(L,k,x)+L.bandD*(.5+.18*Math.sin(x*3+L.seed))+(i%2?.008:-.008);ctx.beginPath();ctx.ellipse(x,yy,.011,.006,.3,0,TAU);ctx.fill()}}
   if(k===L.sledBand){ctx.strokeStyle=rgba(L.snow.bot,.3);ctx.lineWidth=.006;for(const o of[-.014,.014]){ctx.beginPath();for(let i=0;i<=40;i++){const x=-1.6+i*.08,yy=bandTop(L,k,x)+L.bandD*(.55+.15*Math.sin(x*2.2+L.seed*2))+o;i?ctx.lineTo(x,yy):ctx.moveTo(x,yy)}ctx.stroke()}}
+  if(k>0&&S.paper){ctx.strokeStyle='rgba(16,8,23,.22)';ctx.lineWidth=L.bandD*.16;ctx.beginPath();for(let i=0;i<=56;i++){const x=-3.2+i*6.4/56,y=bandTop(L,k,x)+L.bandD*.1;i?ctx.lineTo(x,y):ctx.moveTo(x,y)}ctx.stroke();
+    ctx.strokeStyle='#fff8fc';ctx.lineWidth=L.bandD*.09;ctx.beginPath();for(let i=0;i<=56;i++){const x=-3.2+i*6.4/56,y=bandTop(L,k,x);i?ctx.lineTo(x,y):ctx.moveTo(x,y)}ctx.stroke()}
   if(k>0){ctx.strokeStyle=rgba('#ffffff',.55-.25*f);ctx.lineWidth=.005;ctx.beginPath();for(let i=0;i<=56;i++){const x=-3.2+i*6.4/56;const y=bandTop(L,k,x)+.003;i?ctx.lineTo(x,y):ctx.moveTo(x,y)}ctx.stroke()}
 }
 function drawBands(L){for(let k=0;k<NBAND;k++)drawBand(L,k)}
@@ -1501,9 +1504,10 @@ function crystalCluster(L,x,y,s,seed,t){
 /* ---------- terrain laws: every world gets its own ground shape (after bubble-world's one height field) ---------- */
 const TERRAINS=['drifts','hills','terraces','dunes','valley','mesa'];
 function terrH(u){return .5+.5*(.6*Math.sin(u)+.28*Math.sin(2.3*u+1.3)+.12*Math.sin(5.1*u+2.1))}
+function sinkFor(d,amt){const o=[];for(let k=0;k<NBAND;k++){const g=d+bandZ(k)*S.depth;o.push(k===0?0:(1-smooth((g-.03)/.38))*amt)}return o}
 function terrOff(L,k,x){
   const T=L.terr;if(!T||T.k==='drifts')return 0;
-  const f=k/(NBAND-1),A=T.amp*L.bandD*(T.k==='valley'?1+2.6*f:1.4+3.4*f),u=x*T.freq+T.ph+k*1.7;let h;
+  const f=k/(NBAND-1),A=T.amp*L.bandD*(T.k==='valley'?1+2*f:1.1+2*f),u=x*T.freq+T.ph+k*1.7;let h;
   switch(T.k){
     case 'hills':h=terrH(u);break;
     case 'terraces':case 'pools':{const v=terrH(u)*T.steps,fl=Math.floor(v);h=(fl+smooth((v-fl-.32)/.36))/T.steps;break}
@@ -1511,7 +1515,8 @@ function terrOff(L,k,x){
     case 'mesa':{const b=terrH(u);h=smooth((b-.46)/.08)*.85+terrH(u*3.1)*.12;break}
     case 'valley':{const d=Math.abs(x-L.cx)/1.25;h=Math.pow(Math.min(d,1.6),1.7)*.8+terrH(u)*.22;break}
     default:h=0}
-  let o=-A*h;if(k<=2){const c=(x-L.cx)/(L.cs*(1+.35*k));o*=1-Math.exp(-c*c)}
+  let o=-A*h;if(k<=2){const c=(x-L.cx)/(L.cs*(1+.35*k));o*=1-Math.exp(-c*c)}else{const c=(x-L.cx)/(L.cs*(1.3+.25*k));o*=1-.6*Math.exp(-c*c)}
+  if(L.sink)o*=1-L.sink[k];
   return o;
 }
 // light the slopes (lee faces shade, windward faces catch light), fill flat steps with water when the law says pools
@@ -1845,13 +1850,13 @@ function drawSkyProp(L,p,t,lod){
 }
 
 /* ---------- the spiral: vortex, tendrils, globes ---------- */
-const MAXG=32,MAXE=8;let GLOBES=[],EYES=[],ORN=[],IN_ROOT=false;
+const MAXG=32,MAXE=8;let GLOBES=[],EYES=[],ORN=[],IN_ROOT=false,OCC={x:0,y:0,r:0,w:0};
 let fz=0,beat={press:0,hole:0,blink:1,drink:0,smear:0,shake:0,flash:0};
 function ageOf(L,t){return L.born===Infinity||L.born==null?0:Math.max(0,t-L.born)}
 // a world is born (its spiral starts to bloom) shortly after its parent becomes the world we're in
 function makeChild(P,c){const L=makeLevel(c.seed);L.born=(P.rootStart!=null)?P.rootStart+.4:Infinity;return L}
 function childPos(L,c,t){
-  const age=ageOf(L,t);const tw=-.9*S.spin*Math.exp(-age/2.6);
+  const age=ageOf(L,t);const tw=-.9*S.spin*Math.exp(-age/2.6)+(S.reduced?0:.04*Math.max(.3,S.spin)*age);
   const V=L.V,dx=c.x-V.x,dy=c.y-V.y,cs=Math.cos(tw),sn=Math.sin(tw);
   const bob=S.reduced?0:Math.sin(t*.7+c.i*1.3)*.008*L.hh;
   return{x:V.x+dx*cs-dy*sn,y:V.y+dx*sn+dy*cs+bob};
@@ -1969,9 +1974,10 @@ function drawLevel(L,X,Y,R,depth,t,gi=-1){
   if(R<1.2)return;
   if(X+R<0||X-R>W||Y+R<0||Y-R>H)return;
   const a1=smooth((R-9)/20),a2=smooth((R-70)/90),base=AL,isTgt=L===TARGET_L,ppop=isTgt?POP:1.5;
+  const sinkA=isTgt?smooth((POP-.05)/.8):0;L.sink=sinkA>0?sinkFor(1,sinkA):null;
   ctx.save();setT(X,Y,R);ctx.globalAlpha=base;
   ctx.beginPath();ctx.arc(0,0,1,0,TAU);ctx.clip();
-  const cc=R*DPR<=560?cachedStatic(L,R*DPR):null;
+  const cc=R*DPR<=560&&!L.sink?cachedStatic(L,R*DPR):null;
   if(cc)ctx.drawImage(cc,-1,-1,2,2);else staticLayer(L);
   if(a1>0){
     AL=base*a1;ctx.globalAlpha=AL;
@@ -1988,7 +1994,7 @@ function drawLevel(L,X,Y,R,depth,t,gi=-1){
     for(const p of L.props){GROW=backOut(Math.min((a2-p.dep*.25)/.75,(ppop-.1-p.dep*.4)/.5));drawProp(L,p,t,2)}
     GROW=1;AL=base*a1;ctx.globalAlpha=AL;drawSnow(L,t,a2);if(a2>0){AL=base*a1*a2;ctx.globalAlpha=AL;drawConfetti(L,t)}
   }
-  AL=base;GROW=1;
+  AL=base;GROW=1;L.sink=null;
   ctx.restore();
 }
 function drawCenter(L,t){
@@ -2008,17 +2014,24 @@ function drawRoot(L,cam,t,gi){
   T=layerXf(cam,1.0);useXf(T);drawFloaters(L,t);
   T=layerXf(cam,.8);useXf(T);for(const p of L.sprops)drawSkyProp(L,p,t,2);drawLanterns(L,t);drawSkyfolk(L,t);drawSpecial(L,t);drawAnomalySky(L,t);
 
-  for(let k=0;k<NBAND;k++){T=layerXf(cam,bandZ(k));if(!T)continue;useXf(T);drawBand(L,k);drawSparkles(L,t,1,k,k+1);if(k===0)drawPools(L,t);bandItems(L,t,k,()=>1)}
-  const P=layerXf(cam,0);useXf(P);drawSpiral(L,P.X,P.Y,P.R,0,t,2,gi);
-  const main=ctx,useCut=GLMODE&&cutX&&S.paper;if(useCut){ctx=cutX;CUT_USED=true}
-  T=layerXf(cam,bandZ(0)-.04);if(T){useXf(T);drawCenter(L,t)}
-  for(const p of L.props){T=layerXf(cam,bandZ(propBand(p))-.03);if(!T)continue;useXf(T);drawProp(L,p,t,2)}
-  if(SCR)drawMomentScreen(L,cam,t,'all');
-  if(useCut){ctx.globalAlpha=1;ctx=main}
+  // depth push: each nearer layer flattens its hills and sinks as the camera closes in, so nothing stays hidden behind it
+  L.sink=sinkFor(cam.d,1);
+  T=layerXf(cam,bandZ(0));if(T){useXf(T);drawBand(L,0);drawSparkles(L,t,1,0,1);drawPools(L,t);bandItems(L,t,0,()=>1)}
   T=layerXf(cam,.9);useXf(T);drawSnow(L,t,1,0);
-  T=layerXf(cam,-.55);if(T){useXf(T);drawSnow(L,t,1,1);drawConfetti(L,t)}
+  const main=ctx,useCut=GLMODE&&cutX&&S.paper;let P=layerXf(cam,0);
+  if(useCut){useXf(P);drawSpiral(L,P.X,P.Y,P.R,0,t,2,gi);ctx=cutX;CUT_USED=true}
+  const thin=useCut?1:1-.7*OCC.w;
+  T=layerXf(cam,bandZ(0)-.04);if(T){useXf(T);AL*=thin;ctx.globalAlpha=AL;drawCenter(L,t)}
+  for(let k=1;k<NBAND;k++){T=layerXf(cam,bandZ(k));if(!T)continue;useXf(T);drawBand(L,k);drawSparkles(L,t,1,k,k+1);bandItems(L,t,k,()=>1);
+    for(const p of L.props){if(propBand(p)!==k)continue;const T2=layerXf(cam,bandZ(k)-.03);if(!T2)continue;useXf(T2);AL*=thin;ctx.globalAlpha=AL;drawProp(L,p,t,2)}}
+  if(useCut){ // the bubbles float in front of the paper: cut their circles out of it
+    ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=1;ctx.globalCompositeOperation='destination-out';ctx.beginPath();for(const g of GLOBES){if(g.a<.05)continue;ctx.moveTo(g.x+g.r,g.y);ctx.arc(g.x,g.y,g.r,0,TAU)}ctx.fill();ctx.restore()}
+  else{P=layerXf(cam,0);useXf(P);drawSpiral(L,P.X,P.Y,P.R,0,t,2,gi)}
+  if(SCR)drawMomentScreen(L,cam,t,'all');
+  T=layerXf(cam,-.55);if(T){useXf(T);if(!useCut||!S.warp)drawSnow(L,t,1,1);drawConfetti(L,t)}
+  if(useCut){ctx.globalAlpha=1;ctx=main}
   if(SCR){const m2=ctx;if(useCut)ctx=cutX;ctx.setTransform(DPR,0,0,DPR,0,0);AL=1;ctx.globalAlpha=1;drawCurtains(SCR,L,momentBox(L,cam));ctx=m2}
-  AL=1;ctx.globalAlpha=1;ctx.restore();IN_ROOT=false;
+  AL=1;ctx.globalAlpha=1;ctx.restore();IN_ROOT=false;L.sink=null;
   return P;
 }
 
@@ -2447,7 +2460,7 @@ uniform sampler2D uScene;uniform vec2 uRes;uniform float uT,uHalo,uLace;
 uniform int uN;uniform vec4 uG[${MAXG}];uniform vec4 uGP[${MAXG}];uniform vec4 uGC[${MAXG}];uniform vec4 uGX[${MAXG}];
 uniform int uNE;uniform vec4 uE[${MAXE}];uniform vec4 uEP[${MAXE}];uniform vec3 uEC1[${MAXE}];uniform vec3 uEC2[${MAXE}];
 uniform int uNO;uniform vec4 uO[${MAXO}];uniform vec4 uOP[${MAXO}];uniform vec3 uOC1[${MAXO}];uniform vec3 uOC2[${MAXO}];
-uniform vec4 uDrink;uniform float uEF[${MAXE}];uniform sampler2D uCut;uniform float uCutOn,uCutA,uCutR,uVaultCut;uniform vec3 uVA,uVB;
+uniform vec4 uDrink;uniform float uEF[${MAXE}];uniform sampler2D uCut;uniform float uCutOn,uCutA,uCutR,uVaultCut;uniform vec3 uVA,uVB;uniform vec4 uOcc;
 in vec2 vUv;out vec4 O;
 vec3 Sm(vec2 q){return pow(textureLod(uScene,q/uRes,0.).rgb,vec3(2.2));}
 vec3 Sb(vec2 q,float L){ // the painted world, out of focus
@@ -2567,9 +2580,10 @@ void main(){
   vec3 base=col*mul+add+orn;
   if(uCutOn>.5){ // paper cut-outs: a soft shadow on the page below, a white die-cut border, then the cut-out itself
     vec2 cuv=p/uRes;vec4 cu=textureLod(uCut,cuv,0.);
-    float rim=cu.a;for(int i=0;i<10;i++){float a=float(i)*.6283;rim=max(rim,textureLod(uCut,cuv+vec2(cos(a),sin(a))*uCutR/uRes,0.).a);}
+    float oc=1.-.85*uOcc.w*(1.-smoothstep(uOcc.z*1.1,uOcc.z*2.4+uRes.y*.12,length(p-uOcc.xy)));cu.a*=oc;
+    float rim=cu.a;for(int i=0;i<10;i++){float a=float(i)*.6283;rim=max(rim,textureLod(uCut,cuv+vec2(cos(a),sin(a))*uCutR/uRes,0.).a*oc);}
     float sh=textureLod(uCut,cuv-vec2(uCutR*1.3,uCutR*2.6)/uRes,3.).a;
-    base*=1.-sh*.45*uCutA;
+    base*=1.-sh*.45*uCutA*oc;
     vec3 paper=vec3(1.,.965,1.02)+.09*(.5+.5*cos(TAU*(cuv.x*2.+cuv.y*1.3+uT*.15+vec3(0.,.33,.67))));
     base=mix(base,paper,clamp(rim-cu.a,0.,1.)*uCutA);
     vec3 cl=pow(cu.rgb,vec3(2.2));
@@ -2771,7 +2785,7 @@ function glRender(V){
   const ne=S.eye?EYES.length:0;
   EYES.forEach((e,i)=>{UEF[i]=e.fade;UE.set([e.x,e.y,e.r,e.blink],i*4);UEP.set([e.gx,e.gy,e.seed,e.pupil],i*4);UEC1.set(hexLin(e.c1),i*3);UEC2.set(hexLin(e.c2),i*3)});
   if(CUT_USED){gl.bindTexture(gl.TEXTURE_2D,GP.cutTex);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,cutC);gl.generateMipmap(gl.TEXTURE_2D)}
-  let P=GP.optics;pass(P,RT.A,w,h);tex(P,'uScene',0,sceneTex);tex(P,'uCut',1,GP.cutTex);gl.uniform1f(P.u.uCutOn,CUT_USED?1:0);gl.uniform1f(P.u.uCutA,CUT_A);gl.uniform1f(P.u.uCutR,2.6*DPR);gl.uniform1f(P.u.uVaultCut,S.vault&&root?root.vaultAmt*.8:0);{const a=hexLin(root?root.goo[1]:'#B000FF'),b=hexLin(root?root.goo[2]:'#25D9FF');gl.uniform3f(P.u.uVA,a[0]*1.5,a[1]*1.5,a[2]*1.5);gl.uniform3f(P.u.uVB,b[0]*1.5,b[1]*1.5,b[2]*1.5)}
+  let P=GP.optics;pass(P,RT.A,w,h);tex(P,'uScene',0,sceneTex);tex(P,'uCut',1,GP.cutTex);gl.uniform1f(P.u.uCutOn,CUT_USED?1:0);gl.uniform1f(P.u.uCutA,CUT_A);gl.uniform4f(P.u.uOcc,OCC.x,OCC.y,OCC.r,OCC.w);gl.uniform1f(P.u.uCutR,2.6*DPR);gl.uniform1f(P.u.uVaultCut,S.vault&&root?root.vaultAmt*.35:0);{const a=hexLin(root?root.goo[1]:'#B000FF'),b=hexLin(root?root.goo[2]:'#25D9FF');gl.uniform3f(P.u.uVA,a[0]*1.5,a[1]*1.5,a[2]*1.5);gl.uniform3f(P.u.uVB,b[0]*1.5,b[1]*1.5,b[2]*1.5)}
   gl.uniform2f(P.u.uRes,w,h);gl.uniform1f(P.u.uT,V.t);
   gl.uniform1i(P.u.uN,n);gl.uniform4fv(P.u.uGX,UGX);gl.uniform1f(P.u.uHalo,S.halo?1:0);gl.uniform1f(P.u.uLace,S.lace?1:0);
   const no=Math.min(ORN.length,MAXO);ORN.slice(0,no).forEach((o,i)=>{UO.set([o.x,o.y,o.r,o.type],i*4);UOP.set([o.p1||0,o.p2||0,0,o.a],i*4);UOC1.set(hexLin(o.c1),i*3);UOC2.set(hexLin(o.c2),i*3)});
@@ -2865,6 +2879,7 @@ function render(T,rate){
   if(SCR&&!S.reduced){cam.cx+=Math.sin(T*.37+root.seed)*root.cs*.14*SCR.hf;cam.cy+=Math.sin(T*.29+1)*root.cs*.05*SCR.hf}
   const tx=W/2+(p.x-cam.cx)*R0,ty=H/2+(p.y-cam.cy)*R0;
   ctx.setTransform(DPR,0,0,DPR,0,0);ctx.fillStyle='#100817';ctx.fillRect(0,0,W,H);
+  OCC={x:tx*DPR,y:ty*DPR,r:c.r*R0*DPR,w:S.reduced?smooth((tau-.2)/.3):smooth((tau-.22)/.28)};
   drawRoot(root,cam,T,-1);
   if(GLMODE){
     const wt=wetAt(T,idx),fr=frostAt(T,idx);
@@ -2916,12 +2931,39 @@ function aInit(){
     g.connect(f);f.connect(A.master);const send=ac.createGain();send.gain.value=.28;f.connect(send);send.connect(A.rev);A.players.push({g,f,L:null,step:0,next:0,song:null,arp:null})}
   A.timer=setInterval(aTick,25);return true;
 }
-function aSet(p,L){
-  if(p.L===L)return;p.L=L;if(!L){p.song=null;return}
-  const sg=SONGS[L.fest.n]||SONGS['Polar Parade'],r=mulberry(((L.seed*1e5)|0)+9);
-  p.song=Object.assign({},sg,{root:sg.root+(((L.seed*70)|0)%5)-2});
-  const meter=sg.meter||4,n=meter*4;p.arp=[];for(let i=0;i<n;i++)p.arp.push(r()<(sg.bpm>110?.55:.4)?((r()*6)|0):-1);
-  p.step=0;p.next=A.ac.currentTime+.05;
+const LEADS=['bell','glass','flute','calliope','glock','square','chime','keys'];
+const AMB={'Saturnalia Revel':'sparkle','Yule Fire Night':'crackle','Witchy Solstice Coven':'wind','Crystal Court Ball':'glass','Dark Carnival Jubilee':'sparkle','Polar Parade':'wind','Alpine Lantern Fest':'wind','Pixel City Rave':'riser','Fae Frost Garden':'glass','Fractal Candy Wrap':'sparkle','Milk and Cookies, Cinnamon and Spice':'cozy','Golden Honey Sweetness':'hum','Solstice Venusian Spa Bubbles':'bubbles','Nebula Crystal Gardens':'space','Cocoa Cozy Night':'cozy'};
+function songFor(L){
+  const sg0=SONGS[L.fest.n]||SONGS['Polar Parade'],r=mulberry(((L.seed*1e5)|0)+9),sg=Object.assign({},sg0);
+  sg.root=sg0.root+((r()*5)|0)-2;sg.bpm=Math.round(sg0.bpm*(.92+r()*.16));
+  if(r()<.17){const m=sg0.mode,k=1+((r()*(m.length-1))|0);sg.mode=m.slice(k).concat(m.slice(0,k).map(v=>v+12)).map(v=>v-m[k]);sg.mut='mode'}
+  if(r()<.55){const n=[4,4,6,8][(r()*4)|0],pool=[0,0,3,4,5,1,2,6],pr=[0];for(let i=1;i<n-1;i++)pr.push(pool[(r()*pool.length)|0]%sg.mode.length);pr.push((r()<.6?4:3)%sg.mode.length);sg.prog=pr}
+  if(r()<.14){sg.lead=LEADS[(r()*LEADS.length)|0];sg.mut=(sg.mut?sg.mut+' + ':'')+'lead'}
+  sg.swing=r()<.4?.05+r()*.12:0;
+  const mt=sg.meter||4,n=mt*4,len=n*2,dens=sg.bpm>110?.42:sg.bpm<70?.26:.34;sg.motif=[];let dg=[0,2,4][(r()*3)|0];
+  for(let i=0;i<len;i++){const strong=i%4===0;if(r()<(strong?dens+.3:dens)){const st=r();dg+=st<.45?(r()<.5?1:-1):st<.75?(r()<.5?2:-2):st<.9?0:(r()<.5?4:-3);dg=clamp(dg,-2,9);sg.motif.push(strong&&r()<.55?[0,2,4,7][(r()*4)|0]:dg)}else sg.motif.push(null)}
+  sg.form=[[0,0,1,0],[0,1,0,2],[0,0,2,1],[0,1,2,1]][(r()*4)|0];
+  sg.arpP=[];for(let i=0;i<n;i++)sg.arpP.push(r()<(sg.bpm>110?.4:.3)?((r()*6)|0):-1);
+  sg.amb=AMB[L.fest.n]||'wind';sg.ambSeed=r()*99;sg.counter=r()<.5;
+  return sg;
+}
+const NOTE_N=['C','C♯','D','E♭','E','F','F♯','G','A♭','A','B♭','B'];
+function songDNA(L){const sg=songFor(L);return '♪ '+NOTE_N[((sg.root%12)+12)%12]+' · '+sg.bpm+' bpm · '+sg.prog.length+'-chord '+(sg.meter===3?'waltz':'loop')+' · '+sg.lead+' lead · '+sg.amb+(sg.swing?' · swing':'')+(sg.mut?' · mutated '+sg.mut:'')}
+function aSet(p,L){if(p.L===L)return;p.L=L;if(!L){p.song=null;return}p.song=songFor(L);p.step=0;p.next=A.ac.currentTime+.05}
+function ambience(sg,step,t,d,spb){
+  const h=k=>hash(step*1.37+k*7.7+sg.ambSeed),mt=sg.meter||4,n=mt*4,s=step%n;
+  switch(sg.amb){
+    case 'wind':if(step%(n*2)===0)hit(t,spb*n*1.6,.02,'bandpass',300+h(1)*500,d,.6,900+h(2)*1200);break;
+    case 'crackle':if(h(1)<.35)hit(t+h(2)*spb*.25,.02,.03,'highpass',3000,d);break;
+    case 'glass':if(h(1)<.08)tone('sine',midi(96+((h(2)*12)|0)),t,1.4,.012,d,.002);break;
+    case 'sparkle':if(h(1)<.12){const f=midi(91+((h(2)*14)|0));tone('sine',f,t,.35,.016,d,.002);tone('sine',f*1.5,t+.05,.25,.01,d,.002)}break;
+    case 'riser':if(step%(n*8)===n*7)hit(t,spb*n,.04,'bandpass',300,d,2,6000);break;
+    case 'cozy':if(h(1)<.3)hit(t+h(2)*spb*.25,.018,.022,'highpass',2600,d);if(step%(n*4)===n*2)for(const m of[1,1.5])tone('sine',2600*m,t,.5,.014,d,.002);break;
+    case 'hum':if(s===0){const o=tone('sawtooth',midi(noteOf(sg,0)-12)*1.002,t,spb*mt,.008,d,.3);const l=A.ac.createOscillator(),lg=A.ac.createGain();l.frequency.value=13+h(3)*6;lg.gain.value=9;l.connect(lg);lg.connect(o.frequency);l.start(t);l.stop(t+spb*mt+.4)}
+      if(h(1)<.04)tone('sawtooth',210+h(2)*60,t,.9,.01,d,.15,0,260+h(4)*80);break;
+    case 'bubbles':if(h(1)<.18){const f=300+h(2)*700;tone('sine',f,t,.09,.035,d,.004,0,f*2.4)}break;
+    case 'space':if(step%(n*2)===0){hit(t,spb*n*1.5,.025,'bandpass',180,d,3,2400);tone('sine',midi(noteOf(sg,4)+12),t,spb*n*1.5,.012,d,1.2,7)}if(h(1)<.03)tone('sine',2000+h(2)*2000,t,.6,.01,d,.01,0,300);break;
+  }
 }
 function env(g,t,a,d,pk){g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(pk,t+a);g.gain.exponentialRampToValueAtTime(.0001,t+a+d)}
 function tone(type,f,t,dur,pk,dest,a=.005,det=0,glide=0){const ac=A.ac,o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(glide)o.frequency.exponentialRampToValueAtTime(glide,t+a+dur);o.detune.value=det;env(g,t,a,dur,pk);o.connect(g);g.connect(dest);o.start(t);o.stop(t+a+dur+.05);return o}
@@ -2955,11 +2997,16 @@ function playStep(p,step,t){
   const sg=p.song,mt=sg.meter||4,n=mt*4,s=step%n,bar=Math.floor(step/n)%sg.prog.length,deg=sg.prog[bar];
   const ch=[0,2,4].concat(sg.sev?[6]:[]).map(k=>noteOf(sg,deg+k));
   const d=p.g,spb=60/sg.bpm;
+  if(sg.swing&&s%2===1)t+=spb/4*sg.swing;
   if(s===0){pad(sg.pad,ch,t,spb*mt,d);if(sg.bass!=='none')tone(sg.bass==='sub'?'sine':sg.bass==='saw'?'sawtooth':sg.bass==='square'?'square':'sine',midi(ch[0]-24+(sg.bass==='sub'?0:12)),t,spb*mt*.9,sg.bass==='sub'?.22:.1,d,.02)}
   if(sg.bass==='sub'&&s%4===2)tone('sine',midi(ch[0]-24),t,spb*.4,.16,d,.01);
-  const a=p.arp[s];if(a>=0)lead(sg.lead,ch[a%ch.length]+12*Math.floor(a/ch.length),t,d);
+  // the seed's own motif, in the seed's own song form: B plays it backwards a third higher, C thins it and lifts it an octave
+  const sec=sg.form[Math.floor(step/(n*2))%4],mi=step%(n*2);let md=sec===1?sg.motif[n*2-1-mi]:sg.motif[mi];if(sec===2&&mi%2===1)md=null;
+  if(md!=null)lead(sg.lead,noteOf(sg,deg+md+(sec===1?2:0))+(sec===2?12:0),t,d);
+  const a=sg.arpP[s];if(a>=0&&(sec!==1||s%2===0))tone('sine',midi(ch[a%ch.length]+24+12*Math.floor(a/ch.length)),t,.35,.02,d,.003);
+  if(sg.counter&&sec===2&&s===0)lead('bell',ch[2]+12,t,d);
   drums(sg.drums,s,t,d,mt);
-  if(sg.crackle&&((step*7.31)%1)<.35)hit(t+((step*.37)%1)*spb*.25,.02,.03,'highpass',3000,d);
+  ambience(sg,step,t,d,spb);
 }
 function aTick(){if(!A.ac||!A.on)return;const now=A.ac.currentTime;
   for(const p of A.players){if(!p.song)continue;if(p.next<now-.5)p.next=now+.02;while(p.next<now+.14){playStep(p,p.step,p.next);p.step++;p.next+=60/p.song.bpm/4}}}
@@ -2989,9 +3036,21 @@ const FX={
   anom(){const t=A.ac.currentTime;const o=tone('sine',midi(76),t,2.4,.05,A.fx,.4,0,midi(71));const l=A.ac.createOscillator(),lg=A.ac.createGain();l.frequency.value=6;lg.gain.value=12;l.connect(lg);lg.connect(o.frequency);l.start(t);l.stop(t+2.9)},
 };
 function aFx(name,arg){if(A.ac&&A.on&&FX[name])try{FX[name](arg)}catch(e){}}
+function silentWavURL(){const sr=8000,n=sr/2,b=new ArrayBuffer(44+n*2),v=new DataView(b),w=(o,str)=>{for(let i=0;i<str.length;i++)v.setUint8(o+i,str.charCodeAt(i))};
+  w(0,'RIFF');v.setUint32(4,36+n*2,true);w(8,'WAVE');w(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,sr,true);v.setUint32(28,sr*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,n*2,true);
+  return URL.createObjectURL(new Blob([b],{type:'audio/wav'}))}
+function iosUnlock(){
+  // iPhones send Web Audio to the ringer channel unless a media session is playing: ask for playback, and keep a silent media loop running
+  try{if(navigator.audioSession&&navigator.audioSession.type!=='playback')navigator.audioSession.type='playback'}catch(e){}
+  try{if(!A.tag){A.tag=document.createElement('audio');A.tag.src=silentWavURL();A.tag.loop=true;A.tag.setAttribute('playsinline','');A.tag.setAttribute('aria-hidden','true')}const pr=A.tag.play();if(pr&&pr.catch)pr.catch(()=>{})}catch(e){}
+  try{const b=A.ac.createBuffer(1,1,A.ac.sampleRate),sn=A.ac.createBufferSource();sn.buffer=b;sn.connect(A.ac.destination);sn.start(0)}catch(e){}
+  try{if(A.ac.state!=='running'){const pr=A.ac.resume();if(pr&&pr.catch)pr.catch(()=>{})}}catch(e){}
+}
+for(const ev of['pointerdown','touchend','keydown'])document.addEventListener(ev,()=>{if(A.on&&A.ac&&A.ac.state!=='running')iosUnlock()},{passive:true,capture:true});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&A.on&&A.ac)iosUnlock()});
 function aToggle(on){
   if(on&&!A.ac&&!aInit())return;A.on=on;if(!A.ac)return;
-  if(on)A.ac.resume();A.master.gain.setTargetAtTime(on?.55:0,A.ac.currentTime,.3);
+  if(on)iosUnlock();else if(A.tag)try{A.tag.pause()}catch(e){}A.master.gain.setTargetAtTime(on?.55:0,A.ac.currentTime,.3);
   const b=$('snd');b.setAttribute('aria-pressed',on);b.textContent=on?'♪ on':'♪';
 }
 // event detection: compare this frame's world state with the last one
@@ -3080,7 +3139,7 @@ function drawGallery(t){
 const $=id=>document.getElementById(id);
 function announce(idx){
   const names=chain.slice(Math.max(0,idx-7),idx+1).reverse().map(e=>e.L.name);
-  $('num').textContent='#'+(idx+1);$('wname').textContent=names[0];$('wrule').textContent='rule: '+chain[idx].L.fest.rule;
+  $('num').textContent='#'+(idx+1);$('wname').textContent=names[0];$('wrule').textContent='rule: '+chain[idx].L.fest.rule;try{$('wsong').textContent=songDNA(chain[idx].L)}catch(e){}
   $('log').innerHTML=names.map(n=>'<li>'+n+'</li>').join('');
   cv.setAttribute('aria-label','Falling endlessly through spiraling GOOAE snow globes. Now inside: '+names[0]);
 }
