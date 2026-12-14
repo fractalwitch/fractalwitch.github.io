@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Snow Globe · GOOAE Spiral</title>
+<title>Spiral Snow Globe Fall · GOOAE</title>
 <meta name="claude:search" content="An endless full-screen pop-up-book animation with generative sound that falls forever through spiraling soap bubbles, rendered with WebGL2. Each bubble holds a festival world with its own rules, music and textures (glitter snow, knit scarves, foil hearts, scaled tendrils), height-mapped snowdrifts, flora, critters and watching eyes. Bubble skins and die-cut layers open onto mirror-vault infinity corridors of nested light frames. Galaxy mushrooms, jeweled Yule trees, starfield doorways, ribbon bows, compass stars and mini snow globes vary by seed. About one in five worlds holds the fall for a scripted moment framed by pop-up paper curtains: the Slurpy Moth sipping a star, the Rainbow Serpent surfacing, a snowman choir, a goo-deer sleigh dropping gifts, the sky eye opening, a firework finale, a crystal fae ring dance, a jellyfish ascension, or a witch drawing a heart in the sky. Each world also has its own ground shape (rolling hills, terraces, dunes, a valley, mesas or travertine pools) and may float little islands in its sky. Ground layers are stacked like pop-up paper and sink out of the way as the camera passes, so nothing stays hidden. Every world composes its own tune from its seed. Worlds take their time (about 20 seconds each, varied by seed), and some linger, stand still or drift back for a few seconds. A soft bubble in the corner holds the fall so you can stay in any world as long as you like. On portrait screens the camera breathes out after each entry to show a wider view, then eases back in before the next dive. Twenty ground materials (ice, goo, obsidian, cloud, moss, moonsand, ember ash, peppermint and more), eleven ground shapes and twelve kinds of oracle wildlife (iridescent thin-film skin, ripple nerves that leave glyph scars, almond eyes that open onto ray-traced mirror corridors, hyphae crowns, moods, and seeded traits routed to the music, breath, wind, glitches, ripples and scripted moments) mix by seed, and a variety memory tallies every asset shown so that the most-seen ones become rarer. Five sweet biomes join the winter festivals: Fractal Candy Wrap; Milk and Cookies, Cinnamon and Spice; Golden Honey Sweetness; Solstice Venusian Spa Bubbles; and Nebula Crystal Gardens. A Dev asset gallery lists every piece. Random trips (motion blur, kaleidoscope, liquid, hue melt, echo trails, mirror, mirror vault), alien glitches and hidden anomalies (a UFO, a sky eye, numbers in the stars, a door in the snow) appear as the camera glides through each world and tears into the next. Tap the note pill for sound.">
 
 <style>
@@ -78,6 +78,8 @@ body.gal #holdbtn{display:none}
 .pill[aria-pressed="true"]{opacity:1;box-shadow:0 0 18px var(--goo-glow);border-color:rgba(232,255,101,.6)}
 .pill:focus-visible,.panel :focus-visible{outline:2px solid var(--goo-lime);outline-offset:3px}
 #col{display:none}
+#perfhud{position:fixed;z-index:7;left:calc(8px + env(safe-area-inset-left));bottom:calc(8px + env(safe-area-inset-bottom));margin:0;max-width:min(320px,70vw);padding:6px 8px;border-radius:10px;background:rgba(10,4,18,.78);color:#bff6ff;font:10px/1.35 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;pointer-events:none}
+#perfhud[hidden]{display:none}
 #setbtn{font-size:15px;padding:6px 11px}
 #setbtn[aria-expanded="true"]{opacity:1;box-shadow:0 0 16px rgba(255,143,216,.55);border-color:rgba(255,143,216,.7)}
 #sets{position:fixed;z-index:6;top:calc(52px + env(safe-area-inset-top));left:calc(10px + env(safe-area-inset-left));width:min(236px,calc(100vw - 20px));box-sizing:border-box;
@@ -602,7 +604,7 @@ function patOf(kind){let p=PAT[kind];if(!p){p=PAT[kind]=ctx.createPattern(tileCa
 // lay a texture over whatever path was just filled. unit = world size of one tile
 function TX(kind,unit,alpha,comp,rot=0){
   if(!S.tex||alpha<=0||unit<=0)return;const p=patOf(kind);
-  try{p.setTransform(new DOMMatrix().rotateSelf(rot).scaleSelf(unit/TXS))}catch(e){}
+  try{p.setTransform(new DOMMatrix().rotateSelf(rot).scaleSelf(unit/TXS))}catch(e){SWAL(e)}
   ctx.save();ctx.globalAlpha=AL*alpha;if(comp)ctx.globalCompositeOperation=comp;ctx.fillStyle=p;ctx.fill();ctx.restore();
 }
 // one composite ground tile per world: snow grain, wind ripples, soft relief and the festival's own sparkle
@@ -884,7 +886,7 @@ function drawBand(L,k){
   ctx.beginPath();ctx.moveTo(-3.2,3.2);for(let i=0;i<=56;i++){const x=-3.2+i*6.4/56;ctx.lineTo(x,bandTop(L,k,x))}ctx.lineTo(3.2,3.2);ctx.closePath();
   const y0=L.hz+k*L.bandD,sn=L.snow2?{top:mixHex(L.snow.top,L.snow2.top,f),bot:mixHex(L.snow.bot,L.snow2.bot,f)}:L.snow;
   ctx.fillStyle=lin(0,y0-.02,0,y0+L.bandD*1.8,[mixHex(sn.top,'#ffffff',.3*(1-f)),mixHex(sn.top,sn.bot,.3+.45*f)]);ctx.fill();
-  if(S.tex){const gp=groundPat(L);try{gp.setTransform(new DOMMatrix().scaleSelf(L.bandD*(1.6+k*.25)/TXS))}catch(e){}ctx.save();ctx.globalAlpha=AL*.7;ctx.fillStyle=gp;ctx.fill();ctx.restore()}
+  if(S.tex){const gp=groundPat(L);try{gp.setTransform(new DOMMatrix().scaleSelf(L.bandD*(1.6+k*.25)/TXS))}catch(e){SWAL(e)}ctx.save();ctx.globalAlpha=AL*.7;ctx.fillStyle=gp;ctx.fill();ctx.restore()}
   terrShade(L,k);
   matFx(L,k);
   // height: soft mounds lit from the upper left, shaded lower right
@@ -1824,7 +1826,7 @@ function crystalCluster(L,x,y,s,seed,t){
 const TALLY_KEY='gooae-spiral-tally-v1';
 let TALLY={};try{TALLY=JSON.parse(localStorage.getItem(TALLY_KEY)||'{}')||{}}catch(e){TALLY={}}
 let TALLY_WORLDS=TALLY.__worlds||0,tallySaveT=0;
-function tallySave(){try{TALLY.__worlds=TALLY_WORLDS;localStorage.setItem(TALLY_KEY,JSON.stringify(TALLY))}catch(e){}}
+function tallySave(){try{TALLY.__worlds=TALLY_WORLDS;localStorage.setItem(TALLY_KEY,JSON.stringify(TALLY))}catch(e){SWAL(e)}}
 function tallyOf(cat,id){return TALLY[cat+':'+id]||0}
 // weighted pick: the festival's rulebook (or, now and then, a mutation from everything), each option weighted 1/(1+seen)^1.7
 /* ---------- WORLD RULE BUS (PROPOSED · GOO-SPIRAL-ECO-*-V1): the festival decides what a world is; the ecology decides how much
@@ -1899,7 +1901,7 @@ function ecoDNA(L){const E=L.eco;if(!E)return '';return E.name+' · '+L.flora.le
 let HITS=[],FXN=[],FX_DIRTY=false,TARGET_SCR=null,MK_HINT=null,PLAY_ON=false;
 const PLAYT={x:0,y:0,tx:0,ty:0},TOUCH={down:false,x:0,y:0,x0:0,y0:0,t0:0,last:0},BOOK_KEY='gooae-spiral-book-v1',BOOK_TYPES=['CENTER','PROP','FLORA','CRITTER'];
 let BOOK=(()=>{try{const b=JSON.parse(localStorage.getItem(BOOK_KEY)||'null');return b&&b.finds?b:{v:1,finds:{}}}catch(e){return{v:1,finds:{}}}})(),BOOKMODE=false,BOOKREG=null,BOOKGL=null;
-function bookSave(){try{localStorage.setItem(BOOK_KEY,JSON.stringify(BOOK))}catch(e){}}
+function bookSave(){try{localStorage.setItem(BOOK_KEY,JSON.stringify(BOOK))}catch(e){SWAL(e)}}
 function bookCount(){return Object.keys(BOOK.finds).length}
 function bookUI(){const b=$('bookbtn');if(!b)return;const n=bookCount();b.hidden=n===0;b.textContent=n?'✦'+n:'';b.setAttribute('aria-label','Sticker book, '+n+' found')}
 function hitAdd(type,ref,L,band,M,x,y,r){if(HITS.length>=500)return;HITS.push({type,ref,L,band,x:(M.a*x+M.c*y+M.e)/DPR,y:(M.b*x+M.d*y+M.f)/DPR,r:Math.max(12,r*Math.hypot(M.a,M.b)/DPR)})}
@@ -1921,7 +1923,7 @@ function regFor(id){if(!BOOKREG){BOOKREG=buildRegistry();BOOKGL=galleryLevel()}c
 // a die-cut sticker of the exact thing you touched
 function makeSticker(h){const S2=168,c=document.createElement('canvas');c.width=c.height=S2;const g=c.getContext('2d'),save=ctx,sAL=AL,sGR=GROW,sIR=IN_ROOT;
   ctx=g;AL=1;GROW=1;IN_ROOT=false;g.setTransform(S2*.95,0,0,S2*.95,S2/2,S2/2);
-  try{if(h.type==='FLORA')drawFlora(h.L,h.ref,0,.38,.72,FT);else if(h.type==='CRITTER')drawCritter(h.L,h.ref,0,.3,.6,FT);else{const a=regFor(bookId(h));if(a)a.draw(BOOKGL,FT)}}catch(e){}
+  try{if(h.type==='FLORA')drawFlora(h.L,h.ref,0,.38,.72,FT);else if(h.type==='CRITTER')drawCritter(h.L,h.ref,0,.3,.6,FT);else{const a=regFor(bookId(h));if(a)a.draw(BOOKGL,FT)}}catch(e){SWAL(e)}
   ctx=save;AL=sAL;GROW=sGR;IN_ROOT=sIR;
   const o=document.createElement('canvas');o.width=o.height=S2;const q=o.getContext('2d');for(let i=0;i<14;i++){const a=i/14*TAU;q.drawImage(c,Math.cos(a)*5,Math.sin(a)*5)}
   q.globalCompositeOperation='source-in';q.fillStyle='#ffffff';q.fillRect(0,0,S2,S2);q.globalCompositeOperation='source-over';q.shadowColor='rgba(40,10,60,.35)';q.shadowBlur=6;q.drawImage(c,0,0);return o}
@@ -1980,7 +1982,7 @@ function stickerCanvas(id,rec,S2){const [tp,...kk]=id.split(':'),key=kk.join(':'
   const paint=(g,m)=>{const save=ctx,sAL=AL,sGR=GROW,sIR=IN_ROOT,o0={goo:L.goo,snow:L.snow,seed:L.seed};ctx=g;AL=1;GROW=1;IN_ROOT=false;g.setTransform(m[0],0,0,m[0],m[1],m[2]);
     try{if(rec&&rec.seed!=null&&(tp==='FLORA'||tp==='CRITTER')){if(rec.goo)L.goo=rec.goo;if(rec.snow)L.snow=rec.snow;if(rec.Ls!=null)L.seed=rec.Ls;
         if(tp==='FLORA')drawFlora(L,{k:key,seed:rec.seed,glitch:rec.glitch},0,.38,.72,1);else drawCritter(L,{k:key,seed:rec.seed},0,.3,.6,1)}
-      else if(a)a.draw(L,1)}catch(e){}
+      else if(a)a.draw(L,1)}catch(e){SWAL(e)}
     finally{ctx=save;AL=sAL;GROW=sGR;IN_ROOT=sIR;L.goo=o0.goo;L.snow=o0.snow;L.seed=o0.seed}};
   // probe small to find the outline, then paint sharp at full size so it fills the sticker
   const P=96,pc2=document.createElement('canvas');pc2.width=pc2.height=P;const pg=pc2.getContext('2d',{willReadFrequently:true}),u=P*.5;paint(pg,[u,P/2,P/2]);
@@ -3821,12 +3823,13 @@ const UG=new Float32Array(MAXG*4),UGP=new Float32Array(MAXG*4),UGC=new Float32Ar
 const UEF=new Float32Array(MAXE),UE=new Float32Array(MAXE*4),UEP=new Float32Array(MAXE*4),UEC1=new Float32Array(MAXE*3),UEC2=new Float32Array(MAXE*3);
 function pass(prog,target,w,h){gl.bindFramebuffer(gl.FRAMEBUFFER,target?target.fb:null);gl.viewport(0,0,w,h);gl.useProgram(prog.p);gl.bindVertexArray(emptyVAO)}
 function tex(prog,name,unit,t){gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,t);gl.uniform1i(prog.u[name],unit)}
-function glRender(V){
+function glRender(V){plGpuBegin();try{glRender0(V)}finally{plGpuEnd()}}
+function glRender0(V){
   const gr0=performance.now();if(PERF.t0)PERF.d2+=(gr0-PERF.t0-PERF.d2)*.1;
   const w=cv.width,h=cv.height;
   gl.disable(gl.BLEND);gl.disable(gl.DEPTH_TEST);
   gl.bindTexture(gl.TEXTURE_2D,sceneTex);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);
-  const tu0=performance.now(),needMip=GLOBES.some(g=>(g.blur||0)>.015);
+  pm('gpu: scene copy');const tu0=performance.now(),needMip=GLOBES.some(g=>(g.blur||0)>.015);
   if(GP.scW!==pc.width||GP.scH!==pc.height){gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,pc);GP.scW=pc.width;GP.scH=pc.height}else gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,pc);
   if(needMip)gl.generateMipmap(gl.TEXTURE_2D);if(GP.scMip!==needMip){gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,needMip?gl.LINEAR_MIPMAP_LINEAR:gl.LINEAR);GP.scMip=needMip}
   // optics
@@ -3834,9 +3837,9 @@ function glRender(V){
   UGX.fill(0);GLOBES.forEach((g,i)=>{UGX[i*4]=g.blur||0;UGX[i*4+1]=g.vault||0;UG.set([g.x,g.y,g.r,g.a],i*4);UGP.set([g.parent+1,g.lens,g.hole,g.mem],i*4);const c=hexLin(g.tint);UGC.set([c[0],c[1],c[2],g.ph],i*4)});
   const ne=S.eye?EYES.length:0;
   EYES.forEach((e,i)=>{UEF[i]=e.fade;UE.set([e.x,e.y,e.r,e.blink],i*4);UEP.set([e.gx,e.gy,e.seed,e.pupil],i*4);UEC1.set(hexLin(e.c1),i*3);UEC2.set(hexLin(e.c2),i*3)});
-  if(CUT_USED){gl.bindTexture(gl.TEXTURE_2D,GP.cutTex);if(GP.cuW!==cutC.width||GP.cuH!==cutC.height){gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,cutC);GP.cuW=cutC.width;GP.cuH=cutC.height}else gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,cutC);gl.generateMipmap(gl.TEXTURE_2D)}
-  const upT=performance.now()-tu0;PERF.up+=(upT-PERF.up)*.1;UPW.frames++;
-  if(UPW.frames>20&&!UPW.off){UPW.slow=upT>45?UPW.slow+1:Math.max(0,UPW.slow-1);if(UPW.slow>=6)uploadSlowMode(true)}
+  pm('gpu: cut-out copy');if(CUT_USED){gl.bindTexture(gl.TEXTURE_2D,GP.cutTex);if(GP.cuW!==cutC.width||GP.cuH!==cutC.height){gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,cutC);GP.cuW=cutC.width;GP.cuH=cutC.height}else gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,cutC);gl.generateMipmap(gl.TEXTURE_2D)}
+  pm('gpu: optics + bloom');const upT=performance.now()-tu0;PERF.up+=(upT-PERF.up)*.1;UPW.frames++;
+  if(UPW.frames>20&&!UPW.off){UPW.slow=upT>45?UPW.slow+1:Math.max(0,UPW.slow-1);if(UPW.slow>=6){plInfo(`glass optics paused: canvas→GPU copies took ${upT.toFixed(0)} ms (6 slow frames in a row); showing the 2D painting. GOOAE.optics(true) or ✿ → try optics again`);uploadSlowMode(true)}}
   let P=GP.optics;pass(P,RT.A,w,h);tex(P,'uScene',0,sceneTex);tex(P,'uCut',1,GP.cutTex);gl.uniform1f(P.u.uCutOn,CUT_USED?1:0);gl.uniform1f(P.u.uCutA,CUT_A);gl.uniform4f(P.u.uOcc,OCC.x,OCC.y,OCC.r,OCC.w);
   {const n=Math.min(8,FEYES.length),B=[0,1,2,3,4].map(()=>new Float32Array(32));FEYES.slice(0,n).forEach((f,i)=>{B[0].set([f.x,f.y,f.r,f.lid],i*4);B[1].set([f.roll,f.groll,f.fly,f.zoom],i*4);B[2].set([f.a[0],f.a[1],f.a[2],f.ex],i*4);B[3].set([f.b[0],f.b[1],f.b[2],f.hue],i*4);B[4].set([f.lx,f.ly,0,f.sp],i*4)});
    gl.uniform1i(P.u.uFN,n);gl.uniform4fv(P.u.uF0,B[0]);gl.uniform4fv(P.u.uF1,B[1]);gl.uniform4fv(P.u.uF2,B[2]);gl.uniform4fv(P.u.uF3,B[3]);gl.uniform4fv(P.u.uF4,B[4])}gl.uniform1f(P.u.uCutR,2.6*DPR);gl.uniform1f(P.u.uVaultCut,S.vault&&root?root.vaultAmt*.35:0);{const a=hexLin(root?root.goo[1]:'#B000FF'),b=hexLin(root?root.goo[2]:'#25D9FF');gl.uniform3f(P.u.uVA,a[0]*1.5,a[1]*1.5,a[2]*1.5);gl.uniform3f(P.u.uVB,b[0]*1.5,b[1]*1.5,b[2]*1.5)}
@@ -3878,23 +3881,63 @@ function glRender(V){
   PERF.gl+=(Math.max(0,performance.now()-gr0-upT)-PERF.gl)*.1;
 }
 
+/* ---------- perf + error logging: ?perf in the URL, or GOOAE.perf() in the console ---------- */
+var PL={on:false,cur:null,t:0,f0:0,prevNow:0,acc:{},fr:{},n:0,gap:0,hand:0,shapes:0,fshapes:0,lastLog:0,lastLong:0,gpu:{ext:null,q:[],ms:0,n:0,last:0},hud:null};
+function pm(stage){if(!PL||!PL.on)return;const n=performance.now();if(PL.cur){const d=n-PL.t;PL.fr[PL.cur]=(PL.fr[PL.cur]||0)+d}PL.cur=stage;PL.t=n}
+function SWAL(e){try{const m=String(e&&e.message||e),k=m.slice(0,160);const seen=SWAL.seen||(SWAL.seen=new Map());if(seen.has(k)){seen.get(k).n++;return}if(seen.size>=40)return;
+  const where=((e&&e.stack||'').split('\n')[1]||'').trim();seen.set(k,{n:1,where});console.warn('[GOOAE error] '+m+(where?'  ('+where+')':'')+'  · caught and skipped, the toy keeps going')}catch(_){}}
+function plInfo(msg){try{console.info('%c[GOOAE] '+msg,'color:#ff8fd8')}catch(_){}}
+function plFrameStart(now){if(!PL.on)return;if(PL.prevNow)PL.gap=now-PL.prevNow;PL.prevNow=now;PL.f0=performance.now();PL.fr={};PL.cur=null;PL.fshapes=PL.shapes;pm('frame logic')}
+function plFrameEnd(now){if(!PL.on)return;pm(null);const hand=performance.now()-PL.f0,sh=PL.shapes-PL.fshapes;PL.n++;PL.hand+=hand;PL.gapAcc=(PL.gapAcc||0)+PL.gap;
+  for(const k in PL.fr)PL.acc[k]=(PL.acc[k]||0)+PL.fr[k];PL.shAcc=(PL.shAcc||0)+sh;
+  const wall=performance.now();
+  if(hand>50&&wall-PL.lastLong>1000){PL.lastLong=wall;const parts=Object.entries(PL.fr).sort((a,b)=>b[1]-a[1]);
+    console.warn(`[GOOAE perf] long frame ${hand.toFixed(1)} ms · biggest: ${parts[0]?parts[0][0]+' '+parts[0][1].toFixed(1)+' ms':'?'} · `+parts.map(([k,v])=>k+' '+v.toFixed(1)).join(' · ')+` · ${sh} shapes`)}
+  if(wall-PL.lastLog>2000&&PL.n){PL.lastLog=wall;const line=plSummary();console.log('%c[GOOAE perf] '+line,'color:#8ff3ff');if(PL.hud)PL.hud.textContent=line.split(' · ').join('\n');PL.acc={};PL.n=0;PL.hand=0;PL.gapAcc=0;PL.shAcc=0}}
+function plSummary(){const n=Math.max(1,PL.n),parts=Object.entries(PL.acc).map(([k,v])=>[k,v/n]).sort((a,b)=>b[1]-a[1]);const g=PL.gpu;
+  return `${(1000/Math.max(1,PL.gapAcc/n)).toFixed(0)} fps · frame every ${(PL.gapAcc/n).toFixed(1)} ms · JS handler ${(PL.hand/n).toFixed(1)} ms · `+parts.map(([k,v])=>`${k} ${v.toFixed(1)}`).join(' · ')
+   +` · GPU time ${g.ext?(g.n?(g.ms/g.n).toFixed(1)+' ms':'measuring'):'n/a in this browser'} · ${Math.round((PL.shAcc||0)/n)} shapes · ${cv.width}×${cv.height} @${DPR}× · ${QKEY} · detail ${DETX().toFixed(2)} · ${GLMODE?'GPU optics':UPW.off?'2D (optics paused: slow copies)':'2D fallback'}`
+   +((g.ms=0,g.n=0),'')}
+function plGpuBegin(){const g=PL.gpu;if(!PL.on||!g.ext||!gl)return;try{
+  for(let i=g.q.length-1;i>=0;i--){const q=g.q[i];if(gl.getQueryParameter(q,gl.QUERY_RESULT_AVAILABLE)){if(!gl.getParameter(g.ext.GPU_DISJOINT_EXT)){g.ms+=gl.getQueryParameter(q,gl.QUERY_RESULT)/1e6;g.n++}gl.deleteQuery(q);g.q.splice(i,1)}}
+  if(g.q.length<6){g.cur=gl.createQuery();gl.beginQuery(g.ext.TIME_ELAPSED_EXT,g.cur)}else g.cur=null}catch(e){g.cur=null}}
+function plGpuEnd(){const g=PL.gpu;if(!g.cur)return;try{gl.endQuery(g.ext.TIME_ELAPSED_EXT);g.q.push(g.cur)}catch(e){}g.cur=null}
+function plShapes(on){const C=CanvasRenderingContext2D.prototype;if(on&&!plShapes.orig){plShapes.orig={};for(const k of['fill','stroke','fillRect','strokeRect','drawImage','fillText','clearRect']){const o=C[k];plShapes.orig[k]=o;C[k]=function(){PL.shapes++;return o.apply(this,arguments)}}}
+  else if(!on&&plShapes.orig){for(const k in plShapes.orig)C[k]=plShapes.orig[k];plShapes.orig=null}}
+function plEnv(){const o={when:new Date().toISOString(),ua:navigator.userAgent,brands:(navigator.userAgentData&&navigator.userAgentData.brands||[]).map(b=>b.brand+' '+b.version).join(', '),cores:navigator.hardwareConcurrency,memGB:navigator.deviceMemory,
+    window:innerWidth+'×'+innerHeight,devicePixelRatio,canvas:cv.width+'×'+cv.height,quality:QKEY,pixelScale:DPR,pixelCap:dprCap,detail:+DETX().toFixed(2),optics:GLMODE?'on':UPW.off?'paused (slow copies)':'off (2D fallback)',calm:S.reduced,
+    world:root?root.name:null,ecology:root&&root.eco?root.eco.key||root.eco.name||'':null,flora:root?root.flora.length:null,critters:root&&root.critters?root.critters.length:null};
+  try{if(gl){const d=gl.getExtension('WEBGL_debug_renderer_info');o.glVendor=d?gl.getParameter(d.UNMASKED_VENDOR_WEBGL):gl.getParameter(gl.VENDOR);o.glRenderer=d?gl.getParameter(d.UNMASKED_RENDERER_WEBGL):gl.getParameter(gl.RENDERER);
+    o.glVersion=gl.getParameter(gl.VERSION);o.maxTexture=gl.getParameter(gl.MAX_TEXTURE_SIZE);o.halfFloat=HDR;o.gpuTimer=!!PL.gpu.ext;o.contextLost=gl.isContextLost()}}catch(e){o.glError=String(e)}
+  o.swallowedErrors=SWAL.seen?[...SWAL.seen].map(([m,v])=>({message:m,count:v.n,where:v.where})):[];return o}
+function plSet(on){PL.on=!!on;try{localStorage.setItem('gooae-spiral-perf',on?'1':'0')}catch(e){}
+  if(on){try{PL.gpu.ext=gl&&gl.getExtension('EXT_disjoint_timer_query_webgl2')}catch(e){PL.gpu.ext=null}plShapes(true);PL.acc={};PL.n=0;PL.hand=0;PL.lastLog=performance.now();
+    if(!PL.hud){PL.hud=document.createElement('pre');PL.hud.id='perfhud';PL.hud.setAttribute('aria-hidden','true');document.body.appendChild(PL.hud)}PL.hud.hidden=false;PL.hud.textContent='perf logging on: first report in 2 s';
+    console.log('%c[GOOAE perf] logging ON. a summary every 2 s, a warning for any frame over 50 ms. GOOAE.report() copies a full report. environment:','color:#8ff3ff',plEnv())}
+  else{plShapes(false);if(PL.hud)PL.hud.hidden=true;console.log('[GOOAE perf] logging off')}return PL.on}
+window.GOOAE={perf:(on)=>plSet(on===undefined?!PL.on:on),
+  report:()=>{const r={env:plEnv(),last2s:PL.hud?PL.hud.textContent:null,stagesNow:PL.fr};const txt=JSON.stringify(r,null,2);try{navigator.clipboard.writeText(txt).then(()=>console.log('[GOOAE] report copied to the clipboard'),()=>console.log(txt))}catch(e){console.log(txt)}return r},
+  optics:(on)=>uploadSlowMode(!on),errors:()=>SWAL.seen?[...SWAL.seen].map(([m,v])=>({message:m,count:v.n,where:v.where})):[]};
+addEventListener('error',e=>{try{console.warn('[GOOAE error] uncaught: '+e.message+' ('+(e.filename||'').split('/').pop()+':'+e.lineno+')')}catch(_){}});
+addEventListener('unhandledrejection',e=>{try{console.warn('[GOOAE error] unhandled promise: '+String(e.reason&&e.reason.message||e.reason))}catch(_){}});
+
 /* ---------- the frame ---------- */
 let last=performance.now(),ftAcc=0,ftN=0,FPS=60;const PERF={d2:0,up:0,gl:0,warm:0};
 function frame(now){
   if(Q.fps&&now-QLAST<1000/Q.fps-4){requestAnimationFrame(frame);return}QLAST=now;
   const raw=(now-last)/1000;last=now;const dt=Math.min(.05,raw);if(raw>0)FPS=lerp(FPS,1/raw,.05);
   ftAcc+=raw;ftN++;if(ftN>=90){const avg=ftAcc/ftN;if(Q.gov){const paintBound=PERF.d2>avg*1000*.45;
-    if(avg>.028&&paintBound&&DGOV>.4)DGOV=Math.max(.4,DGOV-.15);
-    else if(avg>.028&&dprCap>1){dprCap=Math.max(1,dprCap-.25);resize()}
-    else if(avg<.018&&DGOV<1)DGOV=Math.min(1,DGOV+.1)}ftAcc=0;ftN=0}
+    if(avg>.028&&paintBound&&DGOV>.4){const o=DGOV;DGOV=Math.max(.4,DGOV-.15);plInfo(`auto: detail ${o.toFixed(2)}→${DGOV.toFixed(2)} (avg frame ${(avg*1000).toFixed(0)} ms, 2D painting ${PERF.d2.toFixed(0)} ms)`)}
+    else if(avg>.028&&dprCap>1){const o=dprCap;dprCap=Math.max(1,dprCap-.25);resize();plInfo(`auto: pixel scale ${o}→${dprCap} (avg frame ${(avg*1000).toFixed(0)} ms, not paint-bound)`)}
+    else if(avg<.018&&DGOV<1){DGOV=Math.min(1,DGOV+.1);plInfo(`auto: detail back up to ${DGOV.toFixed(2)}`)}}ftAcc=0;ftN=0}
   const rate=(S.reduced?.5:1)*(rush?6:1);
   if(BK.open){requestAnimationFrame(frame);return}
   if(GALLERY){drawGallery(performance.now()/1000);$('gcount').textContent=BOOKMODE?bookCount()+' found':GREG.length+' assets';requestAnimationFrame(frame);return}
-  if(!S.paused)FT+=dt*rate;
+  plFrameStart(now);if(!S.paused)FT+=dt*rate;
   PLAY_ON=!!HOLD.ev&&HOLD.e===chain[entryAt(FT)];
   {const k=1-Math.exp(-dt*5);if(PLAY_ON&&TOUCH.down&&!S.reduced){PLAYT.tx=clamp((TOUCH.x/W-.5)*2,-1,1);PLAYT.ty=clamp((TOUCH.y/H-.5)*2,-1,1)}else if(!PLAY_ON){PLAYT.tx=0;PLAYT.ty=0}
    PLAYT.x+=(PLAYT.tx-PLAYT.x)*k;PLAYT.y+=(PLAYT.ty-PLAYT.y)*k;if(Math.abs(PLAYT.x)<1e-4)PLAYT.x=0;if(Math.abs(PLAYT.y)<1e-4)PLAYT.y=0}
-  render(FT,rate);try{fxDraw()}catch(e){}
+  render(FT,rate);pm('overlay fx');try{fxDraw()}catch(e){SWAL(e)}plFrameEnd(now);
   requestAnimationFrame(frame);
 }
 // the void before the first bubble: a soft cosmos so nothing pops in from black
@@ -3916,7 +3959,7 @@ function warmStep(L){
   else{const px=[120,240,480][j-kids-2];CACHE_N=0;cachedStatic(L,px)}
   L._warm=j+1>=jobs?true:j+1;PERF.warm+=(performance.now()-w0-PERF.warm)*.1;
 }
-function render(T,rate){const pr0=performance.now();PERF.t0=pr0;try{modsTick(T)}catch(e){}try{anomTick(T)}catch(e){}
+function render(T,rate){pm('world logic');const pr0=performance.now();PERF.t0=pr0;try{modsTick(T)}catch(e){SWAL(e)}try{anomTick(T)}catch(e){SWAL(e)}
   GLOBES=[];EYES=[];ORN=[];FEYES.length=0;LV_N=0;MK_N=0;CACHE_N=0;AL=1;GROW=1;IN_ROOT=false;CUT_USED=false;
   if(cutX){cutX.setTransform(1,0,0,1,0,0);cutX.clearRect(0,0,cutC.width,cutC.height)}
   if(T<INTRO){ // the first bubble drifts up out of the void, swells, and tears open around us
@@ -3929,9 +3972,9 @@ function render(T,rate){const pr0=performance.now();PERF.t0=pr0;try{modsTick(T)}
     const cy=H/2+(1-g)*H*.18,cx=W/2;
     let gi=-1;
     if(GLMODE)GLOBES.push({x:cx*DPR,y:cy*DPR,r:Rr*DPR,a:smooth(k/.1),parent:-1,lens:S.lens?1:0,hole:beat.hole,mem:S.ripple&&!S.reduced?.7*(1-k):0,tint:root.sky.c[2],ph:.3}),gi=0;
-    drawLevel(root,cx,cy,Rr,0,T,gi);
+    pm('paint 2D');drawLevel(root,cx,cy,Rr,0,T,gi);
     if(!GLMODE&&beat.hole<.5){setT(cx,cy,Rr);drawGlass(1-smooth((k-.7)/.25),T,{i:0},1,0)}
-    ROOT_L=root;try{aWorld(null,root,k);}catch(err){}
+    ROOT_L=root;try{aWorld(null,root,k);}catch(err){SWAL(err)}
     if(GLMODE){const wt=wetAt(T,0),fr=frostAt(T,0);glRender({frost:fr.g,frostA:fr.a,t:T,idx:0,tx:cx,ty:cy,tr:Rr,drink:0,Z:zoomCoord(T),Zp:zoomCoord(T-.012),flake:'#ffffff',shake:beat.shake,smear:beat.smear,wet:wt.w,wetAge:wt.age,flash:beat.flash,flashPh:beat.flashPh})}
     else drawVignette();
     $('o-scrub').textContent='intro';return;
@@ -3945,7 +3988,7 @@ function render(T,rate){const pr0=performance.now();PERF.t0=pr0;try{modsTick(T)}
   TAU_NOW=tau;SCR=momentAt(e,T);if(!SCR&&MC.id>=0&&MC.id!==-2){MC.id=-2;$('wmoment').textContent=''}fz=F(tau);beat=beatsAt(tau);u=fz;tSwap=idx>0?e.start:-10;
   if(idx!==lastIdx){lastIdx=idx;announce(idx)}
   const c=root.children[root.target],p=childPos(root,c,T);
-  TARGET_L=c.level;POP=smooth((tau-.36)/.42);CANOPY_A=1-smooth((tau-.74)/.14);if(tau>.12&&tau<.72)try{warmStep(c.level)}catch(err){}CUT_A=smooth((T-e.start)/1.3);
+  TARGET_L=c.level;POP=smooth((tau-.36)/.42);CANOPY_A=1-smooth((tau-.74)/.14);if(tau>.12&&tau<.72){pm('warm next world');try{warmStep(c.level)}catch(err){SWAL(err)}pm('world logic')}CUT_A=smooth((T-e.start)/1.3);
   {const port=clamp((1-W/H)/.45);ZF=1/(1+S.breath*port*smooth((tau-.02)/.16)*(1-smooth((tau-.5)/.28)))}
   const d=Math.pow(c.r,fz),ef=smooth(fz),R0=Rs*ZF/d;
   // where the eye travels: low through the scene toward its heart, then up to the next bubble
@@ -3955,19 +3998,19 @@ function render(T,rate){const pr0=performance.now();PERF.t0=pr0;try{modsTick(T)}
   const cam={d,cx:lerp(p.x*co,A.x,k),cy:lerp(p.y*co,A.y,k)};
   if(SCR&&!S.reduced){cam.cx+=Math.sin(T*.37+root.seed)*root.cs*.14*SCR.hf;cam.cy+=Math.sin(T*.29+1)*root.cs*.05*SCR.hf}
   const tx=W/2+(p.x-cam.cx)*R0,ty=H/2+(p.y-cam.cy)*R0;
-  ctx.setTransform(DPR,0,0,DPR,0,0);ctx.fillStyle='#100817';ctx.fillRect(0,0,W,H);
+  pm('paint 2D');ctx.setTransform(DPR,0,0,DPR,0,0);ctx.fillStyle='#100817';ctx.fillRect(0,0,W,H);
   OCC={x:tx*DPR,y:ty*DPR,r:c.r*R0*DPR,w:S.reduced?smooth((tau-.2)/.3):smooth((tau-.22)/.28)};
   drawRoot(root,cam,T,-1);
   if(GLMODE){
     const wt=wetAt(T,idx),fr=frostAt(T,idx);
     const fx=lerp(tx,W/2,k),fy=lerp(ty,H/2,k);
-    TRIP=SCR?null:tripAt(T);GLITCH=SCR?0:glitchAt(T,root);ROOT_L=root;try{aWorld(root,c.level,tau);aEvents(T,idx,tau,root,c.level)}catch(err){}
+    TRIP=SCR?null:tripAt(T);GLITCH=SCR?0:glitchAt(T,root);ROOT_L=root;pm('sound');try{aWorld(root,c.level,tau);aEvents(T,idx,tau,root,c.level)}catch(err){SWAL(err)}
     glRender({trip:TRIP,gl:GLITCH,frost:fr.g,frostA:fr.a,t:T,idx,tx,ty,fx,fy,tr:c.r*R0*globeBloom(root,c,T),drink:beat.drink*(S.lens?1:.5),Z:zoomCoord(T),Zp:zoomCoord(T-.012*Math.min(rate,3)),
       flake:root.flake==='flake'?root.goo[2]:root.flakeCol,shake:beat.shake,smear:beat.smear,wet:wt.w,wetAge:wt.age,flash:beat.flash,flashPh:beat.flashPh});
   }else{
     const D=e.D/rate;drawWarp(T,Math.log(1/c.r)/Math.max(D,.5));drawMembraneFlash(T);drawVignette();
   }
-  if(SCR)try{momentTick(SCR,idx)}catch(err){}
+  pm('hud + text');if(SCR)try{momentTick(SCR,idx)}catch(err){SWAL(err)}
   if(scrubIdle())$('scrub').value=tau.toFixed(3);
   $('o-scrub').textContent=Math.round(tau*100)+'%';
   if((Math.floor(T*10)&3)===0)$('clockread').textContent=`film ${T.toFixed(2)} s · globe #${idx+1} · ${Math.round(FPS)} fps @ ${DPR.toFixed(2)}× (${QKEY}) · 2D ${PERF.d2.toFixed(1)} · upload ${PERF.up.toFixed(1)} · GPU submit ${PERF.gl.toFixed(1)} · warm ${PERF.warm.toFixed(1)} ms · ${GLMODE?(HDR?'GPU optics, half-float':'GPU optics'):'2D fallback'}`;
@@ -4251,22 +4294,22 @@ const FX={
   anom(){const t=A.ac.currentTime;const o=tone('sine',midi(76),t,2.4,.05,A.fx,.4,0,midi(71));const l=A.ac.createOscillator(),lg=A.ac.createGain();l.frequency.value=6;lg.gain.value=12;l.connect(lg);lg.connect(o.frequency);l.start(t);l.stop(t+2.9)},
 };
 const FXLAST={};
-function aFx(name,arg,force){if(!(A.ac&&A.on&&FX[name]))return;const now=A.ac.currentTime;if(!force&&FXGAP[name]&&now-(FXLAST[name]||-99)<FXGAP[name])return;FXLAST[name]=now;try{FX[name](arg)}catch(e){}}
+function aFx(name,arg,force){if(!(A.ac&&A.on&&FX[name]))return;const now=A.ac.currentTime;if(!force&&FXGAP[name]&&now-(FXLAST[name]||-99)<FXGAP[name])return;FXLAST[name]=now;try{FX[name](arg)}catch(e){SWAL(e)}}
 function silentWavURL(){const sr=8000,n=sr/2,b=new ArrayBuffer(44+n*2),v=new DataView(b),w=(o,str)=>{for(let i=0;i<str.length;i++)v.setUint8(o+i,str.charCodeAt(i))};
   w(0,'RIFF');v.setUint32(4,36+n*2,true);w(8,'WAVE');w(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,sr,true);v.setUint32(28,sr*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,n*2,true);
   return URL.createObjectURL(new Blob([b],{type:'audio/wav'}))}
 function iosUnlock(){
   // iPhones send Web Audio to the ringer channel unless a media session is playing: ask for playback, and keep a silent media loop running
-  try{if(navigator.audioSession&&navigator.audioSession.type!=='playback')navigator.audioSession.type='playback'}catch(e){}
-  try{if(!A.tag){A.tag=document.createElement('audio');A.tag.src=silentWavURL();A.tag.loop=true;A.tag.setAttribute('playsinline','');A.tag.setAttribute('aria-hidden','true')}const pr=A.tag.play();if(pr&&pr.catch)pr.catch(()=>{})}catch(e){}
-  try{const b=A.ac.createBuffer(1,1,A.ac.sampleRate),sn=A.ac.createBufferSource();sn.buffer=b;sn.connect(A.ac.destination);sn.start(0)}catch(e){}
-  try{if(A.ac.state!=='running'){const pr=A.ac.resume();if(pr&&pr.catch)pr.catch(()=>{})}}catch(e){}
+  try{if(navigator.audioSession&&navigator.audioSession.type!=='playback')navigator.audioSession.type='playback'}catch(e){SWAL(e)}
+  try{if(!A.tag){A.tag=document.createElement('audio');A.tag.src=silentWavURL();A.tag.loop=true;A.tag.setAttribute('playsinline','');A.tag.setAttribute('aria-hidden','true')}const pr=A.tag.play();if(pr&&pr.catch)pr.catch(()=>{})}catch(e){SWAL(e)}
+  try{const b=A.ac.createBuffer(1,1,A.ac.sampleRate),sn=A.ac.createBufferSource();sn.buffer=b;sn.connect(A.ac.destination);sn.start(0)}catch(e){SWAL(e)}
+  try{if(A.ac.state!=='running'){const pr=A.ac.resume();if(pr&&pr.catch)pr.catch(()=>{})}}catch(e){SWAL(e)}
 }
 for(const ev of['pointerdown','touchend','keydown'])document.addEventListener(ev,()=>{if(A.on&&A.ac&&A.ac.state!=='running')iosUnlock()},{passive:true,capture:true});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&A.on&&A.ac)iosUnlock()});
 function aToggle(on){
   if(on&&!A.ac&&!aInit())return;A.on=on;if(!A.ac)return;
-  if(on)iosUnlock();else if(A.tag)try{A.tag.pause()}catch(e){}A.master.gain.setTargetAtTime(on?.55:0,A.ac.currentTime,.3);
+  if(on)iosUnlock();else if(A.tag)try{A.tag.pause()}catch(e){SWAL(e)}A.master.gain.setTargetAtTime(on?.55:0,A.ac.currentTime,.3);
   const b=$('snd');b.setAttribute('aria-pressed',on);b.textContent=on?'♪ on':'♪';
 }
 // event detection: compare this frame's world state with the last one
@@ -4351,7 +4394,7 @@ function layoutGallery(){
   gc.style.width=w+'px';gc.style.height=rows*(cell+20)+'px';gc.width=Math.round(w*DPR);gc.height=Math.round(rows*(cell+20)*DPR);gc._cols=cols;gc._cell=cell;
   $('ginfo').textContent=GSEL>=0?'':BOOKMODE?'tap a sticker to see its variants':'tap any card for its ID';$('greroll').hidden=BOOKMODE;$('gcopy').hidden=BOOKMODE;
 }
-function drawGallery(t){try{modsTick(t)}catch(e){}
+function drawGallery(t){try{modsTick(t)}catch(e){SWAL(e)}
   GT=t;const gc=$('gcanvas'),g=gc.getContext('2d'),wrap=$('gwrap'),cols=gc._cols,cell=gc._cell,items=galleryItems();
   g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,gc.width,gc.height);
   const top=wrap.scrollTop,bot=top+wrap.clientHeight,save=ctx;ctx=g;const sAL=AL,sGR=GROW;AL=1;GROW=1;
@@ -4360,7 +4403,7 @@ function drawGallery(t){try{modsTick(t)}catch(e){}
     g.fillStyle=lin(0,cy,0,cy+cell,['#2a1240','#170b22']);g.fillRect(cx,cy,cell,cell);
     g.setTransform(cell*DPR,0,0,cell*DPR,(cx+cell/2)*DPR,(cy+cell/2)*DPR);
     const L=GL;L.anom=null;L.special='';L.cel='moon';L.fireworks=false;const found=!BOOKMODE||BOOK.finds[a.type+':'+a.key];
-    if(found){try{a.draw(L,t)}catch(e){}}
+    if(found){try{a.draw(L,t)}catch(e){SWAL(e)}}
     g.restore();g.setTransform(DPR,0,0,DPR,0,0);g.globalAlpha=1;g.globalCompositeOperation='source-over';
     if(!found){g.fillStyle='rgba(244,233,255,.22)';g.font='800 34px system-ui,sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText('?',cx+cell/2,cy+cell/2);g.textBaseline='alphabetic'}
     const sel=GREG.indexOf(a)===GSEL;g.strokeStyle=sel?'#E8FF65':'rgba(255,255,255,.16)';g.lineWidth=sel?2.5:1;g.strokeRect(cx+3,cy+3,cell-6,cell-6);
@@ -4374,7 +4417,7 @@ function drawGallery(t){try{modsTick(t)}catch(e){}
 const $=id=>document.getElementById(id);
 function announce(idx){
   const names=chain.slice(Math.max(0,idx-7),idx+1).reverse().map(e=>e.L.name);
-  $('num').textContent='#'+(idx+1);$('wname').textContent=names[0];$('wrule').textContent='rule: '+chain[idx].L.fest.rule;try{$('wsong').textContent=songDNA(chain[idx].L);const Lw=chain[idx].L;$('wvar').textContent=(Lw.eco?'ecology: '+ecoDNA(Lw)+' · ':'')+(Lw.wx?'sky: '+skyDNA(Lw)+' · ':'')+'ground: '+Lw.mat.n+(Lw.snow2?' → blend':'')+' · '+Lw.terr.k+' · tempo ×'+(Lw.tempo||1).toFixed(2)+((Lw.warps||[]).length?' · '+Lw.warps.map(w=>w.kind+' @'+w.at.toFixed(2)).join(', '):'')+' · variety memory: '+TALLY_WORLDS+' worlds · most seen: '+tallyTop(3)}catch(e){}
+  $('num').textContent='#'+(idx+1);$('wname').textContent=names[0];$('wrule').textContent='rule: '+chain[idx].L.fest.rule;try{$('wsong').textContent=songDNA(chain[idx].L);const Lw=chain[idx].L;$('wvar').textContent=(Lw.eco?'ecology: '+ecoDNA(Lw)+' · ':'')+(Lw.wx?'sky: '+skyDNA(Lw)+' · ':'')+'ground: '+Lw.mat.n+(Lw.snow2?' → blend':'')+' · '+Lw.terr.k+' · tempo ×'+(Lw.tempo||1).toFixed(2)+((Lw.warps||[]).length?' · '+Lw.warps.map(w=>w.kind+' @'+w.at.toFixed(2)).join(', '):'')+' · variety memory: '+TALLY_WORLDS+' worlds · most seen: '+tallyTop(3)}catch(e){SWAL(e)}
   $('log').innerHTML=names.map(n=>'<li>'+n+'</li>').join('');
   cv.setAttribute('aria-label','Falling endlessly through spiraling GOOAE snow globes. Now inside: '+names[0]);
 }
@@ -4389,7 +4432,7 @@ function bindRange(id,key,fmt){const el=$(id),o=$('o-'+id);const upd=()=>{S[key]
 bindRange('dur','dur',v=>v+'s');bindRange('snow','snow',v=>v.toFixed(1)+'×');bindRange('spin','spin',v=>v.toFixed(1)+'×');bindRange('und','und',v=>v.toFixed(1)+'×');bindRange('bloom','bloom',v=>v.toFixed(1)+'×');bindRange('depth','depth',v=>v.toFixed(1)+'×');
 for(const k of['warp','eye','ripple','lens','smear','beads','dof','lace','halo','frost','paper','tex','trips','glitch','vault','fmod'])$(k).onchange=e=>S[k]=e.target.checked;
 const SETS=(()=>{try{return JSON.parse(localStorage.getItem('gooae-spiral-settings-v1')||'{}')}catch(e){return {}}})();
-const saveSets=()=>{try{localStorage.setItem('gooae-spiral-settings-v1',JSON.stringify(SETS))}catch(e){}};
+const saveSets=()=>{try{localStorage.setItem('gooae-spiral-settings-v1',JSON.stringify(SETS))}catch(e){SWAL(e)}};
 $('rm').onchange=e=>setCalm(e.target.checked,true);
 setCalm(typeof SETS.calm==='boolean'?SETS.calm:S.reduced,false);if(typeof SETS.fov==='number')setFov(SETS.fov,false);
 RMQ.addEventListener&&RMQ.addEventListener('change',e=>{if(typeof SETS.calm!=='boolean')setCalm(e.matches,false)});
@@ -4411,19 +4454,20 @@ let scrubT=0;const scrubIdle=()=>performance.now()-scrubT>600;
 $('scrub').oninput=e=>{scrubT=performance.now();const i=entryAt(Math.max(FT,INTRO)),en=chain[i];FT=tAt(en,parseFloat(e.target.value)*.999)};
 const MIX=(()=>{try{return Object.assign({M:1,A:1,E:1},JSON.parse(localStorage.getItem('gooae-spiral-mix-v1')||'{}'))}catch(e){return {M:1,A:1,E:1}}})();
 for(const k of['M','A','E']){const el=$('mix'+k);el.value=MIX[k];$('o-mix'+k).textContent=Math.round(MIX[k]*100)+'%';
-  el.oninput=e=>{MIX[k]=parseFloat(e.target.value);$('o-mix'+k).textContent=Math.round(MIX[k]*100)+'%';try{localStorage.setItem('gooae-spiral-mix-v1',JSON.stringify(MIX))}catch(err){}aMix()}}
+  el.oninput=e=>{MIX[k]=parseFloat(e.target.value);$('o-mix'+k).textContent=Math.round(MIX[k]*100)+'%';try{localStorage.setItem('gooae-spiral-mix-v1',JSON.stringify(MIX))}catch(err){SWAL(err)}aMix()}}
 function setQuality(k,save){if(!QUALS[k])k='auto';QKEY=k;Q=QUALS[k];dprCap=Q.cap;ftAcc=0;ftN=0;resize();
   document.querySelectorAll('.qrow .q').forEach(b=>{const on=b.dataset.q===k;b.setAttribute('aria-checked',on);b.tabIndex=on?0:-1});
-  $('qtip').textContent=Q.tip;$('sqtip').textContent=Q.tip;if(save){try{localStorage.setItem('gooae-spiral-quality-v1',k)}catch(e){}$('srlive').textContent='quality '+k}}
+  $('qtip').textContent=Q.tip;$('sqtip').textContent=Q.tip;if(save){try{localStorage.setItem('gooae-spiral-quality-v1',k)}catch(e){SWAL(e)}$('srlive').textContent='quality '+k}}
 document.querySelectorAll('.qrow').forEach(row=>{const qb=[...row.querySelectorAll('.q')];qb.forEach((b,i)=>{b.onclick=()=>setQuality(b.dataset.q,true);
   b.onkeydown=e=>{const d=e.key==='ArrowRight'||e.key==='ArrowDown'?1:e.key==='ArrowLeft'||e.key==='ArrowUp'?-1:0;if(!d)return;e.preventDefault();const n=qb[(i+d+qb.length)%qb.length];setQuality(n.dataset.q,true);n.focus()}})});
 setQuality(QKEY,false);
+try{if(/[?&]perf\b/.test(location.search)||localStorage.getItem('gooae-spiral-perf')==='1')setTimeout(()=>plSet(true),0)}catch(e){}
 /* ---------- settings card: quality, FOV, sounds, calm ---------- */
 function setFov(v,save){S.breath=v;$('breath').value=v;$('sFov').value=v;$('o-breath').textContent=$('o-sFov').textContent=Math.round(v*100)+'%';if(save){SETS.fov=v;saveSets()}}
 $('sFov').oninput=e=>setFov(parseFloat(e.target.value),true);
 $('breath').oninput=e=>setFov(parseFloat(e.target.value),true);
 for(const k of['M','A','E']){const el=$('sMix'+k),dv=$('mix'+k);el.value=MIX[k];$('o-sMix'+k).textContent=Math.round(MIX[k]*100)+'%';
-  const set=v=>{MIX[k]=v;el.value=v;dv.value=v;$('o-sMix'+k).textContent=$('o-mix'+k).textContent=Math.round(v*100)+'%';try{localStorage.setItem('gooae-spiral-mix-v1',JSON.stringify(MIX))}catch(err){}aMix()};
+  const set=v=>{MIX[k]=v;el.value=v;dv.value=v;$('o-sMix'+k).textContent=$('o-mix'+k).textContent=Math.round(v*100)+'%';try{localStorage.setItem('gooae-spiral-mix-v1',JSON.stringify(MIX))}catch(err){SWAL(err)}aMix()};
   el.oninput=e=>set(parseFloat(e.target.value));dv.oninput=e=>set(parseFloat(e.target.value))}
 function setCalm(on,save){S.reduced=on;$('rm').checked=on;$('sCalm').setAttribute('aria-checked',on);if(save){SETS.calm=on;saveSets()}}
 $('optretry').onclick=()=>uploadSlowMode(false);
@@ -4433,7 +4477,7 @@ $('setbtn').onclick=()=>openSets($('sets').hidden);
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('sets').hidden){openSets(false);$('setbtn').focus()}});
 addEventListener('pointerdown',e=>{if(!$('sets').hidden&&!e.target.closest('#sets,#setbtn'))openSets(false)},true);
 $('midiBtn').onclick=()=>{try{downloadMIDI()}catch(e){console.error(e)}};
-try{if(window.claude&&window.claude.use){$('midiBtn').hidden=true;window.claude.use('downloads').then(d=>{DL=d;$('midiBtn').hidden=!d}).catch(()=>{})}}catch(e){}
+try{if(window.claude&&window.claude.use){$('midiBtn').hidden=true;window.claude.use('downloads').then(d=>{DL=d;$('midiBtn').hidden=!d}).catch(()=>{})}}catch(e){SWAL(e)}
 for(const k of['wxAmt','cloudAmt','aurAmt'])$(k).oninput=e=>{S[k]=parseFloat(e.target.value);$('o-'+k).textContent=S[k].toFixed(1)+'×'};
 
 {const worldTarget=e=>!GALLERY&&(e.target===cv||e.target===pc||e.target===document.body||e.target===document.documentElement);
