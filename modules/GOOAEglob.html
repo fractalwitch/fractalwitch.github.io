@@ -119,6 +119,11 @@ h2{font-size:12px;margin:12px 0 4px;color:var(--goo-fae);letter-spacing:.08em;te
 .seedrow{display:flex;gap:6px;align-items:center;margin-top:10px;font-size:12px;font-weight:700}
 .seedrow input{width:96px;font:inherit;font-size:16px;padding:5px 8px;border-radius:12px;border:1px solid var(--goo-border);background:rgba(255,255,255,.08);color:var(--goo-milk)}
 .pill.sm{opacity:.85;font-size:11px;padding:6px 10px}
+.qrow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:12px 0 2px;font-size:12px;font-weight:700}
+.qrow .qlab{margin-right:2px}
+.qrow .pill.q[aria-checked="true"]{opacity:1;color:#140a20;background:linear-gradient(120deg,#e8ff65,#ff8fd8 55%,#8ff3ff);border-color:transparent;box-shadow:0 0 14px rgba(255,143,216,.45)}
+.qrow .pill.q:focus-visible{outline:2px solid var(--goo-lime);outline-offset:2px}
+.qtip{margin:2px 0 6px;min-height:1.2em}
 #gallery{position:fixed;inset:0;z-index:9;background:rgba(10,4,16,.94);display:flex;flex-direction:column;padding:calc(10px + env(safe-area-inset-top)) 10px 10px;box-sizing:border-box}
 #gallery[hidden]{display:none}
 .ghead{display:flex;gap:8px;align-items:center;font-size:14px}.grow1{flex:1;min-width:0}
@@ -167,6 +172,9 @@ body.gal .shell,body.gal .panel{visibility:hidden}
     <p class="sub">each bubble/snow globe growing with a full world and GOOAE bubble, falling infinitely, endlesslyyyyyyy 🫧🌒🌕🌘</p>
     <div class="now">falling through globe <b id="num">#1</b><span id="wname" aria-live="polite"></span><span id="wrule"></span><span id="wsong"></span><span id="wvar"></span><span id="wmoment"></span></div>
 
+    <div class="qrow" role="radiogroup" aria-label="Render quality"><span class="qlab">quality</span>
+      <button class="pill sm q" type="button" role="radio" data-q="auto">auto</button><button class="pill sm q" type="button" role="radio" data-q="ultra">ultra ✦</button><button class="pill sm q" type="button" role="radio" data-q="high">high</button><button class="pill sm q" type="button" role="radio" data-q="balanced">balanced</button><button class="pill sm q" type="button" role="radio" data-q="battery">battery 🔋</button></div>
+    <p class="keys qtip" id="qtip"></p>
     <label class="rng" for="dur">seconds per globe <output id="o-dur">12s</output></label>
     <input type="range" id="dur" min="6" max="40" step="1" value="20">
     <label class="rng" for="snow">snowfall <output id="o-snow">1.0×</output></label>
@@ -265,6 +273,14 @@ let ctx=pc.getContext('2d',{alpha:false});
 // the die-cut layer: the world's centrepiece and props, cut out of paper and lifted off the page
 const cutC=GLMODE?document.createElement('canvas'):null;const cutX=cutC?cutC.getContext('2d'):null;let CUT_USED=false,CUT_A=0;
 let W=0,H=0,DPR=1,dprCap=2,Rs=1,hw=.5,hh=.5,ZF=1;
+// render quality: auto is the original behaviour (crisp up to 2×, steps down only when the device struggles)
+const QUALS={
+  auto:{cap:2,gov:true,lod:2.5,ext:1,snow:1,fps:0,tip:'crisp up to 2× pixels; steps down only if your device struggles'},
+  ultra:{cap:3,gov:false,lod:1.6,ext:1.3,snow:1.3,fps:0,tip:'every device pixel (up to 3×), the tiniest flora, more snow; never steps down. hungry!'},
+  high:{cap:2,gov:false,lod:2.5,ext:1,snow:1,fps:0,tip:'the auto look, locked: never steps down'},
+  balanced:{cap:1.5,gov:true,lod:3.5,ext:.7,snow:.75,fps:0,tip:'1.5× pixels, fewer far-off extras, a little less snow'},
+  battery:{cap:1,gov:true,lod:5,ext:.4,snow:.5,fps:30,tip:'1× pixels at 30 fps, lightest worlds: cool and quiet'}};
+let QKEY=(()=>{try{const k=localStorage.getItem('gooae-spiral-quality-v1');return QUALS[k]?k:'auto'}catch(e){return 'auto'}})(),Q=QUALS[QKEY],QLAST=0;dprCap=Q.cap;
 function resize(){
   W=innerWidth;H=innerHeight;
   DPR=Math.min(dprCap,devicePixelRatio||1);
@@ -1455,7 +1471,7 @@ function drawConfetti(L,t){
 function bandItems(L,t,k,grow){
   const E=L.eco,tt=S.reduced?0:t,wd=E?windAt(L,t):0,st=E?stormAt(L,t):0,bt=E&&!S.reduced?MODS.beat||0:0,glowOn=E&&(E.glow||(E.humid>.8&&L.sky.stars));
   const HM=IN_ROOT&&!GALLERY?ctx.getTransform():null,pxs=GALLERY?999:HM?HM.a:ctx.getTransform().a;
-  for(const f of L.flora){if(f.band!==k||(f.clone&&!FXON&&!GALLERY)||(f.extra&&!IN_ROOT&&hash(f.seed*.77)>((L._R||0)/Rs-.35)/.4)||f.s*pxs<2.5)continue;const g=grow(f);if(g<=.01)continue;const y=bandTop(L,k,f.x)+L.bandD*.12;
+  for(const f of L.flora){if(f.band!==k||(f.clone&&!FXON&&!GALLERY)||(f.extra&&!IN_ROOT&&hash(f.seed*.77)>((L._R||0)/Rs-.35)/.4*Q.ext)||f.s*pxs<Q.lod)continue;const g=grow(f);if(g<=.01)continue;const y=bandTop(L,k,f.x)+L.bandD*.12;
     if(glowOn&&!f.clone)glowL(f.x,y-f.s*.45,f.s*.75,rgba(L.goo[(f.seed|0)%3],.22*(.6+.4*Math.sin(tt*1.3+f.seed))));
     if(HM)hitAdd('FLORA',f,L,k,HM,f.x,y-f.s*.45,f.s*.55);
     ctx.save();ctx.translate(f.x,y);const pe=pokeEnv(f,t);
@@ -3705,7 +3721,7 @@ void main(){
   O=vec4(clamp(g,0.,1.),1.);
 }`;
 
-let GP={},RT={},sceneTex=null,emptyVAO=null,snowVAO=null,NSNOW=460,HDR=false;
+let GP={},RT={},sceneTex=null,emptyVAO=null,snowVAO=null,NSNOW=600,HDR=false;
 function glCompile(type,src){const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(s));return s}
 function glProg(vs,fs){const p=gl.createProgram();gl.attachShader(p,glCompile(gl.VERTEX_SHADER,vs));gl.attachShader(p,glCompile(gl.FRAGMENT_SHADER,fs));gl.linkProgram(p);
   if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(p));
@@ -3780,7 +3796,7 @@ function glRender(V){
     gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);
     gl.uniform2f(P.u.uRes,w,h);gl.uniform2f(P.u.uFOE,(V.fx??V.tx)*DPR,(V.fy??V.ty)*DPR);gl.uniform1f(P.u.uZ,V.Z*3);gl.uniform1f(P.u.uZp,V.Zp*3);gl.uniform1f(P.u.uT,V.t);
     gl.uniform1f(P.u.uRs,Rs*DPR);gl.uniform1f(P.u.uAmt,Math.min(1.6,.25+.75*S.snow));gl.uniform3fv(P.u.uCol,hexLin(V.flake));
-    gl.uniform1f(P.u.uT,V.t);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,S.reduced?140:NSNOW);gl.disable(gl.BLEND)}
+    gl.uniform1f(P.u.uT,V.t);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,S.reduced?140:Math.min(NSNOW,Math.round(460*Q.snow)));gl.disable(gl.BLEND)}
   // bloom
   let src=RT.A;P=GP.down;
   RT.mips.forEach((m,i)=>{pass(P,m,m.w,m.h);tex(P,'uT',0,src.tex);gl.uniform2f(P.u.uPx,1/src.w,1/src.h);gl.uniform1f(P.u.uFirst,i===0?1:0);gl.uniform1f(P.u.uThr,HDR?.92:.8);gl.drawArrays(gl.TRIANGLES,0,3);src=m});
@@ -3809,8 +3825,9 @@ function glRender(V){
 /* ---------- the frame ---------- */
 let last=performance.now(),ftAcc=0,ftN=0,FPS=60;const PERF={d2:0,up:0,gl:0,warm:0};
 function frame(now){
+  if(Q.fps&&now-QLAST<1000/Q.fps-4){requestAnimationFrame(frame);return}QLAST=now;
   const raw=(now-last)/1000;last=now;const dt=Math.min(.05,raw);if(raw>0)FPS=lerp(FPS,1/raw,.05);
-  ftAcc+=raw;ftN++;if(ftN>=90){const avg=ftAcc/ftN;if(avg>.028&&dprCap>1){dprCap=Math.max(1,dprCap-.25);resize()}ftAcc=0;ftN=0}
+  ftAcc+=raw;ftN++;if(ftN>=90){const avg=ftAcc/ftN;if(Q.gov&&avg>.028&&dprCap>1){dprCap=Math.max(1,dprCap-.25);resize()}ftAcc=0;ftN=0}
   const rate=(S.reduced?.5:1)*(rush?6:1);
   if(BK.open){requestAnimationFrame(frame);return}
   if(GALLERY){drawGallery(performance.now()/1000);$('gcount').textContent=BOOKMODE?bookCount()+' found':GREG.length+' assets';requestAnimationFrame(frame);return}
@@ -3894,7 +3911,7 @@ function render(T,rate){const pr0=performance.now();PERF.t0=pr0;try{modsTick(T)}
   if(SCR)try{momentTick(SCR,idx)}catch(err){}
   if(scrubIdle())$('scrub').value=tau.toFixed(3);
   $('o-scrub').textContent=Math.round(tau*100)+'%';
-  if((Math.floor(T*10)&3)===0)$('clockread').textContent=`film ${T.toFixed(2)} s · globe #${idx+1} · ${Math.round(FPS)} fps @ ${DPR.toFixed(2)}× · 2D ${PERF.d2.toFixed(1)} · upload ${PERF.up.toFixed(1)} · GPU submit ${PERF.gl.toFixed(1)} · warm ${PERF.warm.toFixed(1)} ms · ${GLMODE?(HDR?'GPU optics, half-float':'GPU optics'):'2D fallback'}`;
+  if((Math.floor(T*10)&3)===0)$('clockread').textContent=`film ${T.toFixed(2)} s · globe #${idx+1} · ${Math.round(FPS)} fps @ ${DPR.toFixed(2)}× (${QKEY}) · 2D ${PERF.d2.toFixed(1)} · upload ${PERF.up.toFixed(1)} · GPU submit ${PERF.gl.toFixed(1)} · warm ${PERF.warm.toFixed(1)} ms · ${GLMODE?(HDR?'GPU optics, half-float':'GPU optics'):'2D fallback'}`;
 }
 
 /* ---------- sound: a generative score per festival, and every event in the world gets a voice ---------- */
@@ -4330,6 +4347,12 @@ $('scrub').oninput=e=>{scrubT=performance.now();const i=entryAt(Math.max(FT,INTR
 const MIX=(()=>{try{return Object.assign({M:1,A:1,E:1},JSON.parse(localStorage.getItem('gooae-spiral-mix-v1')||'{}'))}catch(e){return {M:1,A:1,E:1}}})();
 for(const k of['M','A','E']){const el=$('mix'+k);el.value=MIX[k];$('o-mix'+k).textContent=Math.round(MIX[k]*100)+'%';
   el.oninput=e=>{MIX[k]=parseFloat(e.target.value);$('o-mix'+k).textContent=Math.round(MIX[k]*100)+'%';try{localStorage.setItem('gooae-spiral-mix-v1',JSON.stringify(MIX))}catch(err){}aMix()}}
+function setQuality(k,save){if(!QUALS[k])k='auto';QKEY=k;Q=QUALS[k];dprCap=Q.cap;ftAcc=0;ftN=0;resize();
+  document.querySelectorAll('.qrow .q').forEach(b=>{const on=b.dataset.q===k;b.setAttribute('aria-checked',on);b.tabIndex=on?0:-1});
+  $('qtip').textContent=Q.tip;if(save){try{localStorage.setItem('gooae-spiral-quality-v1',k)}catch(e){}$('srlive').textContent='quality '+k}}
+{const qb=[...document.querySelectorAll('.qrow .q')];qb.forEach((b,i)=>{b.onclick=()=>setQuality(b.dataset.q,true);
+  b.onkeydown=e=>{const d=e.key==='ArrowRight'||e.key==='ArrowDown'?1:e.key==='ArrowLeft'||e.key==='ArrowUp'?-1:0;if(!d)return;e.preventDefault();const n=qb[(i+d+qb.length)%qb.length];setQuality(n.dataset.q,true);n.focus()}})}
+setQuality(QKEY,false);
 $('midiBtn').onclick=()=>{try{downloadMIDI()}catch(e){console.error(e)}};
 try{if(window.claude&&window.claude.use){$('midiBtn').hidden=true;window.claude.use('downloads').then(d=>{DL=d;$('midiBtn').hidden=!d}).catch(()=>{})}}catch(e){}
 for(const k of['wxAmt','cloudAmt','aurAmt'])$(k).oninput=e=>{S[k]=parseFloat(e.target.value);$('o-'+k).textContent=S[k].toFixed(1)+'×'};
