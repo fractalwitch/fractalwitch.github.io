@@ -96,6 +96,7 @@ body.gal #holdbtn{display:none}
 .st-tip{margin:5px 0 2px;font-weight:600;font-size:10.5px;line-height:1.3;opacity:.7;min-height:2.6em}
 .st-row{display:flex;justify-content:space-between;align-items:baseline;margin-top:4px}.st-row output{color:var(--goo-lime);font-size:11px}
 #sets input[type=range]{width:100%;margin:3px 0 2px;height:18px;accent-color:#ff4bbf}
+.st-opt{font-weight:600;font-size:10.5px;line-height:1.35;opacity:.85}.st-opt .pill{display:block;margin-top:6px;opacity:.9}
 .st-calm{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:9px}
 .st-calm small{display:block;font-weight:600;font-size:10px;opacity:.6}
 .st-sw{flex:none;position:relative;width:42px;height:24px;border-radius:999px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.1);cursor:pointer;padding:0;transition:background .2s}
@@ -204,6 +205,7 @@ body.gal .shell,body.gal .panel{visibility:hidden}
     <label class="st-row" for="sMixM"><span>music</span><output id="o-sMixM">100%</output></label><input type="range" id="sMixM" min="0" max="1.5" step="0.05" value="1">
     <label class="st-row" for="sMixA"><span>ambience</span><output id="o-sMixA">100%</output></label><input type="range" id="sMixA" min="0" max="1.5" step="0.05" value="1">
     <label class="st-row" for="sMixE"><span>world events</span><output id="o-sMixE">100%</output></label><input type="range" id="sMixE" min="0" max="1.5" step="0.05" value="1"></div>
+  <div class="st-sec st-opt" id="optnote" hidden>glass optics paused: this browser is slow to hand the painting to the GPU (privacy shields that guard canvas pixels can do this). <button class="pill sm" id="optretry" type="button">try optics again ✦</button></div>
   <div class="st-sec st-calm"><span id="calmlab">calm <span aria-hidden="true">🌙</span><small>reduced motion</small></span>
     <button id="sCalm" class="st-sw" type="button" role="switch" aria-checked="false" aria-labelledby="calmlab"><i></i></button></div>
 </section>
@@ -316,11 +318,12 @@ const cutC=GLMODE?document.createElement('canvas'):null;const cutX=cutC?cutC.get
 let W=0,H=0,DPR=1,dprCap=2,Rs=1,hw=.5,hh=.5,ZF=1;
 // render quality: auto is the original behaviour (crisp up to 2×, steps down only when the device struggles)
 const QUALS={
-  auto:{cap:2,gov:true,lod:2.5,ext:1,snow:1,fps:0,tip:'crisp up to 2× pixels; steps down only if your device struggles'},
-  ultra:{cap:3,gov:false,lod:1.6,ext:1.3,snow:1.3,fps:0,tip:'every device pixel (up to 3×), the tiniest flora, more snow; never steps down. hungry!'},
-  high:{cap:2,gov:false,lod:2.5,ext:1,snow:1,fps:0,tip:'the auto look, locked: never steps down'},
-  balanced:{cap:1.5,gov:true,lod:3.5,ext:.7,snow:.75,fps:0,tip:'1.5× pixels, fewer far-off extras, a little less snow'},
-  battery:{cap:1,gov:true,lod:5,ext:.4,snow:.5,fps:30,tip:'1× pixels at 30 fps, lightest worlds: cool and quiet'}};
+  auto:{cap:2,gov:true,det:1,lod:2.5,ext:1,snow:1,fps:0,tip:'crisp up to 2× pixels; steps down only if your device struggles'},
+  ultra:{cap:3,gov:false,det:1,lod:1.6,ext:1.3,snow:1.3,fps:0,tip:'every device pixel (up to 3×), the tiniest flora, more snow; never steps down. hungry!'},
+  high:{cap:2,gov:false,det:1,lod:2.5,ext:1,snow:1,fps:0,tip:'the auto look, locked: never steps down'},
+  balanced:{cap:1.5,gov:true,det:.75,lod:3.5,ext:.7,snow:.75,fps:0,tip:'1.5× pixels, lighter flora, fewer far-off extras, a little less snow'},
+  battery:{cap:1,gov:true,det:.5,lod:5,ext:.4,snow:.5,fps:30,tip:'1× pixels at 30 fps, half the small flora, lightest worlds: cool and quiet'}};
+let DGOV=1;const DETX=()=>Math.max(.3,Q.det*DGOV);   // detail level: preset × what the governor has trimmed
 let QKEY=(()=>{try{const k=localStorage.getItem('gooae-spiral-quality-v1');return QUALS[k]?k:'auto'}catch(e){return 'auto'}})(),Q=QUALS[QKEY],QLAST=0;dprCap=Q.cap;
 function resize(){
   W=innerWidth;H=innerHeight;
@@ -350,7 +353,8 @@ const GRADS=new Map();
 function lin(x0,y0,x1,y1,cols){const key=x0+','+y0+','+x1+','+y1+','+cols.join('|');let g=GRADS.get(key);if(g)return g;g=ctx.createLinearGradient(x0,y0,x1,y1);cols.forEach((c,i)=>g.addColorStop(i/(cols.length-1),c));if(GRADS.size>4000)GRADS.clear();GRADS.set(key,g);return g}
 let AL=1,GROW=1,TARGET_L=null,POP=1;
 const GLOWS=new Map();
-function glow(x,y,r,col,a=1){if(!(r>0))return;let g=GLOWS.get(col);if(!g){g=ctx.createRadialGradient(0,0,0,0,0,1);g.addColorStop(0,col);g.addColorStop(1,'rgba(0,0,0,0)');if(GLOWS.size>600)GLOWS.clear();GLOWS.set(col,g)}
+const GLOW_RX=/^(rgba|hsla)\((.*),\s*([-\d.e]+)\)$/;
+function glow(x,y,r,col,a=1){if(!(r>0))return;const m=GLOW_RX.exec(col);if(m){a*=Math.max(0,Math.min(1,+m[3]));if(!(a>0))return;col=(m[1]==='rgba'?'rgb(':'hsl(')+m[2]+')'}let g=GLOWS.get(col);if(!g){g=ctx.createRadialGradient(0,0,0,0,0,1);g.addColorStop(0,col);g.addColorStop(1,'rgba(0,0,0,0)');if(GLOWS.size>600)GLOWS.clear();GLOWS.set(col,g)}
   ctx.save();ctx.globalAlpha=a*AL;ctx.translate(x,y);ctx.scale(r,r);ctx.fillStyle=g;ctx.fillRect(-1,-1,2,2);ctx.restore()}
 const backOut=t=>{t=clamp(t);const c1=1.4,c3=c1+1;return 1+c3*Math.pow(t-1,3)+c1*Math.pow(t-1,2)};
 function mixHex(a,b,t){const A=parseInt(a.slice(1),16),B=parseInt(b.slice(1),16);const f=(sh)=>Math.round(lerp(A>>sh&255,B>>sh&255,t));return `rgb(${f(16)},${f(8)},${f(0)})`}
@@ -1511,8 +1515,12 @@ function drawConfetti(L,t){
 }
 function bandItems(L,t,k,grow){
   const E=L.eco,tt=S.reduced?0:t,wd=E?windAt(L,t):0,st=E?stormAt(L,t):0,bt=E&&!S.reduced?MODS.beat||0:0,glowOn=E&&(E.glow||(E.humid>.8&&L.sky.stars));
-  const HM=IN_ROOT&&!GALLERY?ctx.getTransform():null,pxs=GALLERY?999:HM?HM.a:ctx.getTransform().a;
-  for(const f of L.flora){if(f.band!==k||(f.clone&&!FXON&&!GALLERY)||(f.extra&&!IN_ROOT&&hash(f.seed*.77)>((L._R||0)/Rs-.35)/.4*Q.ext)||f.s*pxs<Q.lod)continue;const g=grow(f);if(g<=.01)continue;const y=bandTop(L,k,f.x)+L.bandD*.12;
+  const CM=ctx.getTransform(),HM=IN_ROOT&&!GALLERY?CM:null,pxs=GALLERY?999:CM.a,cw=ctx.canvas.width,ch=ctx.canvas.height,ck=Math.hypot(CM.a,CM.b),dk=DETX();
+  for(const f of L.flora){if(f.band!==k||(f.clone&&!FXON&&!GALLERY)||(f.extra&&!IN_ROOT&&hash(f.seed*.77)>((L._R||0)/Rs-.35)/.4*Q.ext*dk)||f.s*pxs<Q.lod)continue;
+    if(dk<1&&!GALLERY&&f.s*ck<60&&hash(f.seed*.313)>dk)continue;   // lowered detail thins small background flora first
+    const y=bandTop(L,k,f.x)+L.bandD*.12;
+    if(!GALLERY){const cy=y-f.s*.45,sx=CM.a*f.x+CM.c*cy+CM.e,sy=CM.b*f.x+CM.d*cy+CM.f,rr=f.s*ck*1.3+8;if(sx+rr<0||sx-rr>cw||sy+rr<0||sy-rr>ch)continue}   // off-screen: nothing to see, nothing to draw
+    const g=grow(f);if(g<=.01)continue;
     if(glowOn&&!f.clone)glowL(f.x,y-f.s*.45,f.s*.75,rgba(L.goo[(f.seed|0)%3],.22*(.6+.4*Math.sin(tt*1.3+f.seed))));
     if(HM)hitAdd('FLORA',f,L,k,HM,f.x,y-f.s*.45,f.s*.55);
     ctx.save();ctx.translate(f.x,y);const pe=pokeEnv(f,t);
@@ -2938,7 +2946,7 @@ function drawVortex(L,t,age,lod,X,Y,R,gi,lodA=2){
     if(L===root)for(const sl of AN.slices){ctx.save();ctx.beginPath();ctx.rect(V.x-sz,V.y+sl.y*sz*.5,sz*2,sl.h*sz*1.5);ctx.clip();ctx.translate(sl.dx*sz*1.5,0);eye(V.x,V.y,sz*.44,t,L.seed,dx/d,dy/d,AN.cj.iris,AN.cj.gold);ctx.restore()}}
 }
 function drawSpiral(L,X,Y,R,depth,t,lod,gi){
-  const age=ageOf(L,t),V=L.V,und=S.reduced?0:S.und,px=R*DPR,lodA=px>700?2:px>220?1:0;
+  const age=ageOf(L,t),V=L.V,und=S.reduced?0:S.und,px=R*DPR,lodA=px*DETX()>700?2:px*DETX()>220?1:0;
   const pos=L.children.map(c=>childPos(L,c,t));
   if(L===root){const P=pos[L.target],tc=L.children[L.target];if(P&&tc)TARGET_SCR={x:X+P.x*R,y:Y+P.y*R,r:tc.r*R}}
   const arms=anomArms(L,t,age,R,pos,und);
@@ -3762,6 +3770,12 @@ void main(){
   O=vec4(clamp(g,0.,1.),1.);
 }`;
 
+// some browsers (privacy shields that guard canvas pixels) make every canvas→GPU copy crawl: if that happens, show the 2D painting instead
+const UPW={frames:0,slow:0,off:false};
+function uploadSlowMode(on){if(on){if(UPW.off||!GLMODE)return;UPW.off=true;GLMODE=false;
+    if(!pc.isConnected){pc.setAttribute('role','img');pc.setAttribute('aria-label',cv.getAttribute('aria-label')||'');cv.after(pc)}cv.style.visibility='hidden'}
+  else{if(!UPW.off)return;UPW.off=false;UPW.slow=0;UPW.frames=0;GLMODE=true;cv.style.visibility='';if(pc.isConnected)pc.remove()}
+  const n=$('optnote');if(n)n.hidden=!UPW.off}
 let GP={},RT={},sceneTex=null,emptyVAO=null,snowVAO=null,NSNOW=600,HDR=false;
 function glCompile(type,src){const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(s));return s}
 function glProg(vs,fs){const p=gl.createProgram();gl.attachShader(p,glCompile(gl.VERTEX_SHADER,vs));gl.attachShader(p,glCompile(gl.FRAGMENT_SHADER,fs));gl.linkProgram(p);
@@ -3821,7 +3835,8 @@ function glRender(V){
   const ne=S.eye?EYES.length:0;
   EYES.forEach((e,i)=>{UEF[i]=e.fade;UE.set([e.x,e.y,e.r,e.blink],i*4);UEP.set([e.gx,e.gy,e.seed,e.pupil],i*4);UEC1.set(hexLin(e.c1),i*3);UEC2.set(hexLin(e.c2),i*3)});
   if(CUT_USED){gl.bindTexture(gl.TEXTURE_2D,GP.cutTex);if(GP.cuW!==cutC.width||GP.cuH!==cutC.height){gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,cutC);GP.cuW=cutC.width;GP.cuH=cutC.height}else gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,cutC);gl.generateMipmap(gl.TEXTURE_2D)}
-  PERF.up+=(performance.now()-tu0-PERF.up)*.1;
+  const upT=performance.now()-tu0;PERF.up+=(upT-PERF.up)*.1;UPW.frames++;
+  if(UPW.frames>20&&!UPW.off){UPW.slow=upT>45?UPW.slow+1:Math.max(0,UPW.slow-1);if(UPW.slow>=6)uploadSlowMode(true)}
   let P=GP.optics;pass(P,RT.A,w,h);tex(P,'uScene',0,sceneTex);tex(P,'uCut',1,GP.cutTex);gl.uniform1f(P.u.uCutOn,CUT_USED?1:0);gl.uniform1f(P.u.uCutA,CUT_A);gl.uniform4f(P.u.uOcc,OCC.x,OCC.y,OCC.r,OCC.w);
   {const n=Math.min(8,FEYES.length),B=[0,1,2,3,4].map(()=>new Float32Array(32));FEYES.slice(0,n).forEach((f,i)=>{B[0].set([f.x,f.y,f.r,f.lid],i*4);B[1].set([f.roll,f.groll,f.fly,f.zoom],i*4);B[2].set([f.a[0],f.a[1],f.a[2],f.ex],i*4);B[3].set([f.b[0],f.b[1],f.b[2],f.hue],i*4);B[4].set([f.lx,f.ly,0,f.sp],i*4)});
    gl.uniform1i(P.u.uFN,n);gl.uniform4fv(P.u.uF0,B[0]);gl.uniform4fv(P.u.uF1,B[1]);gl.uniform4fv(P.u.uF2,B[2]);gl.uniform4fv(P.u.uF3,B[3]);gl.uniform4fv(P.u.uF4,B[4])}gl.uniform1f(P.u.uCutR,2.6*DPR);gl.uniform1f(P.u.uVaultCut,S.vault&&root?root.vaultAmt*.35:0);{const a=hexLin(root?root.goo[1]:'#B000FF'),b=hexLin(root?root.goo[2]:'#25D9FF');gl.uniform3f(P.u.uVA,a[0]*1.5,a[1]*1.5,a[2]*1.5);gl.uniform3f(P.u.uVB,b[0]*1.5,b[1]*1.5,b[2]*1.5)}
@@ -3837,7 +3852,7 @@ function glRender(V){
     gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);
     gl.uniform2f(P.u.uRes,w,h);gl.uniform2f(P.u.uFOE,(V.fx??V.tx)*DPR,(V.fy??V.ty)*DPR);gl.uniform1f(P.u.uZ,V.Z*3);gl.uniform1f(P.u.uZp,V.Zp*3);gl.uniform1f(P.u.uT,V.t);
     gl.uniform1f(P.u.uRs,Rs*DPR);gl.uniform1f(P.u.uAmt,Math.min(1.6,.25+.75*S.snow));gl.uniform3fv(P.u.uCol,hexLin(V.flake));
-    gl.uniform1f(P.u.uT,V.t);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,S.reduced?140:Math.min(NSNOW,Math.round(460*Q.snow)));gl.disable(gl.BLEND)}
+    gl.uniform1f(P.u.uT,V.t);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,S.reduced?140:Math.min(NSNOW,Math.round(460*Q.snow*Math.max(.5,DETX()))));gl.disable(gl.BLEND)}
   // bloom
   let src=RT.A;P=GP.down;
   RT.mips.forEach((m,i)=>{pass(P,m,m.w,m.h);tex(P,'uT',0,src.tex);gl.uniform2f(P.u.uPx,1/src.w,1/src.h);gl.uniform1f(P.u.uFirst,i===0?1:0);gl.uniform1f(P.u.uThr,HDR?.92:.8);gl.drawArrays(gl.TRIANGLES,0,3);src=m});
@@ -3860,7 +3875,7 @@ function glRender(V){
   gl.drawArrays(gl.TRIANGLES,0,3);
   // keep this frame for the echo trails
   if(tr&&tr.type===4){gl.bindTexture(gl.TEXTURE_2D,GP.prevTex);if(GP.prevW!==w||GP.prevH!==h){gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,null);GP.prevW=w;GP.prevH=h}gl.copyTexSubImage2D(gl.TEXTURE_2D,0,0,0,0,0,w,h)}
-  PERF.gl+=(performance.now()-gr0-PERF.up-PERF.gl)*.1;
+  PERF.gl+=(Math.max(0,performance.now()-gr0-upT)-PERF.gl)*.1;
 }
 
 /* ---------- the frame ---------- */
@@ -3868,7 +3883,10 @@ let last=performance.now(),ftAcc=0,ftN=0,FPS=60;const PERF={d2:0,up:0,gl:0,warm:
 function frame(now){
   if(Q.fps&&now-QLAST<1000/Q.fps-4){requestAnimationFrame(frame);return}QLAST=now;
   const raw=(now-last)/1000;last=now;const dt=Math.min(.05,raw);if(raw>0)FPS=lerp(FPS,1/raw,.05);
-  ftAcc+=raw;ftN++;if(ftN>=90){const avg=ftAcc/ftN;if(Q.gov&&avg>.028&&dprCap>1){dprCap=Math.max(1,dprCap-.25);resize()}ftAcc=0;ftN=0}
+  ftAcc+=raw;ftN++;if(ftN>=90){const avg=ftAcc/ftN;if(Q.gov){const paintBound=PERF.d2>avg*1000*.45;
+    if(avg>.028&&paintBound&&DGOV>.4)DGOV=Math.max(.4,DGOV-.15);
+    else if(avg>.028&&dprCap>1){dprCap=Math.max(1,dprCap-.25);resize()}
+    else if(avg<.018&&DGOV<1)DGOV=Math.min(1,DGOV+.1)}ftAcc=0;ftN=0}
   const rate=(S.reduced?.5:1)*(rush?6:1);
   if(BK.open){requestAnimationFrame(frame);return}
   if(GALLERY){drawGallery(performance.now()/1000);$('gcount').textContent=BOOKMODE?bookCount()+' found':GREG.length+' assets';requestAnimationFrame(frame);return}
@@ -4408,6 +4426,7 @@ for(const k of['M','A','E']){const el=$('sMix'+k),dv=$('mix'+k);el.value=MIX[k];
   const set=v=>{MIX[k]=v;el.value=v;dv.value=v;$('o-sMix'+k).textContent=$('o-mix'+k).textContent=Math.round(v*100)+'%';try{localStorage.setItem('gooae-spiral-mix-v1',JSON.stringify(MIX))}catch(err){}aMix()};
   el.oninput=e=>set(parseFloat(e.target.value));dv.oninput=e=>set(parseFloat(e.target.value))}
 function setCalm(on,save){S.reduced=on;$('rm').checked=on;$('sCalm').setAttribute('aria-checked',on);if(save){SETS.calm=on;saveSets()}}
+$('optretry').onclick=()=>uploadSlowMode(false);
 $('sCalm').onclick=()=>setCalm(!S.reduced,true);
 function openSets(on){$('sets').hidden=!on;$('setbtn').setAttribute('aria-expanded',on);if(on)$('sets').querySelector('.q[aria-checked="true"]')?.focus({preventScroll:true})}
 $('setbtn').onclick=()=>openSets($('sets').hidden);
