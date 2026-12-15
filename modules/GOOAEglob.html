@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Snow Globe · GOOAE Spiral</title>
+<title>Spiral Snow Globe Fall · GOOAE</title>
 <meta name="claude:search" content="An endless full-screen pop-up-book animation with generative sound that falls forever through spiraling soap bubbles, rendered with WebGL2. Each bubble holds a festival world with its own rules, music and textures (glitter snow, knit scarves, foil hearts, scaled tendrils), height-mapped snowdrifts, flora, critters and watching eyes. Bubble skins and die-cut layers open onto mirror-vault infinity corridors of nested light frames. Galaxy mushrooms, jeweled Yule trees, starfield doorways, ribbon bows, compass stars and mini snow globes vary by seed. About one in five worlds holds the fall for a scripted moment framed by pop-up paper curtains: the Slurpy Moth sipping a star, the Rainbow Serpent surfacing, a snowman choir, a goo-deer sleigh dropping gifts, the sky eye opening, a firework finale, a crystal fae ring dance, a jellyfish ascension, or a witch drawing a heart in the sky. Each world also has its own ground shape (rolling hills, terraces, dunes, a valley, mesas or travertine pools) and may float little islands in its sky. Ground layers are stacked like pop-up paper and sink out of the way as the camera passes, so nothing stays hidden. Every world composes its own tune from its seed. Worlds take their time (about 20 seconds each, varied by seed), and some linger, stand still or drift back for a few seconds. A soft bubble in the corner holds the fall so you can stay in any world as long as you like. On portrait screens the camera breathes out after each entry to show a wider view, then eases back in before the next dive. Twenty ground materials (ice, goo, obsidian, cloud, moss, moonsand, ember ash, peppermint and more), eleven ground shapes and twelve kinds of oracle wildlife (iridescent thin-film skin, ripple nerves that leave glyph scars, almond eyes that open onto ray-traced mirror corridors, hyphae crowns, moods, and seeded traits routed to the music, breath, wind, glitches, ripples and scripted moments) mix by seed, and a variety memory tallies every asset shown so that the most-seen ones become rarer. Five sweet biomes join the winter festivals: Fractal Candy Wrap; Milk and Cookies, Cinnamon and Spice; Golden Honey Sweetness; Solstice Venusian Spa Bubbles; and Nebula Crystal Gardens. A Dev asset gallery lists every piece. Random trips (motion blur, kaleidoscope, liquid, hue melt, echo trails, mirror, mirror vault), alien glitches and hidden anomalies (a UFO, a sky eye, numbers in the stars, a door in the snow) appear as the camera glides through each world and tears into the next. Tap the note pill for sound.">
 
 <style>
@@ -2836,11 +2836,14 @@ let fz=0,beat={press:0,hole:0,blink:1,drink:0,smear:0,shake:0,flash:0};
 function ageOf(L,t){return L.born===Infinity||L.born==null?0:Math.max(0,t-L.born)}
 // a world is born (its spiral starts to bloom) shortly after its parent becomes the world we're in
 function makeChild(P,c){const L=makeLevel(c.seed);L.born=(P.rootStart!=null)?P.rootStart+.4:Infinity;return L}
+// eases a value to rest just above a floor: untouched until k before it, never past it, no jolt
+function softFloor(y,lim,k){const s=lim-k;return y<=s?y:s+k*(1-Math.exp(-(y-s)/k))}
 function childPos(L,c,t){
   const age=ageOf(L,t);const tw=-.9*S.spin*Math.exp(-age/2.6)+(S.reduced?0:.04*Math.max(.3,S.spin)*age);
-  const V=L.V,dx=c.x-V.x,dy=c.y-V.y,cs=Math.cos(tw),sn=Math.sin(tw);
+  // wide screens twist on a flattened ellipse, so a layout spread sideways glides instead of swinging down into the ground
+  const A=Math.max(1,L.hw/L.hh),V=L.V,dx=(c.x-V.x)/A,dy=c.y-V.y,cs=Math.cos(tw),sn=Math.sin(tw);
   const bob=S.reduced?0:Math.sin(t*.7+c.i*1.3)*.008*L.hh;
-  return{x:V.x+dx*cs-dy*sn,y:V.y+dx*sn+dy*cs+bob};
+  return{x:V.x+(dx*cs-dy*sn)*A,y:softFloor(V.y+dx*sn+dy*cs+bob,L.hz-c.r*1.15,c.r*.5)};
 }
 function globeBloom(L,c,t){
   const age=ageOf(L,t);let b=elastic((age-.5-c.i*.22)/1.5);
@@ -2922,10 +2925,10 @@ function anomArms(L,t,age,R,pos,und){
   for(const cu of L.curls){const prog=smooth((age-.2)/1.8);if(prog<=0)continue;const pts=[],sg=Math.sign(cu.curl)||1;
     const ns=Math.round(clamp(cu.D*R*.5,22,150));for(let i=0;i<=ns;i++){const s=i/ns*prog;const tail=smooth((s-.62)/.38);
       const a=cu.phi+cu.curl*s+tail*4.2*sg+Math.sin(t*.8+s*5)*.08*und;const rr=cu.D*s*(1-.16*tail)-cu.D*.12*tail*tail;
-      pts.push({x:V.x+Math.cos(a)*rr,y:V.y+Math.sin(a)*rr})}
+      pts.push({x:V.x+Math.cos(a)*rr,y:softFloor(V.y+Math.sin(a)*rr,L.hz-m*.05,m*.06)})}
     const w0=cu.w*2.5;out.push({pts,sg,i:out.length,end:pts[pts.length-1],wf:s=>w0*(1-s*.7)*(1+wob*.1*Math.sin(t*2.2+s*8))*(1-.85*smooth((s-.86)/.14))})}
   L.children.forEach((c,i)=>{const tp=smooth((age-c.i*.18)/1.3);if(tp<=0)return;const P=pos[i];const dx=P.x-V.x,dy=P.y-V.y,D=Math.hypot(dx,dy)||1;
-    const end={x:P.x-dx/D*c.r*.6,y:P.y-dy/D*c.r*.6};const pts=tendrilPts(V,end,c.curl,tp,t,c.i,Math.round(clamp(D*R*.35,14,110)));
+    const end={x:P.x-dx/D*c.r*.6,y:P.y-dy/D*c.r*.6};const pts=tendrilPts(V,end,c.curl,tp,t,c.i,Math.round(clamp(D*R*.35,14,110)));for(const q of pts)q.y=softFloor(q.y,L.hz-m*.05,m*.06);
     const throb=1+wob*.12*Math.sin(t*2.4-c.i);out.push({pts,sg:Math.sign(c.curl)||1,i:out.length,end,wf:s=>(m*.034*(1-s*.75)+c.r*.2*s*s)*throb})});
   return out}
 function anomDrawArms(L,arms,t,R,X,Y,lodA,W,C){
@@ -4065,7 +4068,7 @@ function render(T,rate){pm('world logic');const pr0=performance.now();PERF.t0=pr
   if(SCR&&!S.reduced){cam.cx+=Math.sin(T*.37+root.seed)*root.cs*.14*SCR.hf;cam.cy+=Math.sin(T*.29+1)*root.cs*.05*SCR.hf}
   const tx=W/2+(p.x-cam.cx)*R0,ty=H/2+(p.y-cam.cy)*R0;
   pm('paint 2D');ctx.setTransform(DPR,0,0,DPR,0,0);ctx.fillStyle='#100817';ctx.fillRect(0,0,W,H);
-  OCC={x:tx*DPR,y:ty*DPR,r:c.r*R0*DPR,w:S.reduced?smooth((tau-.2)/.3):smooth((tau-.22)/.28)};
+  OCC={x:tx*DPR,y:ty*DPR,r:c.r*R0*DPR,w:S.reduced?smooth((tau-.4)/.26):smooth((tau-.42)/.22)};
   drawRoot(root,cam,T,-1);
   if(GLMODE){
     const wt=wetAt(T,idx),fr=frostAt(T,idx);
