@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="dark" />
+<link rel="icon" href="data:," />
+<title>Flips Lineage Shelf</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700;900&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  *{box-sizing:border-box}
+  :root{
+    --void:#170a24; --void2:#221038; --violet:#7c3aed; --magenta:#e832c8;
+    --cyan:#39e6e0; --gold:#f2c14e; --ink:#f6efff; --muted:#c9b8e8;
+    --card:rgba(124,58,237,.14); --line:rgba(232,50,200,.35);
+  }
+  html{background:var(--void)}
+  body{
+    margin:0; color:var(--ink); font-family:"Outfit",system-ui,sans-serif;
+    background:
+      radial-gradient(900px 520px at 85% -5%, rgba(232,50,200,.34), transparent 60%),
+      radial-gradient(800px 560px at -10% 22%, rgba(57,230,224,.16), transparent 60%),
+      radial-gradient(1000px 700px at 50% 115%, rgba(124,58,237,.38), transparent 62%),
+      linear-gradient(180deg,#1d0c30, var(--void) 42%, #12071e);
+    min-height:100vh;
+    padding-bottom:max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px));
+  }
+  .wrap{max-width:1080px;margin:0 auto;padding:28px 18px 56px}
+  header{position:relative;padding:26px 4px 8px}
+  .heart-row{color:var(--magenta);letter-spacing:.55em;font-size:15px;text-shadow:0 0 14px rgba(232,50,200,.85)}
+  h1{
+    font-family:"Unbounded",sans-serif;font-weight:900;line-height:1.04;
+    font-size:clamp(30px,6.4vw,58px);margin:14px 0 10px;overflow-wrap:anywhere;
+    background:linear-gradient(92deg,#fff 8%,#f0a6ff 38%,var(--magenta) 62%,var(--cyan) 105%);
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+  }
+  .sub{color:var(--muted);font-size:17px;line-height:1.55;max-width:640px;margin:0 0 20px}
+  .sub b{color:#fff}
+  .playlist-link{
+    display:inline-flex;align-items:center;gap:10px;min-height:48px;padding:12px 20px;
+    border-radius:999px;text-decoration:none;font-weight:700;color:#1c0730;
+    background:linear-gradient(92deg,var(--cyan),#8ff7f2 55%,var(--magenta));
+    box-shadow:0 6px 26px rgba(57,230,224,.35), inset 0 2px 0 rgba(255,255,255,.65);
+  }
+  .playlist-link:active{transform:translateY(1px)}
+  .how{
+    margin:26px 0 6px;color:var(--muted);font-size:15px;line-height:1.5;
+    border-top:1px solid var(--line);padding-top:16px;
+  }
+  .how b{color:var(--cyan)}
+  .shelf{display:grid;gap:18px;margin-top:18px}
+  .pair{
+    position:relative;border:1px solid var(--line);border-radius:26px;padding:20px;
+    background:linear-gradient(150deg,rgba(255,255,255,.07),var(--card) 45%,rgba(23,10,36,.55));
+    box-shadow:0 14px 40px rgba(0,0,0,.38), inset 0 1px 0 rgba(255,255,255,.14);
+    overflow:hidden;
+  }
+  .pair::before{
+    content:"";position:absolute;inset:auto -40px -70px auto;width:220px;height:220px;border-radius:50%;
+    background:radial-gradient(circle at 35% 30%,rgba(255,255,255,.35),rgba(232,50,200,.28) 42%,transparent 70%);
+    pointer-events:none;
+  }
+  .num{
+    font-family:"Unbounded",sans-serif;font-size:12px;font-weight:700;letter-spacing:.18em;
+    color:var(--gold);text-transform:uppercase;margin-bottom:14px;
+  }
+  .num .hrt{color:var(--magenta);letter-spacing:0;text-shadow:0 0 10px rgba(232,50,200,.9)}
+  .cols{display:grid;grid-template-columns:1fr 44px 1fr;align-items:start;gap:6px;position:relative}
+  .side .kicker{font-size:12px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;margin-bottom:7px}
+  .flip-side .kicker{color:var(--magenta)}
+  .orig-side .kicker{color:var(--cyan)}
+  .title{font-family:"Unbounded",sans-serif;font-weight:700;font-size:clamp(16px,2.6vw,21px);line-height:1.3;overflow-wrap:anywhere}
+  .artist{color:var(--muted);font-size:16px;margin-top:6px}
+  .bridge{display:flex;flex-direction:column;align-items:center;gap:2px;padding-top:26px;color:var(--magenta)}
+  .bridge .h{font-size:22px;text-shadow:0 0 16px rgba(232,50,200,.95);animation:pulse 2.6s ease-in-out infinite}
+  .bridge .arr{color:var(--cyan);font-size:18px}
+  @keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.18)}}
+  @media (prefers-reduced-motion:reduce){.bridge .h{animation:none}}
+  .note{position:relative;color:#e7dcff;font-size:15.5px;line-height:1.55;margin:16px 0 0;max-width:760px}
+  .note::before{content:"lineage — ";color:var(--gold);font-weight:700}
+  .actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:18px;position:relative}
+  .play{
+    display:inline-flex;align-items:center;gap:9px;min-height:50px;padding:13px 20px;border-radius:999px;
+    text-decoration:none;font-weight:700;font-size:16px;
+  }
+  .play .tri{font-size:13px}
+  .play-flip{color:#fff;background:linear-gradient(92deg,var(--violet),var(--magenta));
+    box-shadow:0 6px 24px rgba(232,50,200,.42), inset 0 2px 0 rgba(255,255,255,.45)}
+  .play-orig{color:var(--cyan);border:1.5px solid rgba(57,230,224,.65);background:rgba(57,230,224,.08)}
+  .play:active{transform:translateY(1px)}
+  footer{margin-top:34px;color:var(--muted);font-size:14.5px;line-height:1.6;text-align:center}
+  footer .hrt{color:var(--magenta)}
+  @media (max-width:640px){
+    .wrap{padding:20px 14px 48px}
+    .pair{padding:18px 16px;border-radius:22px}
+    .cols{grid-template-columns:1fr}
+    .bridge{flex-direction:row;justify-content:center;padding:8px 0 2px}
+    .bridge .arr{transform:rotate(90deg)}
+    .actions{flex-direction:column}
+    .play{justify-content:center;width:100%}
+    .playlist-link{width:100%;justify-content:center}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="heart-row" aria-hidden="true">♥ ♥ ♥</div>
+    <h1>welcum2our8everHome,bb</h1>
+    <p class="sub">Eleven tracks, shelved in playlist order — each flip beside the song it came from. <b>Tap the flip first, then the original,</b> and hear the lineage happen.</p>
+    <a class="playlist-link" href="https://soundcloud.com/cosmiccaleb/sets/welcum2our8everhome-bb" target="_blank" rel="noopener">♥&nbsp; Source playlist on SoundCloud</a>
+    <p class="how">These aren't producers, not even DJs — they're <b>version artists</b>, dub lineage: keep the heart of the song, rebuild the body underneath it in swamp wonk.</p>
+  </header>
+
+  <main class="shelf" id="shelf"></main>
+
+  <footer><span class="hrt">♥</span> eleven tracks, in the order they were shared <span class="hrt">♥</span></footer>
+</div>
+
+<script>
+var PAIRS = [
+  { flip:"Put your head on my shoulder (Studder Bootleg)", flipArtist:"Studder",
+    flipUrl:"https://soundcloud.com/studderofficial/paul-anka-put-your-head-on-my",
+    orig:"Put Your Head On My Shoulder", origArtist:"Paul Anka",
+    origUrl:"https://open.spotify.com/track/2DpJ9T2RVRanZcYFHKOAfA",
+    note:"A crooner's heart, kept tender — the body under it rebuilt as a bootleg sway." },
+  { flip:"Crumb - Ghostride (chum. flip)", flipArtist:"chum.",
+    flipUrl:"https://soundcloud.com/chum-sound/crumb-ghostride-chum-flip",
+    orig:"Ghostride", origArtist:"Crumb",
+    origUrl:"https://open.spotify.com/track/0R3TWpoxAhT3HDXM7tpRzS",
+    note:"The dreamy heart stays floating; the ride underneath gets re-bodied in wonk." },
+  { flip:"For The Last Time Gaud FLiP", flipArtist:"Tree Gaud",
+    flipUrl:"https://soundcloud.com/treegaud/for-the-last-time-gaud-flip-1",
+    orig:"For the Last Time", origArtist:"$uicideboy$",
+    origUrl:"https://open.spotify.com/track/5m61GgCY2vUmDBlOCfNRX9",
+    note:"Same haunted heart, new skeleton — the flip drags it through the swamp." },
+  { flip:"Young Dolph, Key Glock - Water on Water on Water (FURTHA flip)", flipArtist:"FURTHA",
+    flipUrl:"https://soundcloud.com/furtha-dubs/furtha-water-flip-master",
+    orig:"Water on Water on Water", origArtist:"Young Dolph, Key Glock",
+    origUrl:"https://open.spotify.com/track/5YGhm6pI5s0uxJ2DwrDYqO",
+    note:"The drip is the heart and it stays dripping — everything holding it up is rebuilt." },
+  { flip:"YG - I'm Good (SMPLMND x UZIAK Flip)", flipArtist:"SMPLMND",
+    flipUrl:"https://soundcloud.com/itzsmpl/aba80f37-acd2-4f96-8b4a-db498b693c46",
+    orig:"I'm Good", origArtist:"YG",
+    origUrl:"https://open.spotify.com/track/3FapB0kPqSHBZLHDyv4e15",
+    note:"Two version artists on one heart: the boast stays, the body doubles down in wonk." },
+  { flip:"Memorecks - Trouble (chum. flip)", flipArtist:"chum.",
+    flipUrl:"https://soundcloud.com/chum-sound/memorecks-trouble-chum-flip",
+    orig:"Trouble (feat. Jenna Pemkowski)", origArtist:"Memorecks",
+    origUrl:"https://open.spotify.com/track/4jUGgKiQbCgqUxWMp7i54l",
+    note:"Trouble's heart kept close, its body re-poured — chum.'s second heart on the shelf." },
+  { flip:"Of the Trees & Earth Gang - Look Into My Eyes (Xenotype flip)", flipArtist:"Xenotype",
+    flipUrl:"https://soundcloud.com/xenotypebass/of-the-trees-earth-gang-look",
+    orig:"Look Into My Eyes", origArtist:"Of The Trees, EARTHGANG",
+    origUrl:"https://open.spotify.com/track/5ecgJKrVy6Kl7tcjo6QJg2",
+    note:"The gaze is the heart; Xenotype rebuilds everything around the looking." },
+  { flip:"Remy Bond Flip", flipArtist:"Flomatik",
+    flipUrl:"https://soundcloud.com/flomatik/remy-bond-x-bigxthaplug",
+    orig:"Summer Song", origArtist:"Remy Bond",
+    origUrl:"https://open.spotify.com/track/0pwIbDtddJhPSyLaWecP9j",
+    note:"Summer's heart kept sunlit — Flomatik rebuilds the body underneath it." },
+  { flip:"FUKUMEAN FLIP", flipArtist:"Artifakts",
+    flipUrl:"https://soundcloud.com/artifakts/fukumean-flip",
+    orig:"fukumean", origArtist:"Gunna",
+    origUrl:"https://open.spotify.com/track/4rXLjWdF2ZZpXCVTfWcshS",
+    note:"Gunna's shrug is the heart and it stays unbothered — Artifakts rebuilds the ground it struts on." },
+  { flip:"Young Dolph - Hashtag (SpacePak flip)", flipArtist:"SpacePak",
+    flipUrl:"https://soundcloud.com/spacepak/hashtag-v1",
+    orig:"Hashtag", origArtist:"Young Dolph, Key Glock",
+    origUrl:"https://open.spotify.com/track/1vU4dDq0qtq8LVH8A4A4fB",
+    note:"The tag is the heart and it stays tagged — SpacePak rebuilds the body it hangs on." },
+  { flip:"Koastle - Stay Close (strange language Remix)", flipArtist:"strange language",
+    flipUrl:"https://soundcloud.com/strangelanguagee/stay-close-mixed-wav",
+    orig:"Stay Close", origArtist:"Koastle, DLG.",
+    origUrl:"https://open.spotify.com/track/78cZf7Lvdd4hZsIqOWze2Z",
+    note:"The plea to stay close stays tender at the center; strange language re-bodies everything holding it." }
+];
+
+function el(tag, cls, text){
+  var n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (text != null) n.textContent = text;
+  return n;
+}
+
+var shelf = document.getElementById("shelf");
+PAIRS.forEach(function(p, i){
+  var card = el("section", "pair");
+  var num = el("div", "num");
+  num.appendChild(el("span", "hrt", "♥ "));
+  num.appendChild(document.createTextNode("Hearted track " + (i + 1) + " of " + PAIRS.length));
+  card.appendChild(num);
+
+  var cols = el("div", "cols");
+
+  var flipSide = el("div", "side flip-side");
+  flipSide.appendChild(el("div", "kicker", p.flipKicker || "The flip"));
+  flipSide.appendChild(el("div", "title", p.flip));
+  flipSide.appendChild(el("div", "artist", p.flipArtist));
+  cols.appendChild(flipSide);
+
+  var bridge = el("div", "bridge");
+  bridge.setAttribute("aria-hidden", "true");
+  bridge.appendChild(el("span", "h", "♥"));
+  bridge.appendChild(el("span", "arr", "⇄"));
+  cols.appendChild(bridge);
+
+  var origSide = el("div", "side orig-side");
+  origSide.appendChild(el("div", "kicker", p.origKicker || "The original"));
+  origSide.appendChild(el("div", "title", p.orig));
+  origSide.appendChild(el("div", "artist", p.origArtist));
+  cols.appendChild(origSide);
+  card.appendChild(cols);
+
+  card.appendChild(el("p", "note", p.note));
+
+  var actions = el("div", "actions");
+  var flipLink = el("a", "play play-flip");
+  flipLink.href = p.flipUrl;
+  flipLink.target = "_blank"; flipLink.rel = "noopener";
+  flipLink.appendChild(el("span", "tri", "▶"));
+  flipLink.appendChild(document.createTextNode(p.flipBtn || " 1 · Play the flip"));
+  actions.appendChild(flipLink);
+
+  var origLink = el("a", "play play-orig");
+  origLink.href = p.origUrl;
+  origLink.target = "_blank"; origLink.rel = "noopener";
+  origLink.appendChild(el("span", "tri", "▶"));
+  origLink.appendChild(document.createTextNode(p.origBtn || " 2 · Then the original"));
+  actions.appendChild(origLink);
+  card.appendChild(actions);
+  shelf.appendChild(card);
+});
+</script>
+</body>
+</html>
