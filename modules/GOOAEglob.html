@@ -16,9 +16,10 @@
   --goo-ease-squish:cubic-bezier(.34,1.56,.64,1);
   --goo-rainbow:linear-gradient(120deg,var(--goo-magenta),var(--goo-neon),var(--goo-cyan),var(--goo-toxic),var(--goo-lime),var(--goo-gold),var(--goo-pink));
 }
-html,body{margin:0;height:100%;overflow:hidden;background:var(--goo-void);color:var(--goo-milk);
+html,body{margin:0;height:100%;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;background:var(--goo-void);color:var(--goo-milk);
   font-family:ui-rounded,"SF Pro Rounded","Nunito",system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
-canvas{position:fixed;inset:0;width:100vw;height:100vh;display:block;opacity:0;transition:opacity 1.4s ease}
+input,select,textarea{-webkit-user-select:text;user-select:text}
+canvas{position:fixed;left:0;top:0;width:100%;height:100%;display:block;opacity:0;transition:opacity 1.4s ease}
 body.ready canvas{opacity:1}
 .shell{position:fixed;z-index:5;top:calc(10px + env(safe-area-inset-top));left:calc(10px + env(safe-area-inset-left));right:calc(10px + env(safe-area-inset-right));
   display:flex;justify-content:space-between;pointer-events:none}
@@ -38,6 +39,13 @@ body.gal #holdbtn{display:none}
 .bk-prog{margin:8px 0 4px;height:8px;border-radius:8px;background:rgba(255,255,255,.1);overflow:hidden;box-shadow:inset 0 1px 2px rgba(0,0,0,.4)}
 .bk-prog i{display:block;height:100%;border-radius:8px;background:linear-gradient(90deg,#ff4bbf,#ffd36a,#a6ff3a);box-shadow:0 0 10px rgba(255,75,191,.6);transition:width .6s}
 .bk-count{font:700 12px system-ui,sans-serif;color:rgba(255,246,255,.7)}
+.bk-row{display:flex;align-items:center;gap:10px}
+.bk-sort{font:800 11px system-ui,sans-serif;color:#fff6ff;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.22);border-radius:999px;padding:5px 10px;cursor:pointer}
+.bk-sort:focus-visible{outline:2px solid #E8FF65;outline-offset:2px}
+.bk-tile .new{position:absolute;top:2px;left:6px;font:900 9.5px system-ui;letter-spacing:.06em;padding:3px 6px;border-radius:999px;color:#fff;background:linear-gradient(135deg,#ff4bbf,#b000ff);box-shadow:0 0 10px rgba(255,75,191,.7);z-index:1}
+.bk-tab .dot{width:7px;height:7px;border-radius:50%;background:#ff4bbf;box-shadow:0 0 6px #ff4bbf;display:inline-block}
+.bk-var .nw{color:#ff4bbf;margin-left:4px}
+#bookbtn.has-new::after{content:'';position:absolute;top:5px;right:5px;width:9px;height:9px;border-radius:50%;background:#ff4bbf;box-shadow:0 0 8px #ff4bbf}
 .bk-x{flex:none;width:40px;height:40px;border-radius:50%;border:0;cursor:pointer;color:#fff6ff;font:700 16px/1 system-ui;background:rgba(255,255,255,.1);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.22);backdrop-filter:blur(4px)}
 .bk-x:focus-visible,.bk-tab:focus-visible,.bk-tile:focus-visible,.bk-var:focus-visible,.bk-share:focus-visible{outline:2px solid #E8FF65;outline-offset:2px}
 .bk-tabs{display:flex;gap:8px;overflow-x:auto;padding:2px 6px 12px;scrollbar-width:none;-webkit-mask:linear-gradient(90deg,#000 88%,transparent)}.bk-tabs::-webkit-scrollbar{display:none}
@@ -171,7 +179,7 @@ body.gal .shell,body.gal .panel{visibility:hidden}
 <canvas id="fx" aria-hidden="true"></canvas>
 <div id="book" hidden role="dialog" aria-modal="true" aria-label="Sticker book">
   <div class="bk-page">
-    <header class="bk-head"><div class="bk-title"><h2>✦ sticker book</h2><div class="bk-prog"><i id="bkbar"></i></div><span id="bkcount" class="bk-count"></span></div>
+    <header class="bk-head"><div class="bk-title"><h2>✦ sticker book</h2><div class="bk-prog"><i id="bkbar"></i></div><div class="bk-row"><span id="bkcount" class="bk-count"></span><button id="bksort" class="bk-sort" type="button"></button></div></div>
       <button id="bkclose" class="bk-x" type="button" aria-label="Close sticker book">✕</button></header>
     <nav id="bktabs" class="bk-tabs" role="tablist" aria-label="Sticker pages"></nav>
     <div id="bkgrid" class="bk-grid"></div>
@@ -334,10 +342,11 @@ function resize(){
   DPR=Math.min(dprCap,devicePixelRatio||1);
   const pw=Math.round(W*DPR),ph=Math.round(H*DPR);
   cv.width=pw;cv.height=ph;if(pc!==cv){pc.width=pw;pc.height=ph}if(cutC){cutC.width=pw;cutC.height=ph}
+  for(const c of [cv,pc,document.getElementById('fx')])if(c){c.style.width=W+'px';c.style.height=H+'px'}   // not 100vh: on phones that is taller than what's visible, which pushed taps lower down the screen
   Rs=Math.hypot(W,H)/2*1.01;hw=(W/2)/Rs;hh=(H/2)/Rs;
   if(GLMODE&&typeof glResize==='function')glResize();
 }
-addEventListener('resize',resize);
+addEventListener('resize',resize);if(window.visualViewport)visualViewport.addEventListener('resize',()=>{if(innerWidth!==W||innerHeight!==H)resize()});
 
 const RMQ=matchMedia('(prefers-reduced-motion: reduce)');
 const S={ecoForce:'',exact:false,wxAmt:1,cloudAmt:1,aurAmt:1,breath:.25,fmod:true,scripts:true,vault:true,tex:true,trips:true,glitch:true,paper:true,dur:20,snow:1,spin:1,und:1,bloom:1,depth:1,dof:true,lace:true,halo:true,frost:true,warp:true,eye:true,ripple:true,beads:true,smear:true,lens:true,reduced:RMQ.matches,paused:false};
@@ -518,6 +527,7 @@ function makeLevel(seed){
     const dep=r();L.props.push({k:rule(FE.props,GROUND_PROPS,'prop'),x:px,dep,s:L.cs*(.22+dep*.22)*Math.exp((r()+r()-1)*.4)*(r()<.12?1.7:1)*(E.big||1),seed:r()*99})}
   L.props.sort((a,b)=>a.dep-b.dep);
   L.sprops=[];const ns=(r()*3)|0;for(let k=0;k<ns;k++)L.sprops.push({k:pick(SKY_PROPS),x:(r()*2-1)*hw*.75,y:-hh*(.1+r()*.6),s:L.cs*(.22+r()*.12),seed:r()*99});
+  if(hash(L.seed*7.31+.17)<.7){const q=k=>hash(L.seed*13.7+k*3.1);L.sprops.push({k:SKY_PROPS[Math.floor(q(1)*SKY_PROPS.length)],x:(q(2)*2-1)*hw*.75,y:-hh*(.12+q(3)*.55),s:L.cs*(.22+q(4)*.12),seed:q(5)*99})}   // a little more to find up high
   // spiral layout
   const m=Math.min(hw,hh);
   L.V={x:(r()-.5)*.3*hw,y:-hh*(.3+r()*.1)};
@@ -1501,15 +1511,18 @@ function drawLanterns(L,t){
 function drawSkyfolk(L,t){
   const w=S.reduced?0:t;
   for(const f of L.skyfolk){
+    if(IN_ROOT&&!GALLERY){const isS=f.k==='serpent',h=hitAdd('SKY',f,L,0,ctx.getTransform(),0,isS?-L.hh*.6:-L.hh*.3,isS?L.hw*.9:L.hw*.75);   // the pixel test finds the actual body
+      hitDraw(h,()=>{const o=L.skyfolk;L.skyfolk=[f];try{drawSkyfolk(L,t)}finally{L.skyfolk=o}})}
+    const pe=pokeEnv(f,t);
     if(f.k==='serpent'){const n=26;
-      for(let i=n;i>=0;i--){const u=i*.07,ph=w*.25+f.seed-u;const x=Math.sin(ph)*L.hw*.8,y=-L.hh*.6+Math.sin(ph*2.1+f.seed)*L.hh*.18,rr=.028*(1-i/n*.75);
+      for(let i=n;i>=0;i--){const u=i*.07,ph=w*.25+f.seed-u;const x=Math.sin(ph)*L.hw*.8,y=-L.hh*.6+Math.sin(ph*2.1+f.seed)*L.hh*.18+Math.sin(i*.9-t*12)*pe*.03,rr=.028*(1-i/n*.75)*(1+.12*Math.max(0,pe));
         circ(x,y,rr);ctx.fillStyle=hsl(i*14+w*60,95,64);ctx.fill();if(i%3===0){circ(x,y-rr*.3,rr*.35);ctx.fillStyle='rgba(255,255,255,.4)';ctx.fill()}
         if(i===0){ctx.fillStyle='#E8FF65';poly([x-rr*.6,y-rr*.7,x-rr*.9,y-rr*1.8,x-rr*.1,y-rr*.9]);ctx.fill();poly([x+rr*.6,y-rr*.7,x+rr*.9,y-rr*1.8,x+rr*.1,y-rr*.9]);ctx.fill();
           ctx.fillStyle='#100817';circ(x-rr*.35,y-rr*.1,rr*.18);ctx.fill();circ(x+rr*.35,y-rr*.1,rr*.18);ctx.fill()}}}
     else{const a=w*.6+f.seed*9,x=Math.cos(a)*L.hw*.55+Math.sin(a*2.3)*.1,y=-L.hh*.3+Math.sin(a*1.7)*L.hh*.2,s=.016,fl=Math.abs(Math.sin(w*14+f.seed))*.8+.2;
       for(let k=1;k<6;k++){const a2=a-k*.05;glowL(Math.cos(a2)*L.hw*.55+Math.sin(a2*2.3)*.1,-L.hh*.3+Math.sin(a2*1.7)*L.hh*.2,s*.8*(1-k/6),'rgba(232,255,101,.6)')}
       ctx.save();ctx.translate(x,y);for(const sd of[-1,1]){ctx.save();ctx.scale(sd*fl,1);ctx.fillStyle='rgba(217,165,255,.6)';ctx.beginPath();ctx.ellipse(s*1.1,-s*.5,s*1.1,s*.55,-.5,0,TAU);ctx.fill();ctx.beginPath();ctx.ellipse(s*.8,s*.4,s*.7,s*.35,.4,0,TAU);ctx.fill();ctx.restore()}
-      glowL(0,0,s*2.5,'rgba(255,255,255,.7)');circ(0,0,s*.35);ctx.fillStyle='#fff';ctx.fill();ctx.restore()}
+      glowL(0,0,s*2.5*(1+1.2*Math.max(0,pe)),'rgba(255,255,255,.7)');circ(0,0,s*.35);ctx.fillStyle='#fff';ctx.fill();ctx.restore()}
   }
 }
 function drawConfetti(L,t){
@@ -1526,11 +1539,11 @@ function bandItems(L,t,k,grow){
     if(!GALLERY){const cy=y-f.s*.45,sx=CM.a*f.x+CM.c*cy+CM.e,sy=CM.b*f.x+CM.d*cy+CM.f,rr=f.s*ck*1.3+8;if(sx+rr<0||sx-rr>cw||sy+rr<0||sy-rr>ch)continue}   // off-screen: nothing to see, nothing to draw
     const g=grow(f);if(g<=.01)continue;
     if(glowOn&&!f.clone)glowL(f.x,y-f.s*.45,f.s*.75,rgba(L.goo[(f.seed|0)%3],.22*(.6+.4*Math.sin(tt*1.3+f.seed))));
-    if(HM)hitAdd('FLORA',f,L,k,HM,f.x,y-f.s*.45,f.s*.55);
+    const hh=HM?hitAdd('FLORA',f,L,k,HM,f.x,y-f.s*.45,f.s*.55):null;
     ctx.save();ctx.translate(f.x,y);const pe=pokeEnv(f,t);
     {const h=hash(f.seed);let lean=pe*.28,sc=1+.07*Math.max(0,pe);if(E){lean+=wd*.2*(1-.5*E.cold)*(.7+.6*h)+Math.sin(tt*(.6+E.energy*1.4)+f.seed)*.05*E.energy;sc*=(1+bt*.05*E.lush*(h<.5?1:0))*(1-.12*st)}
       if(lean)ctx.transform(1,0,-lean,1,0,0);if(sc!==1)ctx.scale(sc,sc)}
-    ctx.scale(.8+.2*Math.min(1,g),g);ctx.translate(-f.x,-y);drawFlora(L,f,f.x,y,f.s,t);ctx.restore();
+    ctx.scale(.8+.2*Math.min(1,g),g);ctx.translate(-f.x,-y);hitDraw(hh,()=>drawFlora(L,f,f.x,y,f.s,t));drawFlora(L,f,f.x,y,f.s,t);ctx.restore();
     if(E&&E.humid>.6&&!f.clone&&hash(f.seed*1.7)<.35){const ph=((tt*.5+hash(f.seed*3.1))%1);if(ph<.6){const q=ph/.6;circ(f.x+f.s*.08,y-f.s*.6+f.s*.6*q*q,f.s*.025);ctx.fillStyle='rgba(205,232,255,.75)';ctx.fill()}}}
   for(const c of L.critters){if(c.band!==k)continue;const g=grow(c);if(g<=.01)continue;let x,crouch=1;
     if(L.special==='parade'){c._dir=1;x=((c.x+1.3+tt*.07)%2.6+2.6)%2.6-1.3}
@@ -1540,8 +1553,8 @@ function bandItems(L,t,k,grow){
     if(PLAY_ON){x=lerp(x,L.cx+(x-L.cx)*.65,.6);if(hash(Math.floor(t*1.3)+c.seed)<.18&&c._pk==null)crouch*=1.06}   // held: they gather closer
     let y=bandTop(L,k,x)+L.bandD*.2;
     if(c._pk!=null){const d=t-c._pk;if(d>=0&&d<1.4){y-=Math.abs(Math.sin(d*7))*Math.exp(-d*2.6)*c.s*.7;crouch*=1+.1*Math.sin(d*14)*Math.exp(-d*4)}}
-    if(HM)hitAdd('CRITTER',c,L,k,HM,x,y-c.s*.35,c.s*.55);
-    ctx.save();ctx.translate(x,y);ctx.scale(.8+.2*Math.min(1,g),g*crouch);ctx.translate(-x,-y);drawCritter(L,c,x,y,c.s*(FAUNA[c.k]?1.45:1),t);ctx.restore()}
+    const hh=HM?hitAdd('CRITTER',c,L,k,HM,x,y-c.s*.35,c.s*.55):null;
+    ctx.save();ctx.translate(x,y);ctx.scale(.8+.2*Math.min(1,g),g*crouch);ctx.translate(-x,-y);{const cs=c.s*(FAUNA[c.k]?1.45:1);hitDraw(hh,()=>drawCritter(L,c,x,y,cs,t));drawCritter(L,c,x,y,cs,t)}ctx.restore()}
   if(L.bunting&&L.bunting.band===k&&grow(L.bunting)>.5)drawBunting(L,L.bunting,t);
   if(grow({dep:.5})>.5)drawAnomalyBand(L,t,k);
 }
@@ -1901,14 +1914,40 @@ function ecoDNA(L){const E=L.eco;if(!E)return '';return E.name+' · '+L.flora.le
    turn, props wobble, every touch is a note in the world's key. First finds peel off as die-cut stickers into a book; a few
    things in each world are secret keys that bend the fall toward their home. Holding a world opens it as a pop-up diorama. ---------- */
 let HITS=[],FXN=[],FX_DIRTY=false,TARGET_SCR=null,MK_HINT=null,PLAY_ON=false;
-const PLAYT={x:0,y:0,tx:0,ty:0},TOUCH={down:false,x:0,y:0,x0:0,y0:0,t0:0,last:0},BOOK_KEY='gooae-spiral-book-v1',BOOK_TYPES=['CENTER','PROP','FLORA','CRITTER'];
+const PLAYT={x:0,y:0,tx:0,ty:0},TOUCH={down:false,x:0,y:0,x0:0,y0:0,t0:0,last:0},BOOK_KEY='gooae-spiral-book-v1',BOOK_TYPES=['CENTER','PROP','FLORA','CRITTER','SKY'];const SKYKEY={serpent:'rainbow serpent',crystal:'snowflake crystal',isle:'floating isle'};
 let BOOK=(()=>{try{const b=JSON.parse(localStorage.getItem(BOOK_KEY)||'null');return b&&b.finds?b:{v:1,finds:{}}}catch(e){return{v:1,finds:{}}}})(),BOOKMODE=false,BOOKREG=null,BOOKGL=null;
+if(!(BOOK.v>=2)){for(const id in BOOK.finds)BOOK.finds[id].seen=Date.now();BOOK.v=2;try{localStorage.setItem(BOOK_KEY,JSON.stringify(BOOK))}catch(e){}}
 function bookSave(){try{localStorage.setItem(BOOK_KEY,JSON.stringify(BOOK))}catch(e){SWAL(e)}}
 function bookCount(){return Object.keys(BOOK.finds).length}
-function bookUI(){const b=$('bookbtn');if(!b)return;const n=bookCount();b.hidden=n===0;b.textContent=n?'✦'+n:'';b.setAttribute('aria-label','Sticker book, '+n+' found')}
-function hitAdd(type,ref,L,band,M,x,y,r){if(HITS.length>=500)return;HITS.push({type,ref,L,band,x:(M.a*x+M.c*y+M.e)/DPR,y:(M.b*x+M.d*y+M.f)/DPR,r:Math.max(12,r*Math.hypot(M.a,M.b)/DPR)})}
-function hitAt(x,y,pad){let best=null,bs=1e9;const pr={CRITTER:0,PROP:.15,FLORA:.25,CENTER:.6};
-  for(const h of HITS){const d=Math.hypot(h.x-x,h.y-y);if(d>h.r+pad)continue;const sc=d/h.r+pr[h.type];if(sc<bs){bs=sc;best=h}}return best}
+// new = never opened since it was found; a find with a variant found after the last look counts too
+function bkLatest(F){let m=F.t||0;for(const v in F.vars){const t=bkRec(F.vars[v]).t||0;if(t>m)m=t}return m}
+function bkIsNew(F){return !!F&&bkLatest(F)>(F.seen||0)}
+function bookUI(){const b=$('bookbtn');if(!b)return;const n=bookCount();b.hidden=n===0;b.textContent=n?'✦'+n:'';b.classList.toggle('has-new',Object.values(BOOK.finds).some(bkIsNew));b.setAttribute('aria-label','Sticker book, '+n+' found')}
+var PICKING=false;
+function hitAdd(type,ref,L,band,M,x,y,r){if(PICKING||HITS.length>=500)return null;const h={type,ref,L,band,x:(M.a*x+M.c*y+M.e)/DPR,y:(M.b*x+M.d*y+M.f)/DPR,r:Math.max(12,r*Math.hypot(M.a,M.b)/DPR)};HITS.push(h);return h}
+// remember exactly how a hit was drawn, so a tap can test its real pixels
+function hitDraw(h,fn){if(h){h.PM=ctx.getTransform();h.draw=fn}}
+const PICK={c:null,g:null,R:10};
+function pickDist(h,x,y){const R=PICK.R,N=2*R+1;if(h.round)return Math.max(0,Math.hypot(h.x-x,h.y-y)-h.rc);if(!h.draw||!h.PM)return null;
+  if(!PICK.c){PICK.c=document.createElement('canvas');PICK.c.width=PICK.c.height=N;PICK.g=PICK.c.getContext('2d',{willReadFrequently:true})}
+  const g=PICK.g,m=h.PM,k=1/DPR,keep=ctx,keepAL=AL;g.setTransform(1,0,0,1,0,0);g.globalAlpha=1;g.globalCompositeOperation='source-over';g.clearRect(0,0,N,N);
+  g.setTransform(m.a*k,m.b*k,m.c*k,m.d*k,m.e*k-(x-R),m.f*k-(y-R));
+  ctx=g;AL=1;PICKING=true;try{g.save();h.draw();g.restore()}catch(e){SWAL(e)}finally{ctx=keep;AL=keepAL;PICKING=false}
+  const d=g.getImageData(0,0,N,N).data;let best=Infinity;
+  for(let j=0;j<N;j++)for(let i=0;i<N;i++)if(d[(j*N+i)*4+3]>48){const dd=Math.hypot(i-R,j-R);if(dd<best)best=dd}
+  return best}
+function hitAtCircle(x,y,pad){let best=null,bs=1e9;const pr={CRITTER:0,SKY:.05,PROP:.15,FLORA:.25,CENTER:.6,SET:.7};
+  for(const h of HITS){const d=Math.hypot(h.x-x,h.y-y);if(d>h.r+pad)continue;const sc=d/h.r+(pr[h.type]||.5);if(sc<bs){bs=sc;best=h}}return best}
+// a tap goes through transparent pixels: the top-most thing actually painted under the finger wins
+function hitAt(x,y,pad){const cand=[];for(let i=HITS.length-1;i>=0;i--){const h=HITS[i];if(Math.hypot(h.x-x,h.y-y)<=h.r+pad+PICK.R)cand.push(h)}
+  if(!cand.length)return null;let near=null,nd=Infinity,tested=0;
+  for(let ci=0;ci<cand.length;ci++){const h=cand[ci];if(tested>=24)break;const d=pickDist(h,x,y);if(d==null)continue;tested++;
+    if(d<=3){if(h.type!=='FLORA')return h;               // painted right under the finger, and nothing painted above it
+      for(let cj=ci+1;cj<cand.length&&cj<ci+12;cj++){const u=cand[cj];if((u.type==='CRITTER'||u.type==='PROP')&&pickDist(u,x,y)<=3)return u}  // a creature peeking through leaves wins
+      return h}
+    if(d<nd-1.5){nd=d;near=h}}                          // a near miss: keep the closest painted thing (top-most on ties)
+  if(near)return near;
+  return tested?null:hitAtCircle(x,y,pad)}
 // ripple-bloom: a poke hops to neighbours in the same and next bands, weaker and later with distance
 function pokeFlora(L,f,s,t0){f._pk=t0;f._ps=s;for(const g of L.flora){if(g===f)continue;const db=Math.abs(g.band-f.band),dx=Math.abs(g.x-f.x);if(db>1||dx>.7)continue;
   const s2=s*.75*Math.exp(-dx*2.5)*(db?.7:1);if(s2<.08)continue;const at=t0+dx*.55+db*.12;if(g._pk!=null&&g._pk>t0-.4&&g._ps>=s2)continue;g._pk=at;g._ps=s2}}
@@ -1919,8 +1958,8 @@ function sizeClass(h){const r=h.ref,L=h.L;if(h.type==='FLORA')return r.m>1.7?'gi
 function variantOf(h){const r=h.ref,L=h.L,v=[sizeClass(h)];
   if(h.type==='FLORA'){if(r.glitch)v.push('glitched');if(L.eco)v.push(L.eco.k)}
   else if(h.type==='CRITTER'&&FAUNA[r.k]){const G=faunaGenome(r,L);v.push(G.eyes.style+' eyes');if(G.acc&&G.acc.style&&G.acc.style!=='none')v.push(G.acc.style);if(G.pat&&G.pat.style!=='plain')v.push(G.pat.style)}
-  else if(h.type==='CENTER'||h.type==='PROP')v.push(L.fest.n);return v.filter(Boolean).join(' · ')}
-function bookId(h){return h.type+':'+(h.type==='CENTER'?CP[h.L.ci].n:h.ref.k)}
+  else if(h.type==='CENTER'||h.type==='PROP'||h.type==='SKY')v.push(L.fest.n);return v.filter(Boolean).join(' · ')}
+function bookId(h){return h.type+':'+(h.type==='CENTER'?CP[h.L.ci].n:h.type==='SKY'?(SKYKEY[h.ref.k]||h.ref.k):h.ref.k)}
 function regFor(id){if(!BOOKREG){BOOKREG=buildRegistry();BOOKGL=galleryLevel()}const [tp,...rest]=id.split(':'),k=rest.join(':');return BOOKREG.find(a=>a.type===tp&&a.key===k)}
 // a die-cut sticker of the exact thing you touched
 function makeSticker(h){const S2=168,c=document.createElement('canvas');c.width=c.height=S2;const g=c.getContext('2d'),save=ctx,sAL=AL,sGR=GROW,sIR=IN_ROOT;
@@ -1944,7 +1983,14 @@ function bend(h){const i=entryAt(FT),e=chain[i],L=e.L;if(L!==h.L||tauOf(e,FT)>.7
   nl.born=L.rootStart!=null?L.rootStart+.4:Infinity;nl.rootStart=e.start+e.D+e.P;tc.seed=seed;tc.level=nl;if(chain.length>i+1)chain.length=i+1;h.ref.key=false;
   if(TARGET_SCR)FXN.push({k:'streak',x0:h.x,y0:h.y,x1:TARGET_SCR.x,y1:TARGET_SCR.y,t0:performance.now()});aFx('portal');
   $('live').textContent='The path bends: the next world changes';return true}
+function fxLabel(text){FXN=FXN.filter(f=>f.k!=='label');FXN.push({k:'label',text,t0:performance.now()});$('live').textContent=text}
+function setTouch(h,x,y){const r=h.ref,now=performance.now();
+  if(r.k==='eye'){AN.tapT=FT;fxLabel('👁 the anomaly sees you');aFx('touch',{type:'SET',pan:clamp(x/W*2-1,-1,1)})}
+  else if(r.k==='portal'){const nm=r.c.level&&r.c.level.name?r.c.level.name.split(' · ')[0]:null;FXN.push({k:'ring',x:h.x,y:h.y,t0:now});
+    fxLabel(r.isT?'🫧 next: '+(nm||'the next world')+' ✦':'🫧 a portal'+(nm?' to '+nm:'')+' ✦');aFx('portal')}
+  else if(r.k==='moment'){fxLabel('✦ '+((MOMENTS[r.M.k]||{}).n||'a moment'));aFx('touch',{type:'SET',pan:clamp(x/W*2-1,-1,1)})}}
 function onTap(x,y){const h=hitAt(x,y,PLAY_ON?26:12),t=FT;FXN.push({k:'ring',x,y,t0:performance.now()});if(!h)return;
+  if(h.type==='SET'){setTouch(h,x,y);return}
   if(h.type==='FLORA')pokeFlora(h.L,h.ref,1,t);else{h.ref._pk=t;h.ref._ps=1}
   aFx('touch',{type:h.type,pan:clamp(x/W*2-1,-1,1)});collect(h,x,y);if(h.ref.key)bend(h)}
 function brushAt(x,y){for(const h of HITS)if(h.type==='FLORA'&&Math.hypot(h.x-x,h.y-y)<h.r+18){const f=h.ref;if(f._pk==null||FT-f._pk>.5)pokeFlora(h.L,f,.55,FT)}}
@@ -1975,7 +2021,7 @@ function fxDraw(){const c=$('fx');if(!c)return;if(!FXN.length&&!FX_DIRTY)return;
   FX_DIRTY=FXN.length>0}
 /* ---------- STICKER BOOK (PROPOSED · GOO-SPIRAL-BOOK-V1): its own album. Found stickers sit on the page as tilted die-cuts showing
    the variant you actually found; a tap expands one into a sheet with its variants and a share button that saves a JPG card. ---------- */
-const BK_TABS=[['ALL','✦','all'],['CENTER','🏰','centerpieces'],['PROP','🎁','props'],['FLORA','🌿','flora'],['CRITTER','🐾','critters']];
+const BK_TABS=[['ALL','✦','all'],['CENTER','🏰','centerpieces'],['PROP','🎁','props'],['FLORA','🌿','flora'],['CRITTER','🐾','critters'],['SKY','☁️','sky']];
 let BK={open:false,tab:'ALL',sel:null,var:null,queue:[],cache:new Map()};
 function bkPool(){if(!BOOKREG){BOOKREG=buildRegistry();BOOKGL=galleryLevel()}return BOOKREG.filter(a=>BOOK_TYPES.includes(a.type)&&(a.type!=='CRITTER'||FAUNA[a.key]||a.key==='sprite'||a.key==='gooling'))}
 function bkRec(v){return v&&typeof v==='object'?v:{t:typeof v==='number'?v:Date.now()}}
@@ -1998,12 +2044,15 @@ function openBook(on){BK.open=on;$('book').hidden=!on;document.body.classList.to
 function bkRender(){const pool=bkPool(),tabs=$('bktabs'),grid=$('bkgrid'),fnd=a=>!!BOOK.finds[a.type+':'+a.key];
   const all=pool.filter(fnd).length;$('bkcount').textContent=all+' / '+pool.length;$('bkbar').style.width=(100*all/Math.max(1,pool.length)).toFixed(1)+'%';
   tabs.innerHTML='';for(const [tp,ic,lab] of BK_TABS){const its=tp==='ALL'?pool:pool.filter(a=>a.type===tp),n=its.filter(fnd).length,b=document.createElement('button');b.type='button';b.className='bk-tab';b.setAttribute('role','tab');b.setAttribute('aria-selected',tp===BK.tab);
-    b.innerHTML=`<span class="ic">${ic}</span><span class="lb">${lab}</span><span class="ct">${n}/${its.length}</span>`;b.onclick=()=>{BK.tab=tp;bkRender()};tabs.appendChild(b)}
-  const its=(BK.tab==='ALL'?pool:pool.filter(a=>a.type===BK.tab)),list=its.filter(fnd).concat(its.filter(a=>!fnd(a)));grid.innerHTML='';BK.queue.length=0;
+    const hasNew=its.some(a=>bkIsNew(BOOK.finds[a.type+':'+a.key]));
+    b.innerHTML=`<span class="ic">${ic}</span><span class="lb">${lab}</span><span class="ct">${n}/${its.length}</span>${hasNew?'<span class="dot" aria-label="new"></span>':''}`;b.onclick=()=>{BK.tab=tp;bkRender()};tabs.appendChild(b)}
+  const srt=BOOK.sort==='catalogue'?'catalogue':'recent';$('bksort').textContent=srt==='recent'?'⇅ newest first':'⇅ catalogue order';$('bksort').setAttribute('aria-label','Sort: '+(srt==='recent'?'newest first':'catalogue order')+'. Tap to change');
+  const its=(BK.tab==='ALL'?pool:pool.filter(a=>a.type===BK.tab)),got=its.filter(fnd);if(srt==='recent')got.sort((a,b)=>bkLatest(BOOK.finds[b.type+':'+b.key])-bkLatest(BOOK.finds[a.type+':'+a.key]));
+  const list=got.concat(its.filter(a=>!fnd(a)));grid.innerHTML='';BK.queue.length=0;
   for(const a of list){const id=a.type+':'+a.key,F=BOOK.finds[id],b=document.createElement('button');b.type='button';b.className='bk-tile'+(F?'':' locked');
     b.style.setProperty('--r',((hash(id.length*7.3+id.charCodeAt(1)*.37+id.charCodeAt(id.length-1)*.11)-.5)*10).toFixed(1)+'deg');
-    if(F){const nv=Object.keys(F.vars).length;b.setAttribute('aria-label',a.name+', '+nv+' variant'+(nv>1?'s':''));b.innerHTML=`<span class="st"></span>${nv>1?`<span class="nv">×${nv}</span>`:''}<span class="nm">${a.name}</span>`;
-      b.onclick=()=>bkOpen(id);BK.queue.push([b.querySelector('.st'),id,bkRec(F.vars[bkFirstVar(id)])])}
+    if(F){const nv=Object.keys(F.vars).length;b.setAttribute('aria-label',a.name+', '+nv+' variant'+(nv>1?'s':''));const nw=bkIsNew(F);if(nw)b.setAttribute('aria-label',a.name+', new');b.innerHTML=`${nw?'<span class="new">NEW</span>':''}<span class="st"></span>${nv>1?`<span class="nv">×${nv}</span>`:''}<span class="nm">${a.name}</span>`;
+      b.dataset.id=id;b.onclick=()=>bkOpen(id);BK.queue.push([b.querySelector('.st'),id,bkRec(F.vars[bkFirstVar(id)])])}
     else{b.setAttribute('aria-label','Sticker not found yet');b.disabled=true;b.innerHTML='<span class="st"><span class="q">?</span></span><span class="nm">???</span>'}
     grid.appendChild(b)}
   bkPump()}
@@ -2011,12 +2060,13 @@ function bkRender(){const pool=bkPool(),tabs=$('bktabs'),grid=$('bkgrid'),fnd=a=
 function bkPump(){if(!BK.open||!BK.queue.length)return;const t0=performance.now();while(BK.queue.length&&performance.now()-t0<12){const [el,id,rec]=BK.queue.shift(),k=id+'|'+(rec.seed??'');
     let c=BK.cache.get(k);if(!c){c=stickerCanvas(id,rec,192);BK.cache.set(k,c)}const im=document.createElement('img');im.alt='';im.src=c.toDataURL();el.appendChild(im)}
   if(BK.queue.length)setTimeout(bkPump,16)}
-function bkOpen(id){BK.sel=id;const F=BOOK.finds[id],a=regFor(id),ks=Object.keys(F.vars);BK.var=ks[0];
+function bkOpen(id){BK.sel=id;const F=BOOK.finds[id],a=regFor(id),seen0=F.seen||0,ks=Object.keys(F.vars).sort((p,q)=>(bkRec(F.vars[q]).t||0)-(bkRec(F.vars[p]).t||0));BK.var=ks[0];
   $('bkname').textContent=a.name;$('bkdetail').setAttribute('aria-label',a.name);
-  $('bkmeta').textContent={CENTER:'centerpiece',PROP:'prop',FLORA:'flora',CRITTER:'critter'}[a.type]+' · first found '+new Date(F.t).toLocaleDateString()+(a.fest.length?' · '+a.fest.slice(0,2).join(', '):'');
-  const vb=$('bkvars');vb.innerHTML='';for(const v of ks){const b=document.createElement('button');b.type='button';b.className='bk-var';b.textContent=v||'original';b.setAttribute('aria-pressed',v===BK.var);b.onclick=()=>{BK.var=v;vb.querySelectorAll('.bk-var').forEach(x=>x.setAttribute('aria-pressed',x===b));bkBig()};vb.appendChild(b)}
+  $('bkmeta').textContent={CENTER:'centerpiece',PROP:'prop',FLORA:'flora',CRITTER:'critter',SKY:'sky'}[a.type]+' · first found '+new Date(F.t).toLocaleDateString()+(a.fest.length?' · '+a.fest.slice(0,2).join(', '):'');
+  const vb=$('bkvars');vb.innerHTML='';for(const v of ks){const b=document.createElement('button');b.type='button';b.className='bk-var';b.textContent=v||'original';if((bkRec(F.vars[v]).t||0)>seen0){const n=document.createElement('span');n.className='nw';n.textContent='✦ new';b.appendChild(n)}b.setAttribute('aria-pressed',v===BK.var);b.onclick=()=>{BK.var=v;vb.querySelectorAll('.bk-var').forEach(x=>x.setAttribute('aria-pressed',x===b));bkBig()};vb.appendChild(b)}
   $('bkshare').hidden=!!(window.claude&&window.claude.use)&&!DL;
-  {const d=$('bkdetail');d.hidden=false;void d.offsetWidth;d.classList.add('up')}bkBig();$('bkdback').focus()}
+  {const d=$('bkdetail');d.hidden=false;void d.offsetWidth;d.classList.add('up')}bkBig();$('bkdback').focus();
+  if(bkIsNew(F)){F.seen=Date.now();bookSave();bookUI();const tile=[...$('bkgrid').querySelectorAll('.bk-tile')].find(t=>t.dataset.id===id);if(tile){const n=tile.querySelector('.new');if(n)n.remove()}}}
 function bkClose(){$('bkdetail').classList.remove('up');setTimeout(()=>{$('bkdetail').hidden=true},S.reduced?0:260);BK.sel=null}
 function bkScale(rec){const z=rec&&rec.sz;return z==='giant'?1:z==='tiny'||z==='small'?.66:.84}
 function bkBig(){const cv2=$('bkbig'),S2=Math.round(cv2.clientWidth*DPR)||480,rec=bkRec(BOOK.finds[BK.sel].vars[BK.var]),img=stickerCanvas(BK.sel,rec,S2);cv2.width=cv2.height=S2;
@@ -2029,7 +2079,7 @@ async function bkShare(){const id=BK.sel;if(!id)return;const a=regFor(id),F=BOOK
   for(let i=0;i<140;i++){const x=hash(i*1.7)*1080,y=hash(i*2.9)*1350,s=1+hash(i*4.1)*3;g.fillStyle=`rgba(255,246,255,${.25+.6*hash(i*5.3)})`;g.fillRect(x,y,s,s)}
   g.save();g.lineWidth=14;const hg=g.createLinearGradient(0,0,1080,1350);['#ff4bbf','#ffd36a','#a6ff3a','#25d9ff','#b000ff'].forEach((c,i,ar)=>hg.addColorStop(i/(ar.length-1),c));g.strokeStyle=hg;g.beginPath();if(g.roundRect)g.roundRect(28,28,1024,1294,56);else g.rect(28,28,1024,1294);g.stroke();g.restore();
   g.textAlign='center';g.fillStyle='#fff6ff';g.font='800 76px system-ui,sans-serif';g.lineWidth=10;g.strokeStyle='rgba(26,5,51,.85)';g.strokeText(a.name,540,150);g.fillText(a.name,540,150);
-  g.font='700 34px system-ui,sans-serif';g.fillStyle='#E8FF65';const vv=BK.var||ks[0];g.fillText((vv||'original')+' · '+({CENTER:'centerpiece',PROP:'prop',FLORA:'flora',CRITTER:'critter'}[a.type]),540,206);
+  g.font='700 34px system-ui,sans-serif';g.fillStyle='#E8FF65';const vv=BK.var||ks[0];g.fillText((vv||'original')+' · '+({CENTER:'centerpiece',PROP:'prop',FLORA:'flora',CRITTER:'critter',SKY:'sky'}[a.type]),540,206);
   const big=stickerCanvas(id,bkRec(F.vars[vv]),760),k=bkScale(bkRec(F.vars[vv]));g.save();g.translate(540,640);g.rotate(-.06);g.shadowColor='rgba(20,0,40,.55)';g.shadowBlur=40;g.shadowOffsetY=18;g.drawImage(big,-380*k,-380*k,760*k,760*k);g.restore();
   const others=ks.filter(v=>v!==vv).slice(0,5);others.forEach((v,i)=>{const x=540+(i-(others.length-1)/2)*200,sc=stickerCanvas(id,bkRec(F.vars[v]),190),kk=bkScale(bkRec(F.vars[v]));g.save();g.translate(x,1090);g.rotate((hash(i*3.3)-.5)*.2);g.drawImage(sc,-95*kk,-95*kk,190*kk,190*kk);g.restore();
     g.font='600 22px system-ui,sans-serif';g.fillStyle='rgba(255,246,255,.85)';g.fillText(v.split(' · ').slice(0,2).join(' · '),x,1215)});
@@ -2486,7 +2536,7 @@ function floatIsle(L,fl,t){
   const it=fl.item;if(it)drawFlora(L,{k:it,seed:fl.seed},x+w*(r()-.5)*.6,y-w*.06,w*.75,t);
   if(fl.item2)drawFlora(L,{k:fl.item2,seed:fl.seed+3},x-w*.45,y-w*.04,w*.5,t);
 }
-function drawFloaters(L,t){if(!L.floaters||!L.floaters.length)return;for(const fl of L.floaters)floatIsle(L,fl,t)}
+function drawFloaters(L,t){if(!L.floaters||!L.floaters.length)return;for(const fl of L.floaters){if(IN_ROOT&&!GALLERY){if(!fl.k)fl.k='isle';const h=hitAdd('SKY',fl,L,0,ctx.getTransform(),fl.x,fl.y+fl.w*.35,fl.w*1.1);hitDraw(h,()=>floatIsle(L,fl,t))}floatIsle(L,fl,t)}}
 
 /* ---------- biome kit: candy wrap, milk + cookies + spice, golden honey, Venusian spa, nebula crystal (PROPOSED) ---------- */
 function candySwirl(x,y,r,c1,c2,rot,turns=3){
@@ -2728,10 +2778,10 @@ function propBand(p){return Math.min(NBAND-1,Math.round(p.dep*(NBAND-2))+1)}
 function drawProp(L,p,t,lod){
   const kb=propBand(p),x=p.x,y=bandTop(L,kb,x)+L.bandD*.25,s=p.s*(1+kb*.12);
   let g=GROW;if(g<=.01)return;
-  if(IN_ROOT&&!GALLERY)hitAdd('PROP',p,L,kb,ctx.getTransform(),x,y-s*.45,s*.55);
+  const hh=IN_ROOT&&!GALLERY?hitAdd('PROP',p,L,kb,ctx.getTransform(),x,y-s*.45,s*.55):null;
   {const pe=pokeEnv(p,t);if(pe)g*=1+.12*pe}
   if(g!==1){ctx.save();ctx.translate(x,y);ctx.scale(.8+.2*Math.min(1,g),g);ctx.translate(-x,-y)}
-  drawPropAt(L,p,t,x,y,s);
+  hitDraw(hh,()=>drawPropAt(L,p,t,x,y,s));drawPropAt(L,p,t,x,y,s);
   if(g!==1)ctx.restore();
 }
 function drawPropAt(L,p,t,x,y,s){
@@ -2763,7 +2813,8 @@ function drawPropAt(L,p,t,x,y,s){
   }
 }
 function drawSkyProp(L,p,t,lod){
-  const w=S.reduced?0:t;const x=p.x+Math.sin(w*.3+p.seed)*.03,y=p.y+Math.sin(w*.7+p.seed)*.02,s=p.s*GROW;if(s<=.001)return;
+  const w=S.reduced?0:t;const x=p.x+Math.sin(w*.3+p.seed)*.03,y=p.y+Math.sin(w*.7+p.seed)*.02,s=p.s*GROW*(1+.18*pokeEnv(p,t));if(s<=.001)return;
+  if(IN_ROOT&&!GALLERY){const h=hitAdd('SKY',p,L,0,ctx.getTransform(),x,y,s*.5),g0=GROW;hitDraw(h,()=>{const gg=GROW;GROW=g0;try{drawSkyProp(L,p,t,lod)}finally{GROW=gg}})}
   if(p.k==='crystal'){drawFlake(x,y,s*.42,w*.18+p.seed,flakeShape((p.seed*1000)|0),'#F4E9FF',rgba(L.goo[1],.3));return}
   if(p.k==='compass'){compassStar(x,y,s*.35,p.seed*100,t);return}
   if(p.k==='smoke'){magicSmoke(L,x,y,s*1.2,p.seed*10,t);return}
@@ -2851,7 +2902,7 @@ function anomTick(t){
   AN.t=t;
   // a slow wander that never settles, plus a 12 Hz shimmer of a few degrees
   let h=S.reduced?14*Math.sin(t*.05):24*Math.sin(t*.11)+15*Math.sin(t*.37+1.3)+7*Math.sin(t*1.31+.4)+(hash(Math.floor(t*12)*.37)-.5)*6;
-  const b=anomBurst(t);AN.burst=b;AN.glitch=b?Math.sin(Math.PI*b.p)*(.6+.4*hash(Math.floor(t*30)+b.k)):0;
+  let b=anomBurst(t);if(!b&&AN.tapT!=null&&!S.reduced&&S.glitch&&t>=AN.tapT&&t<AN.tapT+.34)b={k:777,st:AN.tapT,du:.34,p:(t-AN.tapT)/.34,jump:90,seed:.37};AN.burst=b;AN.glitch=b?Math.sin(Math.PI*b.p)*(.6+.4*hash(Math.floor(t*30)+b.k)):0;
   if(b)h+=b.jump*(hash(Math.floor(t*24)+b.k*3)<.7?1:-.4);
   AN.hue=h;for(const k in AN_BASE)AN.c[k]=hueHex(AN_BASE[k],k.startsWith('gold')?h*.35:h); // the gold core drifts less: the gaze holds
   AN.slices.length=0;
@@ -2929,6 +2980,7 @@ function anomSocket(V,er,t,C,seed){const tt=S.reduced?0:t;
     ctx.fillStyle=k%2?C.mid:C.body;ctx.fill();ctx.lineWidth=er*.025;ctx.strokeStyle=rgba(C.rim,.6);ctx.stroke()}}
 function drawVortex(L,t,age,lod,X,Y,R,gi,lodA=2){
   const V=L.V,m=Math.min(L.hw,L.hh),sz=m*.12*elastic(clamp(age/1.6));if(sz<=1e-4)return;
+  if(IN_ROOT&&!GALLERY){const h=hitAdd('SET',{k:'eye',L},L,0,ctx.getTransform(),V.x,V.y,sz*.9);if(h){h.round=true;h.rc=h.r}}
   const C=AN.c;glowL(V.x,V.y,sz*3.4,rgba(C.gold,.5));glowL(V.x,V.y,sz*1.5,rgba(C.goldHot,.55));
   const arms=7,spin=S.reduced?0:t*.5*Math.max(.2,S.spin);
   const na=Math.round(clamp(sz*R/3,14,70));for(let k=0;k<arms;k++){const pts=[];for(let i=0;i<=na;i++){const s=i/na;const a=k*TAU/arms+spin+s*2.6;const rr=sz*(.18+1.1*s);pts.push({x:V.x+Math.cos(a)*rr,y:V.y+Math.sin(a)*rr})}
@@ -2962,6 +3014,7 @@ function drawSpiral(L,X,Y,R,depth,t,lod,gi){
   for(const c of order){
     const b=globeBloom(L,c,t);if(b<=.01)continue;const P=pos[c.i],rr=c.r*b;
     const sx=X+P.x*R,sy=Y+P.y*R,sr=rr*R;
+    if(IN_ROOT&&!GALLERY&&!PICKING&&L===root&&sr>8&&sr<.45*Math.min(W,H)&&HITS.length<500)HITS.push({type:'SET',ref:{k:'portal',c,L,isT:c.i===L.target},L,x:sx,y:sy,r:sr,round:true,rc:sr});
     if(sx+sr*1.4<0||sx-sr*1.4>W||sy+sr*1.4<0||sy-sr*1.4>H)continue;
     if(sr<2.5)continue;
     if(!c.level){if(MK_N>=2&&!(L===root&&c.i===L.target)){circ(P.x,P.y,rr);ctx.fillStyle=L.goo[1];ctx.fill();continue}MK_N++;c.level=makeChild(L,c)}
@@ -3015,10 +3068,10 @@ function drawLevel(L,X,Y,R,depth,t,gi=-1){
 }
 function drawCenter(L,t){
   const x=L.cx,y=gy(L,L.cx)+L.hh*.04;let g=GROW;if(g<=.01)return;
-  if(IN_ROOT&&!GALLERY)hitAdd('CENTER',L,L,0,ctx.getTransform(),x,y-L.cs*.5,L.cs*.6);
+  const hh=IN_ROOT&&!GALLERY?hitAdd('CENTER',L,L,0,ctx.getTransform(),x,y-L.cs*.5,L.cs*.6):null;
   {const pe=pokeEnv(L,t);if(pe)g*=1+.06*pe}
   if(g!==1){ctx.save();ctx.translate(x,y);ctx.scale(.8+.2*Math.min(1,g),g);ctx.translate(-x,-y)}
-  CP[L.ci].f(L,t,2,x,y,L.cs);ctx.lineCap='butt';ctx.lineJoin='miter';ctx.setLineDash([]);
+  hitDraw(hh,()=>CP[L.ci].f(L,t,2,x,y,L.cs));CP[L.ci].f(L,t,2,x,y,L.cs);ctx.lineCap='butt';ctx.lineJoin='miter';ctx.setLineDash([]);
   if(g!==1)ctx.restore();
 }
 /* ---------- the world we are inside: every layer at its own depth, the camera flies through ---------- */
@@ -3084,8 +3137,12 @@ function evLoss(v,x){if(x<=0)return 0;if(v.type==='sin'){if(x>=v.len)return v.k*
   const r=v.r,h=v.h,u=clamp((x-r-h)/r);return r*I3(clamp(x/r))+Math.max(0,Math.min(x-r,h))+r*(u-I3(u))}
 function evTotal(v){return v.type==='sin'?v.k*v.len/2:v.h+v.r}
 function zOff(e,o){let z=o;for(const v of e.ev){if(v.a===Infinity)continue;z-=evLoss(v,o-v.a)}return z}
-function tauOf(e,T){return clamp(zOff(e,T-e.start)/e.D)}
-function tAt(e,v){const z=v*e.D;let o=z;for(const q of e.ev){const tt=evTotal(q);if(q.zAt<z&&isFinite(tt))o+=tt}return e.start+o}
+// the time-bend: a globe lasts just as long, but its clock lingers while you're in the world and hurries through the departure and the portal
+// (≈1.5 s more on the ground and ≈1.5 s less in the dive at 20 s per globe; speed eases between ×0.74 and ×1.31, never a jolt)
+const TB_K=1.3;function tauWarp(x){return x-TB_K*x*x*(1-x)*(1-x)}
+function tauUnwarp(v){let lo=0,hi=1;for(let i=0;i<24;i++){const m=(lo+hi)/2;if(tauWarp(m)<v)lo=m;else hi=m}return (lo+hi)/2}
+function tauOf(e,T){return tauWarp(clamp(zOff(e,T-e.start)/e.D))}
+function tAt(e,v){const z=tauUnwarp(clamp(v))*e.D;let o=z;for(const q of e.ev){const tt=evTotal(q);if(q.zAt<z&&isFinite(tt))o+=tt}return e.start+o}
 function momentAt(e,T){if(!e.m)return null;const v=e.ev.find(q=>q.moment);if(!v||v.a===Infinity)return null;const x=T-e.start-v.a,len=v.h+2*v.r;if(x<0||x>len)return null;
   return{k:e.m.k,p:x/len,seed:e.m.seed,hf:smooth(x/v.r)*(1-smooth((x-v.r-v.h)/v.r))}}
 // the visitor's hold: the zoom eases to a stop and waits for as long as they like; the world keeps living
@@ -3120,7 +3177,9 @@ function momentBox(L,cam){
   if(Tc){ax=Tc.X+L.cx*Tc.R;ay=Tc.Y+(gy(L,L.cx)+L.hh*.04)*Tc.R;U=L.cs*Tc.R}
   return{x0:0,y0:0,w:W,h:H,ax:lerp(clamp(ax,W*.2,W*.8),W/2,.7),ay:clamp(ay,H*.56,H*.8),U:clamp(U,m*.27,m*.4),unit:m};
 }
-function drawMomentScreen(L,cam,t,layer){if(!SCR)return;ctx.setTransform(DPR,0,0,DPR,0,0);ctx.save();drawMoment(SCR,L,momentBox(L,cam),t,layer);ctx.restore();AL=1;ctx.globalAlpha=1}
+function drawMomentScreen(L,cam,t,layer){if(!SCR)return;ctx.setTransform(DPR,0,0,DPR,0,0);const B=momentBox(L,cam),M=SCR;
+  if(IN_ROOT&&!GALLERY){const h=hitAdd('SET',{k:'moment',M},L,0,ctx.getTransform(),W/2,H/2,Math.hypot(W,H)/2);hitDraw(h,()=>drawMoment(M,L,B,t,layer))}
+  ctx.save();drawMoment(SCR,L,B,t,layer);ctx.restore();AL=1;ctx.globalAlpha=1}
 function noteGlyph(x,y,r,col,rot){ctx.save();ctx.translate(x,y);ctx.rotate(rot);ctx.fillStyle=col;ctx.beginPath();ctx.ellipse(0,0,r,r*.72,-.4,0,TAU);ctx.fill();
   ctx.fillRect(r*.78,-r*3.2,r*.28,r*3.2);ctx.beginPath();ctx.moveTo(r*1.06,-r*3.2);ctx.quadraticCurveTo(r*2.4,-r*2.4,r*1.8,-r*1.3);ctx.quadraticCurveTo(r*2,-r*2.2,r*1.06,-r*2.4);ctx.fill();ctx.restore()}
 function slurpyMoth(x,y,s,t,sip,tx,ty,seed,G){
@@ -4492,7 +4551,7 @@ for(const k of['wxAmt','cloudAmt','aurAmt'])$(k).oninput=e=>{S[k]=parseFloat(e.t
   addEventListener('pointermove',e=>{if(!TOUCH.down)return;TOUCH.x=e.clientX;TOUCH.y=e.clientY;const n=performance.now();if(n-TOUCH.last>70&&Math.hypot(e.clientX-TOUCH.x0,e.clientY-TOUCH.y0)>14){TOUCH.last=n;brushAt(e.clientX,e.clientY)}},{passive:true});
   addEventListener('pointerup',e=>{if(!TOUCH.down)return;TOUCH.down=false;if(performance.now()-TOUCH.t0<350&&Math.hypot(e.clientX-TOUCH.x0,e.clientY-TOUCH.y0)<14)onTap(e.clientX,e.clientY)},{passive:true});
   addEventListener('pointercancel',()=>{TOUCH.down=false},{passive:true})}
-$('bookbtn').onclick=()=>openBook(true);bookUI();$('bkclose').onclick=()=>openBook(false);$('bkdback').onclick=bkClose;$('bkshare').onclick=()=>{bkShare().catch(e=>console.error(e))};
+$('bookbtn').onclick=()=>openBook(true);$('bksort').onclick=()=>{BOOK.sort=BOOK.sort==='catalogue'?'recent':'catalogue';bookSave();bkRender()};bookUI();$('bkclose').onclick=()=>openBook(false);$('bkdback').onclick=bkClose;$('bkshare').onclick=()=>{bkShare().catch(e=>console.error(e))};
 $('bkdetail').addEventListener('click',e=>{if(e.target===$('bkdetail'))bkClose()});
 addEventListener('keydown',e=>{if(!BK.open||e.key!=='Escape')return;if(BK.sel)bkClose();else openBook(false)});
 $('holdbtn').onclick=()=>setHold(!HOLD.on);
