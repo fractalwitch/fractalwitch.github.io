@@ -24,6 +24,7 @@
 
   /* ── state ───────────────────────────────────────────────────── */
   var toys = [], worlds = {}, beads = [], arms = 5;
+  var armIx = [], slotIx = [], armTypes = [];       // soft sort: one arm per experience type
   var W = 0, H = 0, cx = 0, cy = 0, R = 100, r0 = 30, sx = 1, sy = 1, beadSize = 56;
   var rot = 0, rotVel = 0, rotTarget = null, zoom = 1, tiltX = 0, tiltY = 0;
   var time = 0, frozenTime = 3.3, last = performance.now();
@@ -55,7 +56,7 @@
   fetch('toys.json', { cache: 'no-cache' }).then(function (r) { return r.json(); }).then(function (reg) {
     worlds = reg.worlds || {};
     toys = (reg.toys || []).filter(function (t) { return !t.hidden; }).sort(function (a, b) { return a.order - b.order; });
-    arms = Math.min(MAX_ARMS, Math.max(5, Math.ceil(toys.length / PER_ARM)));
+    sortArms(reg.experiences || []);
     build();
     initGL();
     layout();
@@ -67,8 +68,28 @@
   });
 
   /* ── beads + bloom selector ──────────────────────────────────── */
-  function armOf(i) { return i % arms; }
-  function slotOf(i) { return Math.floor(i / arms); }
+  function armOf(i) { return armIx[i]; }
+  function slotOf(i) { return slotIx[i]; }
+
+  // Each experience type gets its own arm, in registry order; toys keep their `order` along the arm.
+  // Toys with no known type share one last arm. With no types at all, toys deal round the arms as before.
+  function sortArms(exps) {
+    var known = {}, groups = [], rest = [];
+    exps.forEach(function (x) { known[x.id] = groups.length; groups.push({ type: x, list: [] }); });
+    toys.forEach(function (t, i) { if (t.experience in known) groups[known[t.experience]].list.push(i); else rest.push(i); });
+    groups = groups.filter(function (g) { return g.list.length; });
+    if (rest.length) groups.push({ type: null, list: rest });
+    if (groups.length < 2 || groups.length > MAX_ARMS) {
+      arms = Math.min(MAX_ARMS, Math.max(5, Math.ceil(toys.length / PER_ARM)));
+      armTypes = [];
+      toys.forEach(function (_, i) { armIx[i] = i % arms; slotIx[i] = Math.floor(i / arms); });
+      return;
+    }
+    arms = groups.length;
+    armTypes = groups.map(function (g) { return g.type; });
+    groups.forEach(function (g, a) { g.list.forEach(function (i, s) { armIx[i] = a; slotIx[i] = s; }); });
+  }
+  function armName(a) { var x = armTypes[a]; return x ? x.name : (armTypes.length ? 'More toys' : 'Arm ' + (a + 1)); }
   function countIn(a) { var n = 0; for (var i = 0; i < toys.length; i++) if (armOf(i) === a) n++; return n; }
 
   function build() {
@@ -79,7 +100,7 @@
       var b = document.createElement('button');
       b.type = 'button'; b.className = 'bead'; b.dataset.i = i;
       b.style.setProperty('--t1', w.tint[0]); b.style.setProperty('--t2', w.tint[1]);
-      b.setAttribute('aria-label', t.title + '. ' + t.blurb + (w.name ? ' ' + w.name + ' world.' : ''));
+      b.setAttribute('aria-label', t.title + '. ' + t.blurb + (w.name ? ' ' + w.name + ' world.' : '') + (armTypes[armOf(i)] ? ' ' + armName(armOf(i)) + '.' : ''));
       b.innerHTML = '<span class="bead-orb"><img alt="" decoding="async" loading="lazy" draggable="false"></span>' +
         '<span class="bead-glyph" aria-hidden="true"></span><span class="bead-name" aria-hidden="true"></span>';
       b.querySelector('img').src = t.poster;
@@ -97,8 +118,11 @@
       var names = toys.filter(function (_, i) { return armOf(i) === a; }).map(function (t) { return t.title; });
       var btn = document.createElement('button');
       btn.type = 'button'; btn.className = 'bloom-opt'; btn.dataset.arm = a;
-      btn.textContent = String(a + 1);
-      btn.setAttribute('aria-label', 'Arm ' + (a + 1) + (names.length ? ': ' + names.join(', ') : ': empty'));
+      var x = armTypes[a];
+      btn.textContent = x && x.glyph ? x.glyph : String(a + 1);
+      if (x && x.color) btn.style.setProperty('--c', x.color);
+      btn.title = armName(a);
+      btn.setAttribute('aria-label', armName(a) + (names.length ? ': ' + names.join(', ') : ': empty'));
       btn.setAttribute('aria-pressed', 'false');
       if (!names.length) { btn.disabled = true; btn.classList.add('is-locked'); }
       btn.addEventListener('click', onBloom);
@@ -115,6 +139,7 @@
     var d = ((want - rot) % (Math.PI * 2) + Math.PI * 3) % (Math.PI * 2) - Math.PI;
     rotTarget = rot + d; rotVel = 0;
     hiArm = a; hiUntil = time + 2.6;
+    live.textContent = armName(a) + '.';
     var first = toys.findIndex(function (_, i) { return armOf(i) === a && slotOf(i) === 0; });
     if (first >= 0) beads[first].focus({ preventScroll: true });
   }
