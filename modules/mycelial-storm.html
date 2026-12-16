@@ -624,6 +624,9 @@ void main(){
 <script>
 "use strict";
 {
+/* iPhone sound: unlock on a finished tap, play a silent media loop so the ring/silent switch doesn't mute Web Audio */
+const SILENT='data:audio/wav;base64,UklGRvQHAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YdAHAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==';
+function iosUnlock(X){try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}try{if(!window.__sil){const a=new Audio(SILENT);a.loop=true;a.setAttribute('playsinline','');a.setAttribute('webkit-playsinline','');window.__sil=a}window.__sil.play().catch(()=>{})}catch(e){}if(X){try{if(X.state!=='running')X.resume();const bb=X.createBuffer(1,1,22050),s=X.createBufferSource();s.buffer=bb;s.connect(X.destination);s.start(0)}catch(e){}}}
 /* ======================= recipe ======================= */
 const DEFAULT={
   look:{exposure:1, bloom:.8, fog:1, quality:1},
@@ -965,7 +968,7 @@ function draw(){
 
 /* ======================= input ======================= */
 const stage=document.getElementById('stage'),sndBtn=document.getElementById('sndBtn'),devBtn=document.getElementById('devBtn'),skipBtn=document.getElementById('skipBtn');
-function wake(){if(!AC){initAudio();soundOn=true;setMix();sndBtn.setAttribute('aria-pressed','true');sndBtn.textContent='♪ ON'}else if(AC.state==='suspended')AC.resume()}
+function wake(){iosUnlock(null);if(!AC){initAudio();soundOn=true;setMix();sndBtn.setAttribute('aria-pressed','true');sndBtn.textContent='♪ ON'}else if(AC.state==='suspended')AC.resume();iosUnlock(AC)}
 const ptrs=new Map();let pinch=null,down=null,camManual=-99;
 function local(e){const r=cv.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top]}
 // rough distance field for picking where a tap lands
@@ -999,14 +1002,14 @@ stage.addEventListener('pointermove',e=>{if(!ptrs.has(e.pointerId))return;const 
   if(down.moved){orbit.yaw-=(l[0]-prev[0])*.006;orbit.pitch=clamp(orbit.pitch+(l[1]-prev[1])*.005,.03,1.35);camManual=T}});
 const lift=e=>{ptrs.delete(e.pointerId);if(ptrs.size<2)pinch=null;if(!down)return;const d=down;down=null;
   if(playable&&!d.moved&&performance.now()-d.t<350)tapStrike(...d.s)};
-stage.addEventListener('pointerup',lift);stage.addEventListener('pointercancel',e=>{ptrs.delete(e.pointerId);pinch=null;down=null});
+stage.addEventListener('pointerup',e=>{wake();lift(e)});stage.addEventListener('touchend',wake,{passive:true});stage.addEventListener('click',wake);stage.addEventListener('pointercancel',e=>{ptrs.delete(e.pointerId);pinch=null;down=null});
 stage.addEventListener('wheel',e=>{if(!playable)return;e.preventDefault();orbit.r=clamp(orbit.r*Math.exp(e.deltaY*.001),9,70);camManual=T},{passive:false});
 addEventListener('keydown',e=>{if(e.target.closest&&e.target.closest('input,textarea,select,button'))return;if(!playable)return;
   if(e.key==='ArrowLeft'){orbit.yaw+=.08;camManual=T;e.preventDefault()}else if(e.key==='ArrowRight'){orbit.yaw-=.08;camManual=T;e.preventDefault()}
   else if(e.key==='ArrowUp'){orbit.pitch=clamp(orbit.pitch+.05,.03,1.35);camManual=T;e.preventDefault()}else if(e.key==='ArrowDown'){orbit.pitch=clamp(orbit.pitch-.05,.03,1.35);camManual=T;e.preventDefault()}
   else if(e.key===' '||e.key==='Enter'){wake();tapStrike(CW/2+(Math.random()-.5)*CW*.4,CH*.55);e.preventDefault()}});
-sndBtn.onclick=e=>{e.stopPropagation();initAudio();if(AC.state==='suspended')AC.resume();soundOn=!soundOn;setMix();sndBtn.setAttribute('aria-pressed',soundOn);sndBtn.textContent=soundOn?'♪ ON':'♪ SOUND'};
-skipBtn.onclick=e=>{e.stopPropagation();if(playable){seek(0);skipBtn.textContent='SKIP ▸'}else{seek(END);enterPlay();skipBtn.textContent='↺ FILM'}};
+sndBtn.onclick=e=>{e.stopPropagation();iosUnlock(null);initAudio();iosUnlock(AC);if(AC.state==='suspended')AC.resume();soundOn=!soundOn;setMix();sndBtn.setAttribute('aria-pressed',soundOn);sndBtn.textContent=soundOn?'♪ ON':'♪ SOUND'};
+skipBtn.onclick=e=>{e.stopPropagation();wake();if(playable){seek(0);skipBtn.textContent='SKIP ▸'}else{seek(END);enterPlay();skipBtn.textContent='↺ FILM'}};
 for(const b of [sndBtn,devBtn,skipBtn])b.addEventListener('pointerdown',e=>e.stopPropagation());
 
 /* ======================= dev bench ======================= */
