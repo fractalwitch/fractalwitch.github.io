@@ -1,0 +1,820 @@
+<!DOCTYPE html>
+<html lang="en" data-mode="toy">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Harmonic Bells in a Hypersensuous Maze</title>
+<meta name="claude:search" content="A five-minute cinematic first-person flight through a maze of dichroic film walls, swinging bare bulbs, glass lens bells with infinite mirrored interiors, iridescent membranes and glowing fog. Bells ring whenever a swinging lamp touches its glass lens, so the music emerges from a pendulum wave that falls in and out of unison. Developer mode exposes a timeline, layers and optics controls. Also known as a pendulum wave light maze or spectral bell labyrinth.">
+<style>
+:root{--ink:#efe8dc;--dim:#9a9389;--line:rgba(255,255,255,.12);--acc:#f3c77a}
+*{box-sizing:border-box}
+html,body{margin:0;background:#000;color:var(--ink);font:14px/1.45 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+#stage{position:fixed;inset:0;overflow:hidden;touch-action:none;background:#000}
+#gl{position:absolute;inset:0;width:100%;height:100%;display:block}
+.dev{display:none}
+html[data-mode=dev] .dev{display:block}
+html[data-mode=dev] body{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+html[data-mode=dev] #stage{position:relative;inset:auto;height:min(72vh,760px);border-radius:14px;flex:1 1 560px;min-width:300px}
+header.dev{padding:18px 20px 6px;max-width:1400px;margin:0 auto}
+header h1{margin:0 0 4px;font-size:20px}
+header p{margin:0;color:var(--dim);max-width:860px}
+#main{max-width:1400px;margin:0 auto}
+html[data-mode=dev] #main{display:flex;gap:16px;flex-wrap:wrap;padding:12px 20px}
+#bench{flex:0 1 380px;max-height:min(72vh,760px);overflow:auto;border:1px solid var(--line);border-radius:14px;padding:10px 12px;background:#121014}
+#bench h3{margin:12px 0 6px;font-size:12px;text-transform:uppercase;letter-spacing:.12em;color:var(--acc)}
+.row{display:grid;grid-template-columns:1fr 58px;gap:2px 8px;align-items:center;margin:3px 0}
+.row label{font-size:12px;color:#d6cfc4}
+.row input[type=range]{grid-column:1/3;width:100%;accent-color:#e9b65e}
+.row output{font:11px ui-monospace,monospace;color:var(--dim);text-align:right}
+.tog{display:flex;align-items:center;gap:8px;font-size:12px;margin:5px 0}
+.btns{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+button{font:12px ui-sans-serif,system-ui;color:var(--ink);background:#26222a;border:1px solid var(--line);border-radius:999px;padding:6px 11px;cursor:pointer}
+button.on{background:#e9b65e;color:#1a1408}
+#hud{position:absolute;left:10px;top:10px;font:11px/1.5 ui-monospace,monospace;color:#f4ecd8;background:rgba(0,0,0,.45);padding:6px 9px;border-radius:8px;pointer-events:none;white-space:pre}
+section.dev{max-width:1400px;margin:0 auto;padding:6px 20px 20px}
+section h2{font-size:15px;margin:14px 0 6px}
+section li{margin:3px 0;color:#d7d0c4}
+textarea{width:100%;height:150px;background:#121014;color:#d8d1c4;border:1px solid var(--line);border-radius:10px;font:11px ui-monospace,monospace;padding:8px}
+#bar{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:20;display:flex;gap:4px;padding:5px;border-radius:999px;background:rgba(10,8,12,.5);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.14)}
+#bar button{background:transparent;border:0;letter-spacing:.14em;font-size:11px;padding:7px 13px;color:#f1e9da}
+#bar button[aria-pressed=true]{background:#e9b65e;color:#1a1408}
+</style>
+</head>
+<body>
+<header class="dev">
+  <h1>Harmonic Bells in a Hypersensuous “Maze” of Spectral Dancing</h1>
+  <p>A five-minute first-person flight through one assembly. The maze walls are dichroic film fins, and sixteen bare bulbs hang through it as a single pendulum wave. They drift apart into canons and line up again every 60 seconds. A bell rings only when a bulb actually touches its glass lens. Each lens is a window into an endless mirrored interior, and every lamp's pitch is a partial of one harmonic series, so the music emerges from the swing. Membranes ripple when the camera breaches them and when nearby bells ring, and they throb harder as the lamps approach unison. Tap to nudge the nearest lamp.</p>
+</header>
+<div id="main">
+  <div id="stage"><canvas id="gl"></canvas><div id="hud" class="dev"></div></div>
+  <aside id="bench" class="dev"></aside>
+</div>
+<section class="dev">
+  <h2>Anatomy</h2>
+  <ul>
+    <li><b>Pendulum wave as the score.</b> Lamp k has period T/(K+k), with T = 60 s and K = 20. All sixteen pass through their + extreme together at 0, 60, 120, 180, 240 and 300 s. In between the phases fan out into travelling waves, canons and scatter.</li>
+    <li><b>Emergent bells.</b> A lamp strikes only if its swing amplitude reaches its lens at the + extreme. Amplitudes breathe slowly, swell near each unison, and get a push from nearby breaches and from your taps. The pitch is root × n, with n from one harmonic series, and pan and volume come from where the lamp is relative to you.</li>
+    <li><b>Dichroic walls.</b> Every wall face is the Study 18 fin lattice. The nearest two lamps are traced through the fins (each fin passes its band and bounces the complement), and the camera looks through the edge-on films.</li>
+    <li><b>Lens bells.</b> Glass spheres with Fresnel reflection, refracting into a mirrored cube larger than the sphere (the mirror-vault). The glowing edge lines spiral one turn per bounce and flash in the struck partial's hue.</li>
+    <li><b>Membranes.</b> Thin-film sheets across doorways, with undulation plus ripple rings from breaches and nearby bells. They throb with the lamps' order parameter R and bend the light that passes through them.</li>
+    <li><b>Air and floor.</b> Analytic point-light in-scatter in homogeneous fog, a thin-film foil floor with glints, glowing maze edges seen from above, and a light-paint exposure film that leaves trails behind the bright things.</li>
+  </ul>
+  <h2>Recipe</h2>
+  <textarea id="json" spellcheck="false"></textarea>
+  <div class="btns"><button id="copy">Copy recipe</button><button id="applyJson">Apply pasted recipe</button></div>
+</section>
+<div id="bar"><button id="sndBtn" aria-pressed="false">SOUND</button><button id="devBtn" aria-pressed="false">DEV MODE</button></div>
+
+<script id="fsScene" type="x-shader/x-fragment">#version 300 es
+precision highp float;
+precision highp sampler2D;
+out vec4 fragColor;
+uniform vec2 uRes;
+uniform float uTime;
+uniform vec3 uCam, uFw, uRt, uUp;
+uniform float uFov;
+uniform sampler2D uMap;
+uniform ivec2 uGN;
+uniform float uCell, uHw;
+uniform vec4 uLamp[16];   // bulb xyz, intensity
+uniform vec4 uAnc[16];    // anchor xyz
+uniform vec4 uLens[17];   // centre xyz, radius (0 = none)
+uniform vec4 uLensF[17];  // flash rgb, amount
+uniform vec4 uMem[4];     // axis (0: plane x=c, 1: plane z=c), coord, centre-u, throb
+uniform vec4 uRip[12];    // u0, v0, age, amp
+uniform vec4 uFin;        // cell s, depth h, trim, gap
+uniform vec4 uFilm;       // lamA, lamB, lamC, width
+uniform vec4 uFilm2;      // neff, peak, keep, density
+uniform vec4 uLs[2];      // lamp spectrum, 8 samples
+uniform vec4 uCr[2]; uniform vec4 uCg[2]; uniform vec4 uCb[2];
+uniform vec3 uLRGB;       // lamp colour (white-balanced)
+uniform vec4 uFog;        // extinction, glow gain, ambient, seed
+uniform vec4 uLay;        // fins, membranes, vault, slivers
+uniform vec3 uAlb;
+
+const float TAU = 6.2831853;
+const vec4 LAM0 = vec4(400., 440., 480., 520.), LAM1 = vec4(560., 600., 640., 680.);
+
+float hash4(vec4 p){ p = fract(p*vec4(.1031,.1030,.0973,.1099)); p += dot(p, p.wzxy + 33.33); return fract((p.x + p.y)*(p.z + p.w)); }
+vec3 hueRGB(float h){ return .5 + .5*cos(TAU*(vec3(0., .33, .67) + h)); }
+bool solidC(ivec2 c){ if(c.x < 0 || c.y < 0 || c.x >= uGN.x || c.y >= uGN.y) return false; return texelFetch(uMap, c, 0).r > .5; }
+
+/* ---------- dichroic fins (Study 18 core) ---------- */
+vec4 famF(int f){ float s = uFin.x; const float r = .70710678;
+  if(f == 0) return vec4(0., 1., s, 0.); if(f == 1) return vec4(1., 0., s, 0.);
+  if(f == 2) return vec4(r, r, s*r, s*r); return vec4(-r, r, s*r, s*r); }
+float famSeg(int f){ return f < 2 ? uFin.x : uFin.x*1.41421356; }
+vec2 tabAt(int f, float k, float u){
+  vec4 F = famF(f); float seg = famSeg(f);
+  vec2 n = F.xy, t = vec2(-n.y, n.x);
+  float sh = k*F.w, a = (u - sh)/seg, m = floor(a), v = a - m;
+  float hf = step(.5, v), vv = v*2. - hf;
+  float lo = mix(uFin.z, uFin.w, hf), hi = 1. - mix(uFin.w, uFin.z, hf);
+  if(vv < lo || vv > hi) return vec2(-1.);
+  vec2 cen = n*(k*F.z) + t*((m + .25 + .5*hf)*seg + sh);
+  if(cen.y < .15 || cen.y > uHw - .15) return vec2(-1.);
+  vec2 key = floor(cen/(uFin.x*.125) + .5);
+  float g = f < 2 ? 0. : 1.;
+  if(hash4(vec4(key, g, uFog.w)) > uFilm2.w) return vec2(-1.);
+  float h2 = hash4(vec4(key.yx + 17.31, g + 5., uFog.w + 3.));
+  return vec2(h2 < .42 ? 0. : (h2 < .62 ? 1. : 2.), hash4(vec4(key + 3.7, g + 9., uFog.w + 11.)));
+}
+void filmR(vec2 tb, float cos2, out vec4 R0, out vec4 R1){
+  float l0 = (tb.x < .5 ? uFilm.x : (tb.x < 1.5 ? uFilm.y : uFilm.z)) + (tb.y - .5)*18.;
+  float lc = l0*sqrt(max(1. - (1. - cos2)/(uFilm2.x*uFilm2.x), 0.));
+  vec4 x0 = (LAM0 - lc)/uFilm.w, x1 = (LAM1 - lc)/uFilm.w; x0 *= x0; x1 *= x1;
+  R0 = uFilm2.y*exp(-x0*x0); R1 = uFilm2.y*exp(-x1*x1);
+}
+// light from S (face-local: u, v, distance in front) reaching face point q
+void through(vec2 q, vec3 S, inout vec4 T0, inout vec4 T1, inout vec4 A0, inout vec4 A1, bool refl){
+  float hD = uFin.y/S.z;
+  for(int f = 0; f < 4; f++){
+    vec4 F = famF(f); vec2 n = F.xy, tt = vec2(-n.y, n.x); float sp = F.z;
+    float pn = dot(q, n), ln = dot(S.xy, n), dn = ln - pn;
+    float up = dot(q, tt), tl = dot(S.xy, tt) - up;
+    float reach = refl ? hD*abs(dn)/max(1. - 2.*hD, .08) : hD*abs(dn);
+    reach = min(reach + 1e-4, sp*5.);
+    float k0 = ceil((pn - reach)/sp), k1 = floor((pn + reach)/sp);
+    for(int i = 0; i < 12; i++){
+      float k = k0 + float(i); if(k > k1) break;
+      float c = k*sp, dP = pn - c, dL = ln - c;
+      bool tr = dP*dL < 0.;
+      if(!tr && !refl) continue;
+      float adP = abs(dP), nn = adP + abs(dL), t = adP/max(nn, 1e-6);
+      if(t > hD) continue;
+      vec2 tb = tabAt(f, k, up + t*tl); if(tb.x < 0.) continue;
+      float d2 = nn*nn + tl*tl + S.z*S.z;
+      vec4 R0, R1; filmR(tb, nn*nn/d2, R0, R1);
+      if(tr){ T0 *= (1. - R0)*uFilm2.z; T1 *= (1. - R1)*uFilm2.z; }
+      else { float E = S.z/(d2*sqrt(d2)); A0 += R0*E; A1 += R1*E; }
+    }
+  }
+}
+vec3 toRGB(vec4 E0, vec4 E1){ return vec3(dot(E0,uCr[0]) + dot(E1,uCr[1]), dot(E0,uCg[0]) + dot(E1,uCg[1]), dot(E0,uCb[0]) + dot(E1,uCb[1])); }
+
+/* ---------- maze: exact grid traversal of wall blocks ---------- */
+float castGrid(vec3 ro, vec3 rd, out vec3 nrm, out int kind){
+  kind = 0; nrm = vec3(0., 1., 0.);
+  float C = uCell;
+  ivec2 c = ivec2(floor(ro.xz/C));
+  vec2 sd = vec2(rd.x >= 0. ? 1. : -1., rd.z >= 0. ? 1. : -1.);
+  vec2 ad = max(abs(rd.xz), vec2(1e-6));
+  vec2 tD = C/ad;
+  vec2 tM = ((vec2(c) + max(sd, 0.))*C - ro.xz)/(sd*ad);
+  float tE = 0.; int ax = -1;
+  for(int i = 0; i < 80; i++){
+    float tX = min(tM.x, tM.y);
+    if(solidC(c)){
+      float yE = ro.y + rd.y*tE;
+      if(yE <= uHw){ kind = 1; nrm = ax == 0 ? vec3(-sd.x, 0., 0.) : vec3(0., 0., -sd.y); if(ax < 0) nrm = normalize(vec3(-rd.x, 0., -rd.z)); return tE; }
+      if(rd.y < 0.){ float tt = (uHw - ro.y)/rd.y; if(tt < tX){ kind = 2; return tt; } }
+    } else if(rd.y < 0.){ float tf = -ro.y/rd.y; if(tf < tX){ kind = 3; return tf; } }
+    if(tM.x < tM.y){ tE = tM.x; tM.x += tD.x; c.x += int(sd.x); ax = 0; } else { tE = tM.y; tM.y += tD.y; c.y += int(sd.y); ax = 1; }
+    if(c.x < -1 || c.y < -1 || c.x > uGN.x || c.y > uGN.y) break;
+  }
+  if(rd.y < 0.){ kind = 3; return -ro.y/rd.y; }
+  return 1e4;
+}
+float occl(vec3 P, vec3 L){
+  for(int i = 1; i <= 4; i++){ vec3 X = mix(P, L, float(i)/5.); if(X.y < uHw && solidC(ivec2(floor(X.xz/uCell)))) return 0.; }
+  return 1.;
+}
+
+/* ---------- lights shared by surfaces ---------- */
+vec3 flashLight(vec3 P, vec3 N){
+  vec3 c = vec3(0.);
+  for(int i = 0; i < 17; i++){
+    vec4 F = uLensF[i]; if(F.w < .01) continue;
+    vec3 d = uLens[i].xyz - P; float d2 = dot(d, d);
+    c += F.rgb*F.w*max(dot(N, d*inversesqrt(d2)), 0.)/(.3 + d2)*(i == 16 ? 3. : 1.);
+  }
+  return c;
+}
+vec3 envGlow(vec3 P, vec3 R){
+  vec3 c = vec3(0.);
+  for(int i = 0; i < 16; i++){ vec3 d = uLamp[i].xyz - P; float d2 = dot(d, d); c += uLRGB*uLamp[i].w*pow(max(dot(R, d*inversesqrt(d2)), 0.), 120.)*6./(1. + d2*.08); }
+  for(int i = 0; i < 17; i++){ vec4 F = uLensF[i]; if(F.w < .01) continue; vec3 d = uLens[i].xyz - P; float d2 = dot(d, d); c += F.rgb*F.w*pow(max(dot(R, d*inversesqrt(d2)), 0.), 20.)/(1. + d2*.2); }
+  return c;
+}
+
+/* ---------- surfaces ---------- */
+vec3 wallShade(vec3 P, vec3 N, vec3 rd){
+  bool ax0 = abs(N.x) > .5;
+  vec2 q = vec2(ax0 ? P.z : P.x, P.y);
+  vec4 E0 = vec4(0.), E1 = vec4(0.);
+  int b0 = -1, b1 = -1; float d0 = 1e9, d1 = 1e9;
+  float Eb0 = 0., Eb1 = 0.;
+  for(int i = 0; i < 16; i++){
+    vec3 L = uLamp[i].xyz; float D = dot(L - P, N);
+    if(D <= uFin.y + .02) continue;
+    if(occl(P + N*.03, L) < .5) continue;
+    vec3 d = L - P; float d2 = dot(d, d), Ed = uLamp[i].w*D/(d2*sqrt(d2));
+    E0 += uLs[0]*Ed; E1 += uLs[1]*Ed;
+    if(d2 < d0){ d1 = d0; b1 = b0; Eb1 = Eb0; d0 = d2; b0 = i; Eb0 = Ed; } else if(d2 < d1){ d1 = d2; b1 = i; Eb1 = Ed; }
+  }
+  if(uLay.x > .5){
+    for(int j = 0; j < 2; j++){
+      int b = j == 0 ? b0 : b1; if(b < 0) continue;
+      float Ed = j == 0 ? Eb0 : Eb1;
+      vec3 L = uLamp[b].xyz;
+      vec3 S = vec3(ax0 ? L.z : L.x, L.y, dot(L - P, N));
+      vec4 T0 = vec4(1.), T1 = vec4(1.), A0 = vec4(0.), A1 = vec4(0.);
+      through(q, S, T0, T1, A0, A1, true);
+      E0 += uLs[0]*((T0 - 1.)*Ed + A0*uLamp[b].w); E1 += uLs[1]*((T1 - 1.)*Ed + A1*uLamp[b].w);
+    }
+  }
+  vec3 Ecam = vec3(ax0 ? uCam.z : uCam.x, uCam.y, dot(uCam - P, N));
+  if(uLay.w > .5 && uLay.x > .5 && Ecam.z > uFin.y){
+    vec4 T0 = vec4(1.), T1 = vec4(1.), A0 = vec4(0.), A1 = vec4(0.);
+    through(q, Ecam, T0, T1, A0, A1, false);
+    E0 *= T0 + (1. - T0)*.35; E1 *= T1 + (1. - T1)*.35;
+  }
+  vec3 col = max(toRGB(E0, E1), 0.)*uAlb;
+  col += (flashLight(P, N) + uFog.z*uLRGB)*uAlb;
+  return col;
+}
+vec3 topShade(vec3 P){
+  ivec2 c = ivec2(floor(P.xz/uCell)); vec2 f = fract(P.xz/uCell)*uCell; float e = 1e9;
+  if(!solidC(c + ivec2(1, 0))) e = min(e, uCell - f.x);
+  if(!solidC(c - ivec2(1, 0))) e = min(e, f.x);
+  if(!solidC(c + ivec2(0, 1))) e = min(e, uCell - f.y);
+  if(!solidC(c - ivec2(0, 1))) e = min(e, f.y);
+  vec3 h = hueRGB(P.x*.021 + P.z*.017 + uTime*.015);
+  vec3 col = vec3(.02, .018, .026) + uFog.z*uLRGB*.15;
+  col += h*(exp(-e*e/.0012)*1.1 + exp(-e*9.)*.07);
+  return col + flashLight(P, vec3(0., 1., 0.))*.3;
+}
+vec3 floorShade(vec3 P, vec3 rd){
+  vec3 N = vec3(0., 1., 0.), R = reflect(rd, N);
+  float cv = clamp(-rd.y, 0., 1.);
+  vec3 film = hueRGB((1. - cv)*1.4 + P.x*.01 + .15);
+  vec3 col = vec3(.008, .007, .01) + uFog.z*uLRGB*.1;
+  for(int i = 0; i < 16; i++){
+    vec3 d = uLamp[i].xyz - P; float d2 = dot(d, d); vec3 l = d*inversesqrt(d2);
+    if(d2 > 90.) continue;
+    float vis = occl(P + N*.02, uLamp[i].xyz); if(vis < .5) continue;
+    col += uLRGB*uLamp[i].w*(max(l.y, 0.)*.18/d2 + film*pow(max(dot(R, l), 0.), 140.)*3.5/(1. + d2*.06));
+  }
+  col += flashLight(P, N)*.5 + envGlow(P, R)*film*.05;
+  return col;
+}
+vec3 sky(vec3 rd){
+  float y = rd.y;
+  vec3 c = mix(vec3(.006, .005, .012), vec3(.02, .014, .045), smoothstep(-.1, .7, y));
+  c += .035*hueRGB(rd.x*.4 + rd.z*.2 + uTime*.01)*exp(-abs(y - .22)*7.);
+  vec3 p = rd*160.; vec3 id = floor(p); float s = hash4(vec4(id, 1.));
+  if(s > .996) c += vec3(.8, .85, 1.)*smoothstep(.45, 0., length(fract(p) - .5))*(s - .996)*120.;
+  return c;
+}
+// mirror-vault: the sphere is a window into a mirrored cube larger than itself
+vec3 vault(vec3 p, vec3 d, float flash, vec3 fcol, float seed){
+  const float a = 1.3;
+  vec3 col = vec3(0.); float w = 1.;
+  for(int i = 0; i < 6; i++){
+    vec3 tt = (sign(d)*a - p)/d;
+    float t = min(tt.x, min(tt.y, tt.z));
+    p += d*t;
+    vec3 m = step(tt, vec3(t + 1e-5));
+    vec3 ap = abs(p)/a;
+    vec3 inf = ap*(1. - m);
+    float hi = max(max(inf.x, inf.y), inf.z);
+    float lo = dot(inf, vec3(1.)) - hi;
+    float ed = min(1. - hi, lo);
+    float glow = exp(-ed*ed*700.) + .3*exp(-ed*16.);
+    vec3 hue = hueRGB(float(i)*.14 + seed + uTime*.025);
+    col += w*(glow*hue*(1. + 3.5*flash) + hue*.05 + fcol*flash*.1);
+    d = reflect(d, -m*sign(p));
+    float an = .38; vec3 ax = normalize(m);
+    d = d*cos(an) + cross(ax, d)*sin(an) + ax*dot(ax, d)*(1. - cos(an));
+    w *= .78;
+  }
+  return col;
+}
+vec3 glassShade(vec3 P, vec3 rd, int i){
+  vec4 S = uLens[i]; vec3 n = normalize(P - S.xyz);
+  float c = max(dot(-rd, n), 0.), F = .04 + .96*pow(1. - c, 5.);
+  vec3 refl = envGlow(P, reflect(rd, n)) + sky(reflect(rd, n))*.3;
+  vec3 inner = uLay.z > .5 ? vault((P - S.xyz)/S.w, refract(rd, n, 1./1.5), uLensF[i].w, uLensF[i].rgb, float(i)*.37) : vec3(.02);
+  return mix(inner, refl, F) + uLensF[i].rgb*uLensF[i].w*.15;
+}
+vec3 fogSeg(vec3 ro, vec3 rd, float T){
+  vec3 acc = vec3(0.);
+  for(int i = 0; i < 16; i++){
+    vec3 L = uLamp[i].xyz - ro; float b = dot(L, rd); float h2 = max(dot(L, L) - b*b, 0.) + .03; float h = sqrt(h2);
+    acc += uLRGB*uLamp[i].w*(atan((T - b)/h) + atan(b/h))/h;
+  }
+  for(int i = 0; i < 17; i++){
+    vec4 F = uLensF[i]; if(F.w < .01) continue;
+    vec3 L = uLens[i].xyz - ro; float b = dot(L, rd); float h2 = max(dot(L, L) - b*b, 0.) + .08; float h = sqrt(h2);
+    acc += F.rgb*F.w*(i == 16 ? 2.5 : .8)*(atan((T - b)/h) + atan(b/h))/h;
+  }
+  return acc*uFog.y;
+}
+float objT(vec3 ro, vec3 rd){
+  vec3 N; int kind; float t = castGrid(ro, rd, N, kind);
+  for(int i = 0; i < 17; i++){ vec4 S = uLens[i]; if(S.w <= 0.) continue; vec3 oc = ro - S.xyz; float b = dot(oc, rd), h = b*b - dot(oc, oc) + S.w*S.w; if(h > 0.){ float tt = -b - sqrt(h); if(tt > 1e-3) t = min(t, tt); } }
+  for(int i = 0; i < 16; i++){ vec3 oc = ro - uLamp[i].xyz; float b = dot(oc, rd), h = b*b - dot(oc, oc) + .011; if(h > 0.){ float tt = -b - sqrt(h); if(tt > 1e-3) t = min(t, tt); } }
+  return t;
+}
+vec3 renderScene(vec3 ro, vec3 rd){
+  vec3 N; int kind; float t = castGrid(ro, rd, N, kind);
+  int gi = -1; float tg = 1e9;
+  for(int i = 0; i < 17; i++){ vec4 S = uLens[i]; if(S.w <= 0.) continue; vec3 oc = ro - S.xyz; float b = dot(oc, rd), h = b*b - dot(oc, oc) + S.w*S.w; if(h < 0.) continue; float tt = -b - sqrt(h); if(tt > 1e-3 && tt < tg){ tg = tt; gi = i; } }
+  int bi = -1; float tb = 1e9;
+  for(int i = 0; i < 16; i++){ vec3 oc = ro - uLamp[i].xyz; float b = dot(oc, rd), h = b*b - dot(oc, oc) + .011; if(h < 0.) continue; float tt = -b - sqrt(h); if(tt > 1e-3 && tt < tb){ tb = tt; bi = i; } }
+  float tc = 1e9;
+  for(int i = 0; i < 16; i++){
+    vec3 A = uLamp[i].xyz, B = uAnc[i].xyz, u = B - A;
+    A += normalize(u)*.1;
+    u = B - A;
+    vec3 w0 = ro - A; float b = dot(rd, u), cc = dot(u, u), dd = dot(rd, w0), e = dot(u, w0);
+    float den = cc - b*b; if(den < 1e-6) continue;
+    float sc = clamp((b*e - cc*dd)/den, 0., 1e4), tc2 = clamp((e + b*sc)/cc, 0., 1.);
+    sc = max(dot(A + u*tc2 - ro, rd), 0.);
+    float dist = length(ro + rd*sc - A - u*tc2);
+    if(dist < .016 && sc > 1e-3 && sc < tc) tc = sc;
+  }
+  float tH = min(min(t, tg), min(tb, tc));
+  vec3 col;
+  if(tH == tc) col = vec3(.014, .012, .011) + uLRGB*.01;
+  else if(tH == tb){
+    vec3 P = ro + rd*tb, n = normalize(P - uLamp[bi].xyz);
+    float core = pow(max(dot(-rd, n), 0.), 2.);
+    col = uLRGB*uLamp[bi].w*(1.1 + 5.*core)*vec3(1., .74, .45);
+  }
+  else if(tH == tg) col = glassShade(ro + rd*tg, rd, gi);
+  else {
+    vec3 P = ro + rd*t;
+    if(kind == 1) col = wallShade(P, N, rd);
+    else if(kind == 2) col = topShade(P);
+    else if(kind == 3) col = floorShade(P, rd);
+    else col = sky(rd);
+  }
+  float T = min(tH, 90.);
+  col = col*exp(-uFog.x*T) + fogSeg(ro, rd, T);
+  for(int i = 0; i < 16; i++){
+    vec3 L = uAnc[i].xyz - ro; float b = dot(L, rd); if(b < 0. || b > T) continue;
+    float d2 = dot(L, L) - b*b; col += hueRGB(float(i)*.11 + uTime*.02)*exp(-d2/.0025)*.9;
+  }
+  return col;
+}
+
+/* ---------- membranes ---------- */
+float memH(int m, vec2 p){
+  float h = .22*sin(p.x*2.1 + uTime*.7)*sin(p.y*1.7 - uTime*.5) + .14*sin((p.x + p.y)*3.3 + uTime*1.1);
+  h *= .5 + uMem[m].w;
+  for(int r = 0; r < 3; r++){
+    vec4 R = uRip[m*3 + r]; if(R.w <= 0.) continue;
+    float rr = length(p - R.xy), fr = 1.3*R.z;
+    h += R.w*exp(-(rr - fr)*(rr - fr)*2.)*exp(-.3*R.z)*sin(8.*(rr - fr));
+  }
+  return h;
+}
+void main(){
+  vec2 uv = (gl_FragCoord.xy - .5*uRes)/uRes.y;
+  vec3 rd = normalize(uFw*uFov + uRt*uv.x + uUp*uv.y);
+  vec3 ro = uCam;
+  float tm = 1e9; int mi = -1; vec2 mp;
+  if(uLay.y > .5){
+    for(int m = 0; m < 4; m++){
+      vec4 M = uMem[m];
+      float dc = M.x < .5 ? rd.x : rd.z, oc = M.x < .5 ? ro.x : ro.z;
+      if(abs(dc) < 1e-5) continue;
+      float t = (M.y - oc)/dc;
+      if(t < 1e-3 || t > tm) continue;
+      vec3 P = ro + rd*t;
+      float u = (M.x < .5 ? P.z : P.x) - M.z;
+      if(abs(u) > uCell*.5 || P.y < 0. || P.y > uHw) continue;
+      tm = t; mi = m; mp = vec2(u, P.y);
+    }
+  }
+  vec3 col;
+  if(mi >= 0 && tm < objT(ro, rd)){
+    vec3 P = ro + rd*tm;
+    vec4 M = uMem[mi];
+    vec3 Nax = M.x < .5 ? vec3(1., 0., 0.) : vec3(0., 0., 1.);
+    vec3 U = M.x < .5 ? vec3(0., 0., 1.) : vec3(1., 0., 0.);
+    vec3 N = Nax*(dot(rd, Nax) > 0. ? -1. : 1.);
+    float e = .03, h = memH(mi, mp);
+    vec2 g = vec2(memH(mi, mp + vec2(e, 0.)) - memH(mi, mp - vec2(e, 0.)), memH(mi, mp + vec2(0., e)) - memH(mi, mp - vec2(0., e)))/(2.*e);
+    vec3 n = normalize(N - (U*g.x + vec3(0., 1., 0.)*g.y)*.28);
+    float c = abs(dot(rd, n));
+    float ct = sqrt(max(1. - (1. - c*c)/1.77, 0.));
+    float dnm = 430. + 230.*h;
+    vec3 film = .5 + .5*cos(TAU*2.*1.33*dnm*ct/vec3(650., 530., 440.));
+    float F = .035 + .55*pow(1. - c, 4.);
+    vec3 R = reflect(rd, n);
+    vec3 refl = film*(F*(envGlow(P, R)*1.3 + sky(R)*.4) + .08*(.5 + abs(h))*(.6 + uMem[mi].w));
+    float fr = min(min(uCell*.5 - abs(mp.x), mp.y), uHw - mp.y);
+    refl += hueRGB(mp.y*.08 + uTime*.03)*exp(-fr*fr/.002)*.6;
+    vec3 rd2 = normalize(rd + (n - N)*.4);
+    vec3 trans = (1. - film*.28)*(1. - F);
+    col = fogSeg(ro, rd, tm) + exp(-uFog.x*tm)*(refl + trans*renderScene(P + rd2*.003, rd2));
+  } else col = renderScene(ro, rd);
+  fragColor = vec4(col, 1.);
+}
+</script>
+<script id="fsFilm" type="x-shader/x-fragment">#version 300 es
+precision highp float;
+out vec4 o; uniform sampler2D uScene, uPrev; uniform vec2 uRes; uniform float uDecay, uThr;
+void main(){ vec2 uv = gl_FragCoord.xy/uRes;
+  o = vec4(max(texture(uPrev, uv).rgb*uDecay, max(texture(uScene, uv).rgb - uThr, 0.)), 1.); }
+</script>
+<script id="fsComp" type="x-shader/x-fragment">#version 300 es
+precision highp float;
+out vec4 o; uniform sampler2D uScene, uFilm; uniform vec2 uRes; uniform vec4 uPost; // exposure, trail gain, fade, white
+uniform float uBloom;
+vec3 aces(vec3 x){ return clamp((x*(2.51*x + .03))/(x*(2.43*x + .59) + .14), 0., 1.); }
+void main(){ vec2 uv = gl_FragCoord.xy/uRes;
+  vec3 c = texture(uScene, uv).rgb + texture(uFilm, uv).rgb*uPost.y;
+  vec3 b = vec3(0.); vec2 px = 1./uRes;
+  for(int i = 0; i < 8; i++){ float a = float(i)*.785398; vec2 d = vec2(cos(a), sin(a));
+    b += max(texture(uScene, uv + d*px*5.).rgb - .8, 0.) + max(texture(uScene, uv + d*px*13.).rgb - .8, 0.)*.6; }
+  c += b*uBloom/8.;
+  c *= uPost.x;
+  float Y = dot(c, vec3(.2126, .7152, .0722)); c *= pow(1. + Y, -.35);
+  c = aces(c);
+  c = pow(c, vec3(1./2.2));
+  vec2 q = uv - .5; c *= 1. - dot(q, q)*.55;
+  c = mix(c*uPost.z, vec3(1., .97, .92), uPost.w);
+  c += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233)))*43758.5453) - .5)/255.;
+  o = vec4(c, 1.);
+}
+</script>
+<script>
+"use strict";
+{
+/* ================= recipe ================= */
+const DEFAULT = {
+  fin:{cell:.34, depth:.12, trim:.16, gap:.1, density:.88},
+  film:{lamA:505, lamB:585, lamC:680, width:46, neff:1.8, peak:.88, keep:.97},
+  light:{tempK:2600, power:1.3, whiteBalance:.85},
+  fog:{extinction:.035, glow:.0045, ambient:.03},
+  post:{exposure:1.55, trailDecay:.86, trailGain:.55, trailThr:.9, bloom:.5},
+  wave:{Tsync:60, K:20, root:65.41, volume:.7, reverb:.45},
+  layers:{fins:true, membranes:true, vault:true, slivers:true}
+};
+const clone=o=>JSON.parse(JSON.stringify(o));
+let R=clone(DEFAULT);
+
+/* ================= maze ================= */
+const GN=16, CELL=3, HW=4.5, DUR=314;
+const OPEN=[[2,9],[2,10],[2,11],[2,12],[2,13],[3,9],[4,9],[5,9],[6,9],[6,8],[6,7],
+ [5,4],[6,4],[7,4],[5,5],[6,5],[7,5],[5,6],[6,6],[7,6],[6,3],
+ [6,2],[7,2],[8,2],[9,2],[10,2],[11,2],[12,2],[13,2],
+ [4,10],[4,11],[4,12],[5,12],[6,12],[6,11],[8,5],[9,5],[10,5],[10,6],[10,7],[10,8],[9,8],[8,8],
+ [4,5],[3,5],[3,6],[3,7],[10,3],[10,4],[13,3],[13,4],[13,5],[12,5]];
+const mapData=new Uint8Array(GN*GN).fill(255);
+OPEN.forEach(([i,j])=>mapData[j*GN+i]=0);
+const solid=(x,z)=>{const i=Math.floor(x/CELL),j=Math.floor(z/CELL);if(i<0||j<0||i>=GN||j>=GN)return false;return mapData[j*GN+i]>0};
+const CH=[19.5,16.5]; // chamber centre
+const BELL={c:[19.5,2.5,16.5],r:1.55};
+
+/* ================= lamps: one pendulum wave ================= */
+const PART=[6,8,10,3,4,5,12,13,14,15,16,18,20,21,24,27];
+const LAMPS=[];
+function addLamp(rx,rz,ax,az,lens){LAMPS.push({rest:[rx,rz],axis:[ax,az],lens})}
+addLamp(7.5,34.5,1,0,'wall');addLamp(13.5,28.5,0,-1,'wall');addLamp(19.5,25.5,-1,0,'wall');
+[60,180,300].forEach(p=>{const a=p*Math.PI/180;addLamp(CH[0]+2.6*Math.sin(a),CH[1]+2.6*Math.cos(a),-Math.sin(a),-Math.cos(a),'bell')});
+for(let i=0;i<10;i++)addLamp(20.5+i*1.78,7.5,0,-1,'wall');
+const BULB_R=.1, REST_Y=2.3;
+function setupLamps(){
+  const W=R.wave;
+  LAMPS.forEach((L,k)=>{
+    L.P=W.Tsync/(W.K+k);
+    const gP=26.3; L.len=gP*Math.pow(3.0/(2*Math.PI),2)*Math.pow(L.P/3.0,2); // g'·(P/2π)²
+    L.anchorY=REST_Y+L.len; L.n=PART[k];
+    if(L.lens==='wall'){const wd=1.5-.03;L.lensC=[L.rest[0]+L.axis[0]*wd,REST_Y,L.rest[1]+L.axis[1]*wd];L.lensR=.24;L.touch=wd-.24-BULB_R}
+    else{L.lensC=BELL.c;L.lensR=0;L.touch=2.6-BELL.r-BULB_R}
+    L.hue=((Math.log2(L.n)%1)+1)%1;
+  });
+}
+const hueRGB=h=>[0,.33,.67].map(o=>.5+.5*Math.cos(2*Math.PI*(o+h)));
+
+/* ================= camera path ================= */
+const KEYS=[
+ [0,7.5,1.5,41.2,7.5,1.9,30],[14,7.5,1.4,38.5,7.6,2.2,30],[26,7.3,1.6,35.8,8.6,2.3,33],[36,7.6,1.7,30.8,8.6,1.6,26.5],
+ [44,7.8,1.7,29.0,13,1.8,28.5],[52,9.8,1.6,28.6,16,2.0,28.2],[62,12.6,1.3,28.9,13.6,2.5,27.2],[72,16.5,1.6,28.5,19.5,1.8,26],
+ [78,19.3,1.6,27.6,19.5,1.9,22],[88,19.6,1.5,23.2,19.5,2.2,17],[95,19.5,1.8,20.6,19.5,2.5,16.5]];
+(function(){const r=4.0;for(let i=0;i<=12;i++){const ph=i*45*Math.PI/180,t=97+i*4.5;
+  const y=1.9+1.15*Math.sin(i*.85);const lead=.35;
+  KEYS.push([t,CH[0]+r*Math.sin(ph),y,CH[1]+r*Math.cos(ph),CH[0]+.9*Math.sin(ph+lead*3),2.5+.25*Math.sin(i),CH[1]+.9*Math.cos(ph+lead*3)])}})();
+KEYS.push([156,19.6,1.5,9.4,23,1.5,7.6],[164,21.6,1.0,7.6,27,1.9,7.3],[180,25.5,.95,7.5,31,2.2,7.0],[195,30.2,1.05,7.7,35,2.0,7.2],
+ [208,35.0,1.2,7.5,39,1.8,7.5],[214,38.3,1.5,7.5,41,2.5,7.5],[222,40.6,3.6,7.6,40,7,10],[232,40.0,8.5,9.5,30,4,16],
+ [245,34,10.5,15,24,2,18],[258,27,11.5,20,19.5,2.5,16.5],[270,21.5,10,20.6,19.5,2.5,16.5],[282,19.5,6.8,20.4,19.5,2.4,16.5],
+ [296,19.6,3.4,20.1,19.5,2.5,16.5],[306,19.5,3.0,19.6,19.5,2.55,16.5],[DUR,19.5,2.9,19.4,19.5,2.55,16.5]);
+function herm(t,idx){
+  let i=0;while(i<KEYS.length-2&&KEYS[i+1][0]<=t)i++;
+  const a=KEYS[Math.max(i-1,0)],b=KEYS[i],c=KEYS[i+1],d=KEYS[Math.min(i+2,KEYS.length-1)];
+  const h=c[0]-b[0],u=Math.min(Math.max((t-b[0])/h,0),1);
+  const out=[];
+  for(const j of idx){
+    const m0=(c[j]-a[j])/Math.max(c[0]-a[0],1e-3)*h, m1=(d[j]-b[j])/Math.max(d[0]-b[0],1e-3)*h;
+    const u2=u*u,u3=u2*u;
+    out.push((2*u3-3*u2+1)*b[j]+(u3-2*u2+u)*m0+(-2*u3+3*u2)*c[j]+(u3-u2)*m1);
+  }
+  return out;
+}
+const camPos=t=>herm(t,[1,2,3]), camTgt=t=>herm(t,[4,5,6]);
+const sub=(a,b)=>a.map((v,i)=>v-b[i]), norm=a=>{const l=Math.hypot(...a)||1;return a.map(v=>v/l)}, cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]], dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+function camera(t){
+  const p=camPos(t), tg=camTgt(t);
+  const p2=camPos(Math.min(t+.6,DUR)), p0=camPos(Math.max(t-.6,0));
+  const fw=norm(sub(tg,p));
+  let rt=norm(cross(fw,[0,1,0])); let up=cross(rt,fw);
+  const acc=sub(sub(p2,p),sub(p,p0)); const lat=dot(acc,rt);
+  const roll=Math.max(-.25,Math.min(.25,-lat*1.8))+.02*Math.sin(t*.31);
+  const c=Math.cos(roll),s=Math.sin(roll);
+  const rt2=rt.map((v,i)=>v*c+up[i]*s), up2=up.map((v,i)=>v*c-rt[i]*s);
+  const bob=[.03*Math.sin(t*.53),.025*Math.sin(t*.71+1),.03*Math.sin(t*.43+2)];
+  return {p:p.map((v,i)=>v+bob[i]),fw,rt:rt2,up:up2};
+}
+
+/* ================= membranes and breaches ================= */
+const MEMS=[{axis:1,coord:30,uc:7.5},{axis:1,coord:21,uc:19.5},{axis:1,coord:12,uc:19.5},{axis:0,coord:39,uc:7.5}];
+const BREACH=[];
+(function(){MEMS.forEach((M,m)=>{let prev=null;for(let t=0;t<=DUR;t+=.05){const p=camPos(t);const s=(M.axis?p[2]:p[0])-M.coord;
+  if(prev!==null&&Math.sign(s)!==Math.sign(prev)){const u=(M.axis?p[0]:p[2])-M.uc;if(Math.abs(u)<1.5&&p[1]<HW)BREACH.push({m,t,u,v:p[1],pos:p})}prev=s}})})();
+
+/* ================= the score emerges ================= */
+let taps=[];
+function amp(k,t){
+  const L=LAMPS[k];
+  let a=.9+.16*Math.sin(2*Math.PI*t/(41+5*k)+1.3*k);
+  for(const b of BREACH){if(t>b.t){const d2=(L.rest[0]-b.pos[0])**2+(L.rest[1]-b.pos[2])**2;a+=.28*Math.exp(-(t-b.t)/7)*Math.exp(-d2/60)}}
+  for(let n=1;n<=4;n++)a+=.14*Math.exp(-Math.pow((t-60*n*R.wave.Tsync/60)/5,2));
+  a+=.35*smooth(284,299,t)*(1-smooth(306,312,t));
+  for(const tp of taps)if(tp.k===k&&t>tp.t)a+=.3*Math.exp(-(t-tp.t)/5);
+  return a;
+}
+function smooth(a,b,x){const t=Math.min(Math.max((x-a)/(b-a),0),1);return t*t*(3-2*t)}
+const awaken=t=>.35+.65*smooth(0,20,t);
+function lampState(k,t){
+  const L=LAMPS[k];const A=amp(k,t)*awaken(t);
+  const d=Math.min(A*L.touch*Math.cos(2*Math.PI*t/L.P),L.touch);
+  const y=L.anchorY-Math.sqrt(Math.max(L.len*L.len-d*d,0));
+  return [L.rest[0]+L.axis[0]*d,y,L.rest[1]+L.axis[1]*d];
+}
+function strikeAt(k,ts){const a=amp(k,ts)*awaken(ts);return a>=1?.4+2*Math.min(a-1,.3):0}
+function lastStrike(k,t){const L=LAMPS[k];let n=Math.floor(t/L.P+1e-9);for(let i=0;i<10&&n>=0;i++,n--){const ts=n*L.P;const g=strikeAt(k,ts);if(g>0)return {ts,g}}return null}
+function orderR(t){let c=0,s=0;LAMPS.forEach(L=>{c+=Math.cos(2*Math.PI*t/L.P);s+=Math.sin(2*Math.PI*t/L.P)});return Math.hypot(c,s)/LAMPS.length}
+
+/* ================= audio: bells only when something touches ================= */
+let AC=null,master,dry,wet,soundOn=false,voices=0;
+function initAudio(){
+  if(AC)return;
+  AC=new (window.AudioContext||window.webkitAudioContext)();
+  const comp=AC.createDynamicsCompressor();comp.threshold.value=-18;comp.ratio.value=3;
+  master=AC.createGain();master.gain.value=0;master.connect(comp);comp.connect(AC.destination);
+  dry=AC.createGain();dry.connect(master);
+  const conv=AC.createConvolver();const len=AC.sampleRate*5.5|0;const buf=AC.createBuffer(2,len,AC.sampleRate);
+  for(let ch=0;ch<2;ch++){const d=buf.getChannelData(ch);let lp=0;for(let i=0;i<len;i++){lp=lp*.6+(Math.random()*2-1)*.4;d[i]=lp*Math.pow(1-i/len,2.6)}}
+  conv.buffer=buf;wet=AC.createGain();wet.connect(conv);conv.connect(master);
+  setMix();
+}
+function setMix(){if(!AC)return;dry.gain.value=1-R.wave.reverb*.5;wet.gain.value=R.wave.reverb*1.4;master.gain.setTargetAtTime(soundOn?R.wave.volume:0,AC.currentTime,.3)}
+const BELLS={glass:[[1,1,3.8],[2,.42,2.3],[3,.22,1.5],[4.16,.12,.95],[5.43,.06,.6]],
+  big:[[1,1,8],[2,.5,5],[3.01,.28,3.2],[4.2,.15,2],[5.4,.08,1.3]],
+  bowl:[[1,1,10],[2.02,.55,7],[2.98,.3,5],[4.1,.14,3],[.5,.35,9]]};
+function bell(freq,gain,pan,kind){
+  if(!AC||!soundOn||gain<.004||voices>40)return;
+  const t0=AC.currentTime+.015;const out=AC.createGain();out.gain.value=gain;
+  const p=AC.createStereoPanner();p.pan.value=Math.max(-1,Math.min(1,pan));out.connect(p);p.connect(dry);p.connect(wet);
+  let longest=0;voices++;
+  for(const [r,a,dec] of BELLS[kind]){
+    const o=AC.createOscillator();o.type='sine';o.frequency.value=freq*r+(Math.random()-.5)*.6;
+    const g=AC.createGain();g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(a*.22,t0+.004);g.gain.exponentialRampToValueAtTime(.0001,t0+dec);
+    o.connect(g);g.connect(out);o.start(t0);o.stop(t0+dec+.05);longest=Math.max(longest,dec);
+  }
+  setTimeout(()=>voices--,longest*1000+80);
+}
+function spatial(pos,cam){const d=sub(pos,cam.p);const d2=dot(d,d);const g=1/(1+d2/35);const pan=dot(norm(d),cam.rt)*.85;return [g,pan]}
+
+/* ================= GL ================= */
+const cv=document.getElementById('gl');
+const gl=cv.getContext('webgl2',{antialias:false,preserveDrawingBuffer:/snap/.test(location.search)});
+const FLOAT=!!gl.getExtension('EXT_color_buffer_float');
+const VS=`#version 300 es
+in vec2 p;void main(){gl_Position=vec4(p,0.,1.);}`;
+function mk(fsId){const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))throw new Error(fsId+': '+gl.getShaderInfoLog(o));return o};
+  const p=gl.createProgram();gl.attachShader(p,sh(gl.VERTEX_SHADER,VS));gl.attachShader(p,sh(gl.FRAGMENT_SHADER,document.getElementById(fsId).textContent));gl.linkProgram(p);
+  if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(p));
+  const U={};const n=gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);for(let i=0;i<n;i++){const info=gl.getActiveUniform(p,i);const nm=info.name.replace(/\[0\]$/,'');U[nm]=gl.getUniformLocation(p,info.name)}
+  return {p,U}}
+const SC=mk('fsScene'),FI=mk('fsFilm'),CO=mk('fsComp');
+const vb=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,vb);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
+[SC,FI,CO].forEach(P=>{const l=gl.getAttribLocation(P.p,'p');gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,2,gl.FLOAT,false,0,0)});
+const mapTex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,mapTex);gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);
+gl.texImage2D(gl.TEXTURE_2D,0,gl.R8,GN,GN,0,gl.RED,gl.UNSIGNED_BYTE,mapData);
+gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
+function makeTarget(w,h){const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);
+  gl.texImage2D(gl.TEXTURE_2D,0,FLOAT?gl.RGBA16F:gl.RGBA8,w,h,0,gl.RGBA,FLOAT?gl.HALF_FLOAT:gl.UNSIGNED_BYTE,null);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+  const f=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,f);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,t,0);
+  return {t,f,w,h}}
+let tgt=null,filmA=null,filmB=null;
+let scale=matchMedia('(pointer:coarse)').matches?.45:.6, W=2,H=2,RW=2,RH=2;
+function resize(){
+  const r=cv.getBoundingClientRect(),dpr=Math.min(devicePixelRatio||1,1.5);
+  W=Math.max(2,Math.round(r.width*dpr));H=Math.max(2,Math.round(r.height*dpr));
+  if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H}
+  const rw=Math.max(2,Math.round(W*scale)),rh=Math.max(2,Math.round(H*scale));
+  if(!tgt||tgt.w!==rw||tgt.h!==rh){[tgt,filmA,filmB].forEach(o=>{if(o){gl.deleteTexture(o.t);gl.deleteFramebuffer(o.f)}});
+    tgt=makeTarget(rw,rh);filmA=makeTarget(rw,rh);filmB=makeTarget(rw,rh);
+    [filmA,filmB].forEach(o=>{gl.bindFramebuffer(gl.FRAMEBUFFER,o.f);gl.clearColor(0,0,0,1);gl.clear(gl.COLOR_BUFFER_BIT)})}
+  RW=rw;RH=rh;
+}
+/* spectral tables, 8 samples 400..680 */
+const LAMS=[400,440,480,520,560,600,640,680];
+function g3(l,mu,s1,s2){const s=l<mu?s1:s2;const t=(l-mu)/s;return Math.exp(-.5*t*t)}
+function cmf(l){return [1.056*g3(l,599.8,37.9,31)+.362*g3(l,442,16,26.7)-.065*g3(l,501.1,20.4,26.2),.821*g3(l,568.8,46.9,40.5)+.286*g3(l,530.9,16.3,31.1),1.217*g3(l,437,11.8,36)+.681*g3(l,459,26,13.8)]}
+const MX=[[3.2406,-1.5372,-.4986],[-.9689,1.8758,.0415],[.0557,-.204,1.057]];
+const W_RGB=[[],[],[]],W_Y=[];
+(function(){const sums=[0,0,0];let ys=0;LAMS.forEach((l,i)=>{const x=cmf(l);for(let c=0;c<3;c++){const v=MX[c][0]*x[0]+MX[c][1]*x[1]+MX[c][2]*x[2];W_RGB[c][i]=v;sums[c]+=v}W_Y[i]=x[1];ys+=x[1]});
+  for(let c=0;c<3;c++)for(let i=0;i<8;i++)W_RGB[c][i]/=sums[c];for(let i=0;i<8;i++)W_Y[i]/=ys})();
+function planck(T){return LAMS.map(l=>{const L=l*1e-9;return 1/(Math.pow(L,5)*(Math.exp(1.4388e-2/(L*T))-1))})}
+let SPEC,LRGB,ALB;
+function derive(){
+  setupLamps();
+  let s=planck(R.light.tempK);const y=s.reduce((a,v,i)=>a+v*W_Y[i],0);s=s.map(v=>v/y);
+  const rgb=[0,1,2].map(c=>s.reduce((a,v,i)=>a+v*W_RGB[c][i],0));const m=(rgb[0]+rgb[1]+rgb[2])/3;
+  const wb=rgb.map(v=>Math.pow(m/Math.max(v,.05),R.light.whiteBalance));
+  SPEC=new Float32Array(s);LRGB=rgb.map((v,i)=>v*wb[i]);ALB=[.72,.7,.68].map((v,i)=>v*wb[i]);
+}
+
+/* ================= per-frame uniforms ================= */
+function sceneUniforms(t,cam){
+  const U=SC.U;gl.useProgram(SC.p);
+  gl.uniform2f(U.uRes,RW,RH);gl.uniform1f(U.uTime,t);
+  gl.uniform3fv(U.uCam,cam.p);gl.uniform3fv(U.uFw,cam.fw);gl.uniform3fv(U.uRt,cam.rt);gl.uniform3fv(U.uUp,cam.up);
+  const asp=RW/RH;const vf=asp<1?Math.min(2*Math.atan(Math.tan(32*Math.PI/180)/asp),82*Math.PI/180):62*Math.PI/180;
+  gl.uniform1f(U.uFov,1/Math.tan(vf/2));
+  gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,mapTex);gl.uniform1i(U.uMap,0);
+  gl.uniform2i(U.uGN,GN,GN);gl.uniform1f(U.uCell,CELL);gl.uniform1f(U.uHw,HW);
+  const lamp=new Float32Array(64),anc=new Float32Array(64),lens=new Float32Array(68),lensF=new Float32Array(68);
+  let big=[0,0,0,0];
+  LAMPS.forEach((L,k)=>{
+    const p=lampState(k,t);lamp.set([...p,R.light.power],k*4);anc.set([L.rest[0],L.anchorY,L.rest[1],0],k*4);
+    const ls=lastStrike(k,t);const f=ls?ls.g*Math.exp(-(t-ls.ts)*2.2):0;const col=hueRGB(L.hue);
+    if(L.lens==='wall'){lens.set([...L.lensC,L.lensR],k*4);lensF.set([...col,f],k*4)}
+    else{lens.set([0,0,0,0],k*4);if(f>big[3])big=[...col,f]}
+  });
+  lens.set([...BELL.c,BELL.r],64);lensF.set(big,64);
+  gl.uniform4fv(U.uLamp,lamp);gl.uniform4fv(U.uAnc,anc);gl.uniform4fv(U.uLens,lens);gl.uniform4fv(U.uLensF,lensF);
+  const Rr=orderR(t);
+  const mem=new Float32Array(16),rip=new Float32Array(48);
+  MEMS.forEach((M,m)=>{mem.set([M.axis,M.coord,M.uc,.2+.8*Rr*Rr],m*4);
+    const b=BREACH.find(b=>b.m===m&&t>b.t&&t-b.t<40);if(b)rip.set([b.u,b.v,t-b.t,.55],m*12);
+    // bells near this membrane ring it
+    const mc=M.axis?[M.uc,M.coord]:[M.coord,M.uc];const ev=[];
+    LAMPS.forEach((L,k)=>{const d=Math.hypot(L.rest[0]-mc[0],L.rest[1]-mc[1]);if(d<7){const ls=lastStrike(k,t);if(ls&&t-ls.ts<12)ev.push({u:(M.axis?L.lensC[0]:L.lensC[2])-M.uc,age:t-ls.ts,a:.25*ls.g})}});
+    ev.sort((a,b)=>a.age-b.age).slice(0,2).forEach((e,j)=>rip.set([Math.max(-1.4,Math.min(1.4,e.u)),REST_Y,e.age,e.a],m*12+(j+1)*4))});
+  gl.uniform4fv(U.uMem,mem);gl.uniform4fv(U.uRip,rip);
+  const F=R.fin,Fm=R.film;
+  gl.uniform4f(U.uFin,F.cell,F.depth,F.trim,F.gap);gl.uniform4f(U.uFilm,Fm.lamA,Fm.lamB,Fm.lamC,Fm.width);gl.uniform4f(U.uFilm2,Fm.neff,Fm.peak,Fm.keep,F.density);
+  gl.uniform4fv(U.uLs,SPEC);
+  gl.uniform4fv(U.uCr,new Float32Array(W_RGB[0]));gl.uniform4fv(U.uCg,new Float32Array(W_RGB[1]));gl.uniform4fv(U.uCb,new Float32Array(W_RGB[2]));
+  gl.uniform3fv(U.uLRGB,LRGB);gl.uniform3fv(U.uAlb,ALB);
+  gl.uniform4f(U.uFog,R.fog.extinction,R.fog.glow,R.fog.ambient,18);
+  const Ly=R.layers;gl.uniform4f(U.uLay,Ly.fins?1:0,Ly.membranes?1:0,Ly.vault?1:0,Ly.slivers?1:0);
+}
+let strips=false;
+function drawScene(t){
+  const cam=camera(t);sceneUniforms(t,cam);
+  gl.bindFramebuffer(gl.FRAMEBUFFER,tgt.f);gl.viewport(0,0,RW,RH);
+  if(strips){gl.enable(gl.SCISSOR_TEST);for(let y=0;y<RH;y+=16){gl.scissor(0,y,RW,16);gl.drawArrays(gl.TRIANGLES,0,3);gl.finish()}gl.disable(gl.SCISSOR_TEST)}
+  else gl.drawArrays(gl.TRIANGLES,0,3);
+  // light-paint film
+  gl.useProgram(FI.p);gl.bindFramebuffer(gl.FRAMEBUFFER,filmB.f);
+  gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,tgt.t);gl.uniform1i(FI.U.uScene,0);
+  gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,filmA.t);gl.uniform1i(FI.U.uPrev,1);
+  gl.uniform2f(FI.U.uRes,RW,RH);gl.uniform1f(FI.U.uDecay,R.post.trailDecay);gl.uniform1f(FI.U.uThr,R.post.trailThr);
+  gl.drawArrays(gl.TRIANGLES,0,3);
+  [filmA,filmB]=[filmB,filmA];
+  return cam;
+}
+function composite(t){
+  gl.useProgram(CO.p);gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,W,H);
+  gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,tgt.t);gl.uniform1i(CO.U.uScene,0);
+  gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,filmA.t);gl.uniform1i(CO.U.uFilm,1);
+  gl.uniform2f(CO.U.uRes,W,H);
+  const fade=smooth(0,5,t)*(1-smooth(305,DUR,t));
+  const white=.22*Math.exp(-Math.pow((t-300.2)/1.6,2));
+  gl.uniform4f(CO.U.uPost,R.post.exposure,FLOAT?R.post.trailGain:0,fade,white);gl.uniform1f(CO.U.uBloom,R.post.bloom);
+  gl.drawArrays(gl.TRIANGLES,0,3);
+}
+
+/* ================= clock, audio events, loop ================= */
+let T=0,playing=true,speed=1,last=performance.now(),ft=20;
+let lastN=[],breachDone=new Set();
+function resetEvents(t){lastN=LAMPS.map(L=>Math.floor(t/L.P+1e-9));breachDone=new Set(BREACH.filter(b=>b.t<=t).map(b=>b));taps=[]}
+let strikeLog=[];
+function events(t0,t1,cam){
+  if(t1<t0||t1-t0>.5){resetEvents(t1);return}
+  LAMPS.forEach((L,k)=>{const n=Math.floor(t1/L.P+1e-9);
+    for(let j=lastN[k]+1;j<=n;j++){const ts=j*L.P;const g=strikeAt(k,ts);if(g>0){strikeLog.push(t1);
+      const pos=L.lens==='wall'?L.lensC:BELL.c;const [sg,pan]=spatial(pos,cam);
+      bell(R.wave.root*L.n,sg*g*.9,pan,L.lens==='wall'?'glass':'big');}}
+    lastN[k]=n});
+  BREACH.forEach(b=>{if(!breachDone.has(b)&&b.t>t0&&b.t<=t1){breachDone.add(b);bell(R.wave.root,1,0,'bowl');bell(R.wave.root*2,.45,.2,'bowl')}});
+  strikeLog=strikeLog.filter(x=>x>t1-60);
+}
+function frame(now){
+  const dt=Math.min(.1,(now-last)/1000);last=now;ft=ft*.9+dt*1000*.1;
+  const t0=T;
+  if(playing){T+=dt*speed;if(T>=DUR){T=0;resetEvents(0)}}
+  resize();
+  const cam=drawScene(T);composite(T);
+  if(playing)events(t0,T,cam);
+  if(ft>36&&scale>.3)scale=Math.max(.3,scale*.95);else if(ft<22&&scale<.85)scale=Math.min(.85,scale*1.02);
+  hud();
+  requestAnimationFrame(frame);
+}
+const CHAP=[[0,'Threshold'],[44,'Turnings'],[96,'The Lens Bell'],[152,'Gallery of Pendulums'],[216,'Over the Maze'],[278,'Unison']];
+const chapterAt=t=>CHAP.filter(c=>c[0]<=t).pop()[1];
+function hud(){
+  if(document.documentElement.dataset.mode!=='dev')return;
+  const ringing=LAMPS.filter((L,k)=>{const ls=lastStrike(k,T);return ls&&T-ls.ts<L.P*1.5}).length;
+  document.getElementById('hud').textContent=
+`${chapterAt(T)}   ${Math.floor(T/60)}:${String(Math.floor(T%60)).padStart(2,'0')} / 5:14
+order R       ${orderR(T).toFixed(2)}   next unison ${(Math.ceil((T+.01)/R.wave.Tsync)*R.wave.Tsync).toFixed(0)} s
+bells ringing ${ringing}/16   strikes/min ${strikeLog.length}
+frame         ${ft.toFixed(1)} ms   scale ${scale.toFixed(2)}${FLOAT?'':'  (no float targets)'}`;
+  const sl=document.getElementById('tl');if(sl&&!sl.matches(':active'))sl.value=T;
+}
+
+/* ================= touch: tap nudges the nearest lamp ================= */
+const stage=document.getElementById('stage');
+stage.addEventListener('pointerdown',()=>{
+  if(!AC){initAudio();soundOn=true;setMix();sndBtn.setAttribute('aria-pressed','true');sndBtn.textContent='SOUND · ON'}
+  else if(AC.state==='suspended')AC.resume();
+  const cam=camera(T);let best=-1,bd=1e9;
+  LAMPS.forEach((L,k)=>{const p=lampState(k,T);const d=sub(p,cam.p);const dd=Math.hypot(...d);if(dot(norm(d),cam.fw)>.3&&dd<bd){bd=dd;best=k}});
+  if(best>=0&&bd<14)taps.push({k:best,t:T});
+});
+const sndBtn=document.getElementById('sndBtn');
+sndBtn.onclick=e=>{e.stopPropagation();initAudio();if(AC.state==='suspended')AC.resume();soundOn=!soundOn;setMix();sndBtn.setAttribute('aria-pressed',soundOn);sndBtn.textContent=soundOn?'SOUND · ON':'SOUND'};
+
+/* ================= dev bench ================= */
+const SCHEMA=[
+ ['Fins',[['fin.cell','Fin cell size',.18,.7,.01],['fin.depth','Fin depth h',.03,.3,.005],['fin.trim','End trim',0,.35,.005],['fin.gap','Centre gap',0,.35,.005],['fin.density','Density',.1,1,.01]]],
+ ['Film',[['film.lamA','Film A reflects nm',380,720,1],['film.lamB','Film B reflects nm',380,720,1],['film.lamC','Film C reflects nm',380,720,1],['film.width','Band width',15,120,1],['film.neff','Effective index n',1.1,2.4,.01],['film.peak','Peak reflectance',.2,1,.01]]],
+ ['Light & air',[['light.tempK','Filament K',1600,6500,50],['light.power','Lamp power',.2,3,.01],['light.whiteBalance','White balance',0,1,.01],['fog.extinction','Fog extinction',0,.12,.001],['fog.glow','Fog glow',0,.05,.0005],['fog.ambient','Ambient',0,.15,.001]]],
+ ['Film exposure & post',[['post.exposure','Exposure',.3,4,.01],['post.trailDecay','Trail decay',0,.97,.005],['post.trailGain','Trail gain',0,2,.01],['post.trailThr','Trail threshold',0,3,.01],['post.bloom','Bloom',0,2,.01]]],
+ ['Bells',[['wave.root','Root Hz',32,220,.01],['wave.volume','Volume',0,1.5,.01],['wave.reverb','Reverb',0,1,.01],['wave.Tsync','Unison period s',30,120,1],['wave.K','Wave base K',8,40,1]]],
+];
+const getP=p=>p.split('.').reduce((o,k)=>o[k],R), setP=(p,v)=>{const k=p.split('.');k.slice(0,-1).reduce((o,x)=>o[x],R)[k.at(-1)]=v};
+const fmt=v=>Math.abs(v)>=100?v.toFixed(0):Math.abs(v)>=10?v.toFixed(1):v.toFixed(3);
+function buildBench(){
+  const b=document.getElementById('bench');b.innerHTML='';
+  const h=document.createElement('h3');h.textContent='Timeline';b.appendChild(h);
+  const row=document.createElement('div');row.className='row';
+  const tl=document.createElement('input');tl.type='range';tl.id='tl';tl.min=0;tl.max=DUR;tl.step=.1;tl.value=T;tl.style.gridColumn='1/3';
+  tl.oninput=()=>{T=+tl.value;resetEvents(T)};row.appendChild(tl);b.appendChild(row);
+  const bt=document.createElement('div');bt.className='btns';
+  const pb=document.createElement('button');pb.textContent=playing?'Pause':'Play';pb.onclick=()=>{playing=!playing;pb.textContent=playing?'Pause':'Play';last=performance.now()};bt.appendChild(pb);
+  [.5,1,2,4].forEach(s=>{const x=document.createElement('button');x.textContent=s+'×';if(s===speed)x.className='on';x.onclick=()=>{speed=s;buildBench()};bt.appendChild(x)});
+  b.appendChild(bt);
+  const cb=document.createElement('div');cb.className='btns';
+  CHAP.forEach(([t,n])=>{const x=document.createElement('button');x.textContent=n;x.onclick=()=>{T=t+.01;resetEvents(T)};cb.appendChild(x)});
+  [60,120,180,240,300].forEach(t=>{const x=document.createElement('button');x.textContent='unison '+t+'s';x.onclick=()=>{T=t-6;resetEvents(T)};cb.appendChild(x)});
+  b.appendChild(cb);
+  const lh=document.createElement('h3');lh.textContent='Layers';b.appendChild(lh);
+  Object.keys(R.layers).forEach(k=>{const l=document.createElement('label');l.className='tog';const c=document.createElement('input');c.type='checkbox';c.checked=R.layers[k];c.onchange=()=>{R.layers[k]=c.checked;writeJson()};l.append(c,k);b.appendChild(l)});
+  const ab=document.createElement('div');ab.className='btns';
+  const mu=document.createElement('button');mu.textContent='Mutate';mu.onclick=mutate;ab.appendChild(mu);
+  const rs=document.createElement('button');rs.textContent='Reset recipe';rs.onclick=()=>{R=clone(DEFAULT);derive();buildBench();writeJson()};ab.appendChild(rs);
+  b.appendChild(ab);
+  SCHEMA.forEach(([g,items])=>{const h=document.createElement('h3');h.textContent=g;b.appendChild(h);
+    items.forEach(([p,lab,a,c,st])=>{const r=document.createElement('div');r.className='row';const l=document.createElement('label');l.textContent=lab;const o=document.createElement('output');
+      const i=document.createElement('input');i.type='range';i.min=a;i.max=c;i.step=st;i.value=getP(p);o.textContent=fmt(getP(p));
+      i.oninput=()=>{setP(p,+i.value);o.textContent=fmt(+i.value);if(/light|wave/.test(p))derive();if(p.startsWith('wave.'))setMix();if(/Tsync|wave\.K/.test(p))resetEvents(T);writeJson()};
+      r.append(l,o,i);b.appendChild(r)})});
+}
+function mutate(){
+  SCHEMA.forEach(([g,items])=>items.forEach(([p,lab,a,c,st])=>{if(/volume|reverb|Tsync|wave\.K|exposure|power/.test(p))return;let x=a+Math.random()*(c-a);if(st>=1)x=Math.round(x);setP(p,x)}));
+  R.fin.depth=Math.min(R.fin.depth,R.fin.cell*.6);derive();buildBench();writeJson();
+}
+function writeJson(){document.getElementById('json').value=JSON.stringify(R,null,1)}
+document.getElementById('copy').onclick=()=>{try{navigator.clipboard.writeText(document.getElementById('json').value)}catch(_){}};
+document.getElementById('applyJson').onclick=()=>{try{R=Object.assign(clone(DEFAULT),JSON.parse(document.getElementById('json').value));derive();buildBench()}catch(e){document.getElementById('json').value='/* did not parse: '+e.message+' */\n'+document.getElementById('json').value}};
+const devBtn=document.getElementById('devBtn');
+function setMode(m){document.documentElement.dataset.mode=m;devBtn.setAttribute('aria-pressed',m==='dev');devBtn.textContent=m==='dev'?'DEV MODE · ON':'DEV MODE';if(m==='dev')buildBench()}
+devBtn.onclick=e=>{e.stopPropagation();setMode(document.documentElement.dataset.mode==='dev'?'toy':'dev')};
+devBtn.addEventListener('pointerdown',e=>e.stopPropagation());sndBtn.addEventListener('pointerdown',e=>e.stopPropagation());
+
+/* ================= boot ================= */
+derive();writeJson();
+const qs=new URLSearchParams(location.search);
+if(location.hash==='#dev')setMode('dev');
+window.__hb={camera,camPos,lampState,lastStrike,strikeAt,orderR,LAMPS,BREACH,solid,KEYS,DUR,HW,amp};
+if(qs.has('still')){
+  const t=+qs.get('t')||0;scale=+qs.get('scale')||.5;strips=true;resize();
+  for(let i=4;i>=0;i--)drawScene(Math.max(t-i/30,0));
+  composite(t);T=t;hud();window.__still=true;
+} else {resetEvents(0);requestAnimationFrame(frame)}
+}
+</script>
+</body>
+</html>
