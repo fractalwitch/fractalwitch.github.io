@@ -1,0 +1,1306 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>GOOAE ∆ 004 · the material that changes when you look at it</title>
+<meta name="claude:search" content="GOOAE ∆ 004, the material that changes when you look at it: a goo world whose colours all come from real optics. Bubbles of thin-film soap, glowing blackbody heat, frost crystals and green jelly cycle through a floating dish with mass conserved, seen through a rippling membrane. A triangular ∆ controller pushes things toward interference, transmission or emission; bubbles morph into torus, bloom, spiral and fractal foam; a loupe shows a second angle. Six worlds swap with a double-tap on the sky.">
+<style>
+:root{color-scheme:dark;--bg:#07040d;--ink:#f6ecff;--mut:#bfaed2;--v:#b886ff;--g:#5bffb0;--o:#ff9a42;--line:rgba(255,255,255,.14)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden}
+button,input{font:inherit;color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<link rel="stylesheet" href="/gooae/shell/gooae-shell.css">
+<script src="/gooae/shell/gooae-shell.js" data-toy="delta-004" data-dev="#dev" data-panel="#panel" data-frame="full"></script>
+</head>
+<body>
+<style>
+#stage{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none}
+.pills{position:fixed;top:calc(10px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:flex;gap:6px;z-index:6}
+.pill{display:inline-flex;align-items:center;white-space:nowrap;min-height:38px;padding:0 15px;border-radius:999px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.07);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);font-weight:650;font-size:13px;text-decoration:none;cursor:pointer}
+.pill:focus-visible{outline:2px solid var(--v);outline-offset:2px}
+.pill[aria-pressed=true]{background:rgba(184,134,255,.32);border-color:rgba(214,180,255,.6)}
+#fold{display:none}html.dev #fold{display:inline-flex}
+#spec{position:fixed;left:12px;bottom:calc(12px + env(safe-area-inset-bottom));width:min(310px,64vw);height:118px;border-radius:14px;background:rgba(12,6,20,.34);border:1px solid rgba(255,255,255,.1);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);pointer-events:none;z-index:4}
+#panel{position:fixed;top:0;right:0;bottom:0;width:min(410px,100%);overflow-y:auto;padding:66px 18px 150px;background:rgba(15,8,25,.88);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-left:1px solid var(--line);display:none;z-index:5;touch-action:pan-y}
+html.dev #panel{display:block}html.dev.fold #panel{display:none}
+@media (max-width:720px){#panel{top:50vh;width:100%;padding-top:14px;border-left:0;border-top:1px solid var(--line)}html.dev:not(.fold) #spec{bottom:calc(50vh + 10px)}html.dev:not(.fold) #stage{height:50vh}}
+@media (min-width:721px){html.dev:not(.fold) #stage{width:calc(100% - 410px)}}
+h1{font-size:30px;line-height:1.05;margin:0 0 6px;background:linear-gradient(90deg,var(--v),var(--g),var(--o));-webkit-background-clip:text;background-clip:text;color:transparent}
+h2{font-size:15px;margin:22px 0 8px}
+.lede{color:var(--mut);margin:0 0 8px}
+.k{margin:12px 0}.k label{display:flex;justify-content:space-between;font-size:13px;color:#eadcf6;margin-bottom:4px}
+.k input[type=range]{width:100%;accent-color:var(--v);height:28px}
+.chk{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--mut);margin:4px 0}
+.btns{display:flex;gap:6px;flex-wrap:wrap}.btns button{min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:#1e1230;cursor:pointer}
+.btns button:hover{border-color:var(--v)}
+#ledger{font:12px/1.75 ui-monospace,Menlo,monospace;color:#d9c8ea}
+#ledger b{display:inline-block;width:92px;font-weight:600}
+.bar{display:flex;height:12px;border-radius:6px;overflow:hidden;margin:6px 0 6px;background:#1a1026}
+.bar i{display:block;height:100%}
+#stats{font:12px ui-monospace,monospace;color:var(--mut);margin-top:10px}
+#err{position:fixed;left:12px;right:12px;bottom:150px;color:#ffb3c7;font:12px monospace;white-space:pre-wrap;pointer-events:none;z-index:9}
+details{margin-top:8px;border-top:1px solid rgba(255,255,255,.07);padding-top:6px}summary{cursor:pointer;color:var(--ink);font-size:15px;font-weight:650;padding:8px 0;min-height:40px}
+#worlds button[aria-pressed=true],#newShape button[aria-pressed=true]{background:#3c2160;border-color:var(--v)}
+#tests{list-style:none;padding:0;margin:6px 0 0;font-size:12px}#tests li{display:flex;gap:8px;padding:3px 0}#tests span{flex:1}#tests i{font-style:normal;color:var(--mut)}
+.loop{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;font-size:13px;color:var(--mut)}.loop b{color:var(--ink);font-weight:600}
+</style>
+<canvas id="stage" tabindex="0" aria-label="A floating dish of goo running a matter cycle. Hold on the goo to blow a bubble, double-tap the goo to heat it, pinch with two fingers to freeze it, tap a bubble to pop it, tap a crystal to shatter it, drag the goo to stir, drag the sky to turn the view."></canvas>
+<canvas id="spec" aria-hidden="true"></canvas>
+<nav class="pills" data-shell-bar>
+ <button class="pill" id="dev" aria-pressed="false">Dev</button>
+</nav>
+<button class="pill" id="fold" data-shell-bar tabindex="-1" aria-hidden="true">▲</button>
+<style>
+#ctl{position:fixed;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));display:flex;gap:6px;z-index:6}
+#ctl .pill{min-width:44px;justify-content:center;font-size:16px}
+#delta{position:fixed;right:12px;bottom:calc(64px + env(safe-area-inset-bottom));width:178px;padding:10px 10px 8px;border-radius:18px;background:rgba(14,8,24,.55);border:1px solid rgba(255,255,255,.14);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);z-index:6;opacity:0;pointer-events:none;transition:opacity .35s}
+#delta.on{opacity:1;pointer-events:auto}
+#dlab{font-size:11px;font-weight:650;color:#efe2ff;line-height:1.3;min-height:28px}
+#dsvg{display:block;width:100%;height:auto;touch-action:none;cursor:crosshair}
+#dsvg text{font:600 8.5px system-ui;fill:#f3e8ff}
+#dshapes{display:flex;justify-content:space-between;margin-top:6px}
+#dshapes button{width:30px;height:30px;border-radius:50%;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);font-size:15px;line-height:1;cursor:pointer;padding:0}
+#dshapes button[aria-pressed=true]{background:rgba(184,134,255,.4);border-color:#d9b8ff}
+#dshapes[hidden]{display:none}
+#toast{position:fixed;left:50%;top:calc(58px + env(safe-area-inset-top));transform:translateX(-50%);padding:8px 16px;border-radius:999px;background:rgba(20,10,32,.6);border:1px solid rgba(255,255,255,.18);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);font-weight:650;font-size:14px;z-index:7;opacity:0;pointer-events:none;transition:opacity .4s}
+#toast.on{opacity:1}
+#loupe{position:fixed;left:0;top:0;border-radius:50%;z-index:5;touch-action:none;cursor:grab;display:none}
+#loupe span{position:absolute;left:50%;bottom:-22px;transform:translateX(-50%);font:600 11px system-ui;color:#efe2ff;white-space:nowrap;text-shadow:0 1px 4px #000}
+html.loupe #loupe{display:block}
+@media (max-width:560px){#delta{bottom:calc(140px + env(safe-area-inset-bottom));width:166px}}
+@media (max-width:720px){html.dev:not(.fold) #ctl{bottom:calc(50vh + 10px)}html.dev:not(.fold) #delta{bottom:calc(50vh + 62px)}}
+@media (min-width:721px){html.dev:not(.fold) #ctl{right:422px}html.dev:not(.fold) #delta{right:422px}}
+</style>
+<div id="ctl"><button class="pill" id="bDelta" aria-pressed="false" aria-label="∆ controller">∆</button><button class="pill" id="bLoupe" aria-pressed="false" aria-label="Loupe: a second view">◎</button></div>
+<div id="delta" role="group" aria-label="∆ controller">
+ <div id="dlab">∆</div>
+ <svg id="dsvg" viewBox="0 0 150 134" aria-label="Drag inside the triangle">
+  <defs>
+   <radialGradient id="gv" cx="75" cy="10" r="120" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#b886ff"/><stop offset="1" stop-color="#b886ff" stop-opacity="0"/></radialGradient>
+   <radialGradient id="gg" cx="8" cy="126" r="120" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#5bffb0"/><stop offset="1" stop-color="#5bffb0" stop-opacity="0"/></radialGradient>
+   <radialGradient id="go" cx="142" cy="126" r="120" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#ff9a42"/><stop offset="1" stop-color="#ff9a42" stop-opacity="0"/></radialGradient>
+   <clipPath id="tri"><polygon points="75,10 8,126 142,126"/></clipPath>
+  </defs>
+  <g clip-path="url(#tri)"><rect width="150" height="134" fill="#140a20"/><rect width="150" height="134" fill="url(#gv)"/><rect width="150" height="134" fill="url(#gg)" style="mix-blend-mode:screen"/><rect width="150" height="134" fill="url(#go)" style="mix-blend-mode:screen"/></g>
+  <polygon points="75,10 8,126 142,126" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="1.2"/>
+  <text id="tv" x="86" y="16"></text><text id="tg" x="4" y="133"></text><text id="to" x="146" y="133" text-anchor="end"></text>
+  <circle id="ddot" cx="75" cy="10" r="7" fill="#fff" stroke="#1a0f26" stroke-width="2"/>
+ </svg>
+ <div id="dshapes"></div>
+</div>
+<div id="loupe"><span>second eye</span></div>
+<aside id="panel">
+ <h1>GOOAE ∆ 004<br>the material that changes when you look at it</h1>
+ <p class="lede">A goo world whose every colour comes from optics: thin-film interference, Beer–Lambert transmission and Planck emission, lit by a sun whose light reddens as it sinks and seen through the CIE 1931 observer. The goo cycles through six forms with its mass conserved, and you watch it all through a rippling membrane. Observation doesn't change the matter. It changes the angle, and the angle changes the colour.</p>
+ <details open><summary>Worlds</summary>
+  <div class="btns" id="worlds"></div>
+  <p class="lede" style="font-size:12px;margin-top:8px">In toy view, double-tap the sky to move to the next world. Changing world changes the sky, the climate and what the vents breathe; the goo already in the dish carries over.</p>
+ </details>
+ <details open><summary>Touch</summary>
+  <p class="lede">Hold the goo to blow a bubble, double-tap the goo to heat it and pinch to freeze it (Alt-click on a computer). Tap a bubble to pop it, a crystal to shatter it, or the goo to read its spectrum. Drag across the goo to stir it, and drag the sky to turn the view. Tap anything and the <b>∆</b> appears. The corners are violet (interference), green (transmission) and orange (emission). For a bubble they mean film, dye and hot gas; for a crystal or jelly, coat, gel and heat; for the goo, breathe, chill and heat. Under the ∆ are five bubble shapes. <b>◎</b> opens the loupe, a second eye on the same spot. Tilting a phone turns the view.</p>
+  <div class="btns"><button id="bHeat">Heat pulse</button><button id="bCold">Cold snap</button><button id="bBreathe">Breathe</button><button id="bPop">Pop all</button></div>
+ </details>
+ <details open><summary>Goo ledger · conserved</summary>
+  <div class="bar" id="lbar"></div>
+  <div id="ledger"></div>
+  <div class="btns" style="margin-top:8px"><button id="bReset">Reset the dish</button></div>
+ </details>
+ <details><summary>Climate</summary>
+  <label class="chk"><input type="checkbox" id="vents"> The ∆ vents run the climate on their own</label>
+  <label class="chk"><input type="checkbox" id="auto"> The violet vent breathes bubbles on its own</label>
+  <div class="k"><label for="sun"><span>Sun elevation (warms the air)</span><b id="sunV"></b></label><input type="range" id="sun" min="3" max="85" step="0.5"></div>
+  <label class="chk"><input type="checkbox" id="drift"> Sun drifts: a two-minute day</label>
+  <div class="k"><label for="heatK"><span>Heat vent strength</span><b id="heatKV"></b></label><input type="range" id="heatK" min="0" max="2" step="0.05"></div>
+  <div class="k"><label for="coldK"><span>Cold vent strength</span><b id="coldKV"></b></label><input type="range" id="coldK" min="0" max="2" step="0.05"></div>
+  <div class="k"><label for="expo"><span>Exposure</span><b id="expoV"></b></label><input type="range" id="expo" min="1" max="7" step="0.1"></div>
+ </details>
+ <details><summary>Bubbles</summary>
+  <div class="k"><label for="drain"><span>Drainage speed</span><b id="drainV"></b></label><input type="range" id="drain" min="0.2" max="3" step="0.05"></div>
+  <div class="k"><label for="size"><span>Bubble size</span><b id="sizeV"></b></label><input type="range" id="size" min="0.5" max="1.4" step="0.01"></div>
+  <div class="k"><label for="maxB"><span>Most bubbles at once</span><b id="maxBV"></b></label><input type="range" id="maxB" min="1" max="6" step="1"></div>
+  <div class="k"><label for="mixShape"><span>Breathed bubbles that take a shape</span><b id="mixShapeV"></b></label><input type="range" id="mixShape" min="0" max="1" step="0.01"></div>
+  <div class="k"><label for="mixDye"><span>… that are dyed green</span><b id="mixDyeV"></b></label><input type="range" id="mixDye" min="0" max="1" step="0.01"></div>
+  <div class="k"><label for="mixLantern"><span>… that are lanterns of hot gas</span><b id="mixLanternV"></b></label><input type="range" id="mixLantern" min="0" max="1" step="0.01"></div>
+  <p class="lede" style="font-size:12px">Shape new bubbles take:</p>
+  <div class="btns" id="newShape"></div>
+  <div class="btns" style="margin-top:8px"><button id="bMorph">Morph every bubble</button></div>
+ </details>
+ <details><summary>Views and membrane</summary>
+  <div class="k"><label for="loupeYaw"><span>Loupe's second eye, offset around the dish</span><b id="loupeYawV"></b></label><input type="range" id="loupeYaw" min="20" max="180" step="1"></div>
+  <label class="chk"><input type="checkbox" id="tilt"> Tilting the phone turns the view</label>
+  <div class="k"><label for="memK"><span>Ripple strength</span><b id="memKV"></b></label><input type="range" id="memK" min="0" max="2" step="0.05"></div>
+  <div class="k"><label for="split"><span>Colour split (dispersion)</span><b id="splitV"></b></label><input type="range" id="split" min="0" max="1" step="0.01"></div>
+  <div class="k"><label for="sheen"><span>Film sheen on crests</span><b id="sheenV"></b></label><input type="range" id="sheen" min="0" max="2" step="0.05"></div>
+  <label class="chk"><input type="checkbox" id="breath"> The page breathes</label>
+ </details>
+ <details><summary>Recipe</summary>
+  <p class="lede" style="font-size:12px">This world's settings as JSON. Copy it to keep it, or paste one in and press Load.</p>
+  <textarea id="recipe" rows="7" spellcheck="false" aria-label="Recipe JSON" style="width:100%;background:#120a1d;border:1px solid var(--line);border-radius:10px;color:#e6d8f5;font:13px ui-monospace,monospace;padding:8px"></textarea>
+  <div class="btns" style="margin-top:6px"><button id="bCopy">Copy</button><button id="bLoad">Load</button><span id="rmsg" style="font-size:12px;color:var(--mut);align-self:center"></span></div>
+ </details>
+ <details><summary>Physics and honest limits</summary>
+  <div class="loop">
+   <b>film</b><span>Transfer-matrix thin-film interference (s and p averaged) through the CIE 1931 observer. The bubble film thins as h̄ = K·m/A and drains as h(z) = h̄·k·e<sup>−kz</sup>/sinh k. It pops below 18 nm, which is black film.</span>
+   <b>heat</b><span>A heat equation with diffusion and relaxation to air set by the sun. Planck glow uses emissivity 0.92. Evaporation rises above 380 K.</span>
+   <b>vapor</b><span>Rains back down, or deposits as frost below 273 K.</span>
+   <b>crystal</b><span>Hexagonal, with n(λ) from 1.30 for red to 1.335 for blue.</span>
+   <b>jelly</b><span>Green Beer–Lambert material seen through its own thickness. It softens above 275 K, grows near 305 K and melts when warm.</span>
+   <b>bubble media</b><span>Dye absorbs (Beer–Lambert). Hot gas glows and absorbs equally (Kirchhoff).</span>
+   <b>membrane</b><span>A screen-space wave field. Its slope refracts the view with dispersion, and its crests show film colour.</span>
+  </div>
+  <p class="lede" style="margin-top:8px">Left out: latent heat, heat carried by droplets, a vapor field (vapor is one well-mixed store), and polarization in the views. Bubbles' swirls are a mass-neutral texture. Shapes use approximate surface areas. Ambient light reflects in the sun's colour. Temperatures are scaled so goo can glow, boil and freeze in one dish. The sky colours are decoration, though they are what the films reflect.</p>
+ </details>
+ <div id="stats"></div>
+ <details><summary id="th">Engine self-tests</summary><ul id="tests"></ul></details>
+</aside>
+<div id="err"></div>
+<script id="engine">
+/* GOOAE ∆ 004 · spectral engine (phase 1)
+   One light physics for every surface in the world.
+   ∆ vertices:  violet ≋ interference (thin film, transfer matrix)
+                green  ≋ transmission (Beer–Lambert absorption through depth)
+                orange ≋ emission (Planck blackbody)
+   Conventions: wavelengths in nm; complex index n + ik with k ≥ 0 absorbing (Byrnes tmm convention).
+   Works as a plain <script> (window.GSpec) or in Node (module.exports). */
+(function (root) {
+'use strict';
+
+// ---------- wavelength grid ----------
+const L0 = 380, L1 = 780, DL = 5, NL = (L1 - L0) / DL + 1;          // 81 samples
+const LAM = new Float64Array(NL); for (let i = 0; i < NL; i++) LAM[i] = L0 + i * DL;
+
+// ---------- CIE 1931 2° observer: Wyman, Sloan & Shirley 2013 multi-lobe fit ----------
+const g = (x, mu, s1, s2) => { const t = (x - mu) / (x < mu ? s1 : s2); return Math.exp(-0.5 * t * t); };
+const xbar = l => 1.056 * g(l, 599.8, 37.9, 31.0) + 0.362 * g(l, 442.0, 16.0, 26.7) - 0.065 * g(l, 501.1, 20.4, 26.2);
+const ybar = l => 0.821 * g(l, 568.8, 46.9, 40.5) + 0.286 * g(l, 530.9, 16.3, 31.1);
+const zbar = l => 1.217 * g(l, 437.0, 11.8, 36.0) + 0.681 * g(l, 459.0, 26.0, 13.8);
+const CX = new Float64Array(NL), CY = new Float64Array(NL), CZ = new Float64Array(NL);
+for (let i = 0; i < NL; i++) { CX[i] = xbar(LAM[i]); CY[i] = ybar(LAM[i]); CZ[i] = zbar(LAM[i]); }
+
+// ---------- illuminants ----------
+// CIE D65 relative SPD, 380–780 nm at 10 nm (interpolated to the 5 nm grid)
+const D65_10 = [49.9755,54.6482,82.7549,91.486,93.4318,86.6823,104.865,117.008,117.812,114.861,115.923,108.811,109.354,107.802,104.790,107.689,104.405,104.046,100.000,96.3342,95.788,88.6856,90.0062,89.5991,87.6987,83.2886,83.6992,80.0268,80.2146,82.2778,78.2842,69.7213,71.6091,74.349,61.604,69.8856,75.087,63.5927,46.4182,66.8054,63.3828];
+const D65 = new Float64Array(NL);
+for (let i = 0; i < NL; i++) { const f = (LAM[i] - 380) / 10, j = Math.min(Math.floor(f), 39), t = f - j; D65[i] = D65_10[j] * (1 - t) + D65_10[j + 1] * t; }
+
+// Planck spectral radiance (W·sr⁻¹·m⁻³), λ in nm
+const HC_K = 1.438776877e7; // hc/k in nm·K
+function planck(l, T) { const lm = l * 1e-9; return 1.191042972e-16 / (lm ** 5) / (Math.exp(HC_K / (l * T)) - 1); }
+function blackbody(T) { const s = new Float64Array(NL); for (let i = 0; i < NL; i++) s[i] = planck(LAM[i], T); return s; }
+
+// Rayleigh optical depth of the clear atmosphere (Bodhaine-style fit, λ in µm)
+function rayleighTau(l) { const u = l / 1000; return 0.008569 * u ** -4 * (1 + 0.0113 * u ** -2 + 0.00013 * u ** -4); }
+// Kasten–Young air mass for a sun at elevation el (degrees)
+function airMass(el) { const z = 90 - Math.max(el, -0.5); return 1 / (Math.cos(z * Math.PI / 180) + 0.50572 * (96.07995 - z) ** -1.6364); }
+// World sun: D65 treated as the overhead (air mass ≈ 1) sun, then reddened by the extra
+// Rayleigh path at lower elevations. Assumption: aerosols and ozone ignored.
+function sunSpectrum(el) {
+  const m = airMass(el), s = new Float64Array(NL);
+  for (let i = 0; i < NL; i++) s[i] = D65[i] * Math.exp(-rayleighTau(LAM[i]) * (m - 1));
+  return s;
+}
+
+// ---------- complex arithmetic (tiny, allocation-light) ----------
+const C = (re, im = 0) => ({ re, im });
+const cadd = (a, b) => C(a.re + b.re, a.im + b.im);
+const csub = (a, b) => C(a.re - b.re, a.im - b.im);
+const cmul = (a, b) => C(a.re * b.re - a.im * b.im, a.re * b.im + a.im * b.re);
+const cdiv = (a, b) => { const d = b.re * b.re + b.im * b.im; return C((a.re * b.re + a.im * b.im) / d, (a.im * b.re - a.re * b.im) / d); };
+const cabs2 = a => a.re * a.re + a.im * a.im;
+const cconj = a => C(a.re, -a.im);
+const cexp = a => { const e = Math.exp(a.re); return C(e * Math.cos(a.im), e * Math.sin(a.im)); };
+const csqrt = a => { const r = Math.hypot(a.re, a.im), re = Math.sqrt(Math.max(0, (r + a.re) / 2)); let im = Math.sqrt(Math.max(0, (r - a.re) / 2)); if (a.im < 0) im = -im; return C(re, im); };
+const toC = n => typeof n === 'number' ? C(n, 0) : n;
+
+// cos θ in a layer by Snell's law, choosing the forward-travelling branch
+function cosIn(n, n0sin) {
+  const s = cdiv(n0sin, n), c = csqrt(csub(C(1), cmul(s, s)));
+  const nc = cmul(n, c);
+  const fwd = Math.abs(nc.im) > 1e-12 ? nc.im > 0 : nc.re > 0;
+  return fwd ? c : C(-c.re, -c.im);
+}
+
+// ---------- transfer-matrix method (coherent, any number of layers) ----------
+// stack: [{n, d}] inner layers; n0 incident (real), ns substrate (complex ok); theta0 radians; pol 's'|'p'
+function tmm(n0, layers, ns, theta0, lam, pol) {
+  const ns_ = [toC(n0), ...layers.map(L => toC(L.n)), toC(ns)];
+  const N = ns_.length, n0sin = C(n0 * Math.sin(theta0));
+  const cs = ns_.map(n => cosIn(n, n0sin));
+  const rt = (i, j) => {
+    const ni = ns_[i], nj = ns_[j], ci = cs[i], cj = cs[j];
+    let num, den;
+    if (pol === 's') { const a = cmul(ni, ci), b = cmul(nj, cj); num = csub(a, b); den = cadd(a, b); }
+    else { const a = cmul(nj, ci), b = cmul(ni, cj); num = csub(a, b); den = cadd(a, b); }
+    return { r: cdiv(num, den), t: cdiv(cmul(C(2), cmul(ni, ci)), den) };
+  };
+  // Mtilde = (1/t01)[[1,r01],[r01,1]] · Π_i (1/t_i,i+1)[[e^{-iδ},0],[0,e^{iδ}]][[1,r],[r,1]]
+  let f = rt(0, 1), inv = cdiv(C(1), f.t);
+  let M = [[inv, cmul(f.r, inv)], [cmul(f.r, inv), inv]];
+  for (let i = 1; i < N - 1; i++) {
+    const kz = cmul(cmul(ns_[i], cs[i]), C(2 * Math.PI / lam)), dl = cmul(kz, C(layers[i - 1].d));
+    const em = cexp(C(dl.im, -dl.re)), ep = cexp(C(-dl.im, dl.re));  // e^{-iδ}, e^{+iδ}
+    const q = rt(i, i + 1), it = cdiv(C(1), q.t);
+    const A = [[cmul(em, it), cmul(cmul(em, q.r), it)], [cmul(cmul(ep, q.r), it), cmul(ep, it)]];
+    M = [[cadd(cmul(M[0][0], A[0][0]), cmul(M[0][1], A[1][0])), cadd(cmul(M[0][0], A[0][1]), cmul(M[0][1], A[1][1]))],
+         [cadd(cmul(M[1][0], A[0][0]), cmul(M[1][1], A[1][0])), cadd(cmul(M[1][0], A[0][1]), cmul(M[1][1], A[1][1]))]];
+  }
+  const r = cdiv(M[1][0], M[0][0]), t = cdiv(C(1), M[0][0]);
+  const ci = cs[0], cf = cs[N - 1], ni = ns_[0], nf = ns_[N - 1];
+  let T;
+  if (pol === 's') T = cabs2(t) * cmul(nf, cf).re / cmul(ni, ci).re;
+  else T = cabs2(t) * cmul(nf, cconj(cf)).re / cmul(ni, cconj(ci)).re;
+  return { R: cabs2(r), T, r, t };
+}
+
+// ---------- fast single-film path (Airy), used for lookup tables ----------
+// r = (r01 + r12·e^{2iδ}) / (1 + r01·r12·e^{2iδ}); interface terms depend only on angle and λ
+function filmPrep(n0, n1, ns, theta0, lam) {
+  const N = [toC(n0), toC(n1), toC(ns)], n0sin = C(n0 * Math.sin(theta0)), cs = N.map(n => cosIn(n, n0sin));
+  const fr = (i, j, pol) => { const a = pol === 's' ? cmul(N[i], cs[i]) : cmul(N[j], cs[i]), b = pol === 's' ? cmul(N[j], cs[j]) : cmul(N[i], cs[j]); return cdiv(csub(a, b), cadd(a, b)); };
+  return { s01: fr(0, 1, 's'), s12: fr(1, 2, 's'), p01: fr(0, 1, 'p'), p12: fr(1, 2, 'p'), k: cmul(cmul(N[1], cs[1]), C(4 * Math.PI / lam)) };
+}
+function airyR(r01, r12, k2d) {          // k2d = 2δ (complex)
+  const e = cexp(C(-k2d.im, k2d.re)), x = cmul(r12, e);
+  return cabs2(cdiv(cadd(r01, x), cadd(C(1), cmul(r01, x))));
+}
+function filmR(P, d) { const k2d = cmul(P.k, C(d)); return 0.5 * (airyR(P.s01, P.s12, k2d) + airyR(P.p01, P.p12, k2d)); }
+
+// ---------- spectra → colour ----------
+const M_XYZ_RGB = [[3.2406, -1.5372, -0.4986], [-0.9689, 1.8758, 0.0415], [0.0557, -0.2040, 1.0570]];
+function specXYZ(S) { let X = 0, Y = 0, Z = 0; for (let i = 0; i < NL; i++) { X += S[i] * CX[i]; Y += S[i] * CY[i]; Z += S[i] * CZ[i]; } return [X * DL, Y * DL, Z * DL]; }
+function xyzRGB(c) { return M_XYZ_RGB.map(r => r[0] * c[0] + r[1] * c[1] + r[2] * c[2]); }
+// The analytic CMF fit is not exact, so D65 white lands a hair off (1,1,1). We measure that once
+// and divide it out, so a perfect white under D65 displays as exactly white. (ASSUMPTION, tagged.)
+const NORM_D65 = 1 / specXYZ(D65)[1];
+const FIT_FIX = (() => { const c = xyzRGB(specXYZ(D65).map(v => v * NORM_D65)); return c.map(v => 1 / v); })();
+// reflectance R(λ) under illuminant I(λ) → linear sRGB, normalised so a perfect white has Y = 1
+function reflRGB(R, I, normY) {
+  let X = 0, Y = 0, Z = 0; for (let i = 0; i < NL; i++) { const s = I[i] * R[i]; X += s * CX[i]; Y += s * CY[i]; Z += s * CZ[i]; }
+  const k = DL * normY, c = xyzRGB([X * k, Y * k, Z * k]); return [c[0] * FIT_FIX[0], c[1] * FIT_FIX[1], c[2] * FIT_FIX[2]];
+}
+function illumNorm(I) { let Y = 0; for (let i = 0; i < NL; i++) Y += I[i] * CY[i]; return 1 / (Y * DL); }
+const xy = c => { const s = c[0] + c[1] + c[2]; return [c[0] / s, c[1] / s]; };
+const toSRGB8 = v => { v = Math.min(1, Math.max(0, v)); return Math.round(255 * (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055)); };
+
+// ---------- the three ∆ primitives as spectra ----------
+// violet ≋ interference: film reflectance spectrum at one thickness & angle, with optional
+// thickness jitter σ (nm, Gauss–Hermite 5-point average): non-uniform films wash fringes to white
+const GH = [[-2.0201828705, 0.0199532421], [-0.9585724646, 0.3936193232], [0, 0.9453087205], [0.9585724646, 0.3936193232], [2.0201828705, 0.0199532421]];
+function filmSpectrum(o) {
+  const { n0 = 1, n1 = 1.33, ns = 1, theta = 0, d = 400, sigma = 0 } = o, R = new Float64Array(NL);
+  for (let i = 0; i < NL; i++) {
+    const P = filmPrep(n0, n1, ns, theta, LAM[i]);
+    if (sigma <= 0) R[i] = filmR(P, d);
+    else { let s = 0; for (const [x, w] of GH) s += w * filmR(P, Math.max(0, d + Math.SQRT2 * sigma * x)); R[i] = s / Math.sqrt(Math.PI); }
+  }
+  return R;
+}
+// green ≋ transmission: absorption bands α(λ) = Σ a·exp(-((λ-μ)/w)²) (per unit depth);
+// T(λ) = exp(-α·depth). Default bands eat red and blue, so depth grows green.
+const GREEN_BANDS = [{ a: 1.0, mu: 430, w: 45 }, { a: 1.1, mu: 670, w: 55 }, { a: 0.35, mu: 610, w: 40 }];
+function transmission(depth, bands = GREEN_BANDS) {
+  const T = new Float64Array(NL);
+  for (let i = 0; i < NL; i++) { let a = 0; for (const b of bands) { const t = (LAM[i] - b.mu) / b.w; a += b.a * Math.exp(-t * t); } T[i] = Math.exp(-a * depth); }
+  return T;
+}
+// orange ≋ emission: blackbody colour (linear sRGB, luminance-normalised) and its relative brightness
+function emissionRGB(T) {
+  const S = blackbody(T), c = specXYZ(S), Y = c[1];
+  const rgb = xyzRGB(c.map(v => v / Y)).map((v, k) => v * FIT_FIX[k]);
+  return { rgb, Y, xy: xy(c) };
+}
+
+// ---------- lookup table: (cos θ0 × thickness) → linear RGB, for the shaders ----------
+// rows: cos θ0 from 0..1 (nA), cols: thickness 0..dMax nm (nD). Float32 RGBA.
+function buildFilmLUT(o) {
+  const { n0 = 1, n1 = 1.33, ns = 1, nA = 64, nD = 256, dMax = 1600, sigma = 0, illum = D65 } = o;
+  const out = new Float32Array(nA * nD * 4), acc = new Float64Array(nD * 3), Iy = illumNorm(illum);
+  const wX = new Float64Array(NL), wY = new Float64Array(NL), wZ = new Float64Array(NL);
+  for (let i = 0; i < NL; i++) { const k = illum[i] * Iy * DL; wX[i] = CX[i] * k; wY[i] = CY[i] * k; wZ[i] = CZ[i] * k; }
+  const taps = sigma > 0 ? GH : [[0, Math.sqrt(Math.PI)]], NT = taps.length, SP = Math.sqrt(Math.PI);
+  // hot loop with the complex maths inlined: r = (a + b·e)/(1 + a·b·e), e = exp(i·k·d)
+  const one = (ar, ai, br, bi, kr, ki, d) => {
+    const m = Math.exp(-ki * d), er = m * Math.cos(kr * d), ei = m * Math.sin(kr * d);
+    const xr = br * er - bi * ei, xi = br * ei + bi * er;               // x = b·e
+    const nr = ar + xr, ni = ai + xi;                                   // a + x
+    const dr = 1 + ar * xr - ai * xi, di = ar * xi + ai * xr;           // 1 + a·x
+    return (nr * nr + ni * ni) / (dr * dr + di * di);
+  };
+  for (let a = 0; a < nA; a++) {
+    const ca = Math.max(1e-3, a / (nA - 1)), th = Math.acos(ca);
+    acc.fill(0);
+    for (let i = 0; i < NL; i++) {
+      const P = filmPrep(n0, n1, ns, th, LAM[i]), kr = P.k.re, ki = P.k.im;
+      const s0r = P.s01.re, s0i = P.s01.im, s1r = P.s12.re, s1i = P.s12.im, p0r = P.p01.re, p0i = P.p01.im, p1r = P.p12.re, p1i = P.p12.im;
+      const wx = wX[i], wy = wY[i], wz = wZ[i];
+      for (let j = 0; j < nD; j++) {
+        const d = j / (nD - 1) * dMax; let R = 0;
+        for (let q = 0; q < NT; q++) {
+          const dd = Math.max(0, d + Math.SQRT2 * sigma * taps[q][0]);
+          R += taps[q][1] * (one(s0r, s0i, s1r, s1i, kr, ki, dd) + one(p0r, p0i, p1r, p1i, kr, ki, dd));
+        }
+        R *= 0.5 / SP;
+        acc[j * 3] += R * wx; acc[j * 3 + 1] += R * wy; acc[j * 3 + 2] += R * wz;
+      }
+    }
+    for (let j = 0; j < nD; j++) {
+      const c = xyzRGB([acc[j * 3], acc[j * 3 + 1], acc[j * 3 + 2]]), o4 = (a * nD + j) * 4;
+      out[o4] = c[0] * FIT_FIX[0]; out[o4 + 1] = c[1] * FIT_FIX[1]; out[o4 + 2] = c[2] * FIT_FIX[2]; out[o4 + 3] = acc[j * 3 + 1];
+    }
+  }
+  return { data: out, nA, nD, dMax };
+}
+
+// ---------- quiet tests (run at boot; Dev mode shows the ✓) ----------
+function selfTest() {
+  const res = [], ok = (name, pass, detail) => res.push({ name, pass: !!pass, detail });
+  const near = (a, b, e) => Math.abs(a - b) <= e;
+  // 1 bare interface, normal incidence: ((n-1)/(n+1))²
+  const r15 = tmm(1, [], 1.5, 0, 550, 's').R;
+  ok('Fresnel 1→1.5 at normal = 4.00%', near(r15, 0.04, 1e-9), (r15 * 100).toFixed(4) + '%');
+  // 2 Brewster angle: p-reflection vanishes at atan(n2/n1)
+  const rb = tmm(1, [], 1.5, Math.atan(1.5), 550, 'p').R;
+  ok('Brewster 56.31°: p-reflection → 0', rb < 1e-12, rb.toExponential(2));
+  // 3 lossless energy: R + T = 1 for a stack at many angles
+  let worst = 0;
+  for (const th of [0, 0.3, 0.7, 1.2]) for (const pol of ['s', 'p']) for (const l of [420, 550, 700]) {
+    const q = tmm(1, [{ n: 1.33, d: 480 }, { n: 2.1, d: 95 }], 1.52, th, l, pol); worst = Math.max(worst, Math.abs(q.R + q.T - 1));
+  }
+  ok('Energy: R + T = 1 (lossless stack)', worst < 1e-10, 'worst ' + worst.toExponential(2));
+  // 4 quarter-wave antireflection
+  const n1 = Math.sqrt(1.52), rq = tmm(1, [{ n: n1, d: 550 / (4 * n1) }], 1.52, 0, 550, 's').R;
+  ok('Quarter-wave coating kills reflection at 550 nm', rq < 1e-12, rq.toExponential(2));
+  // 5 zero-thickness film = bare substrate
+  const z1 = tmm(1, [{ n: 1.38, d: 0 }], 1.52, 0.6, 500, 'p').R, z2 = tmm(1, [], 1.52, 0.6, 500, 'p').R;
+  ok('Zero-thickness film = bare surface', near(z1, z2, 1e-12), z1.toFixed(6));
+  // 6 fast Airy path agrees with full TMM
+  let dA = 0;
+  for (const th of [0, 0.5, 1.1]) for (const l of [400, 520, 690]) for (const d of [0, 120, 800]) {
+    const P = filmPrep(1, 1.33, 1, th, l), fast = filmR(P, d);
+    const full = 0.5 * (tmm(1, [{ n: 1.33, d }], 1, th, l, 's').R + tmm(1, [{ n: 1.33, d }], 1, th, l, 'p').R);
+    dA = Math.max(dA, Math.abs(fast - full));
+  }
+  ok('Fast film path ≋ full transfer matrix', dA < 1e-12, 'max diff ' + dA.toExponential(2));
+  // 7 soap film peaks sit at λ = 2nd·cosθ₁/(m − ½) and slide blue with angle
+  const peakNear = (th, guess) => { let best = 0, bl = 0; for (let l = guess - 40; l <= guess + 40; l += 0.25) { const v = 0.5 * (tmm(1, [{ n: 1.33, d: 400 }], 1, th, l, 's').R + tmm(1, [{ n: 1.33, d: 400 }], 1, th, l, 'p').R); if (v > best) { best = v; bl = l; } } return bl; };
+  const p0 = peakNear(0, 709.3), c60 = Math.sqrt(1 - (Math.sin(Math.PI / 3) / 1.33) ** 2), p60 = peakNear(Math.PI / 3, 709.3 * c60);
+  ok('Soap film 400 nm: peak at 709 nm (m = 2)', near(p0, 2 * 1.33 * 400 / 1.5, 0.5), p0.toFixed(2) + ' nm');
+  ok('Tilt to 60°: peak slides blue by cos θ₁', near(p60, 2 * 1.33 * 400 * c60 / 1.5, 0.5) && p60 < p0, p60.toFixed(2) + ' nm');
+  // 8 absorbing substrate (silicon ~600 nm, n = 3.94 + 0.02i): R ≈ 35.3%
+  const rsi = tmm(1, [], C(3.94, 0.02), 0, 600, 's').R, rsiX = ((3.94 - 1) ** 2 + 0.02 ** 2) / ((3.94 + 1) ** 2 + 0.02 ** 2);
+  ok('Absorbing silicon reflects 35.3%', near(rsi, rsiX, 1e-12), (rsi * 100).toFixed(2) + '%');
+  // 9 colour pipeline: D65 chromaticity through the fitted observer (raw, before the fit fix)
+  const w = xy(specXYZ(D65));
+  ok('D65 white point (0.3127, 0.3290)', near(w[0], 0.3127, 0.003) && near(w[1], 0.3290, 0.003), w.map(v => v.toFixed(4)).join(', '));
+  const one = new Float64Array(NL).fill(1), wr = reflRGB(one, D65, illumNorm(D65));
+  ok('Perfect white under D65 → sRGB (1, 1, 1)', wr.every(v => near(v, 1, 1e-9)), wr.map(v => v.toFixed(4)).join(', '));
+  // 10 Planck: Wien peak and 6500 K chromaticity
+  let pk = 0, pl = 0; for (let l = 300; l <= 800; l += 0.1) { const v = planck(l, 5800); if (v > pk) { pk = v; pl = l; } }
+  ok('Wien peak at 5800 K = 499.6 nm', near(pl, 2.897772e6 / 5800, 0.2), pl.toFixed(1) + ' nm');
+  const e65 = emissionRGB(6500).xy;
+  ok('Blackbody 6500 K on the Planckian locus', near(e65[0], 0.3135, 0.004) && near(e65[1], 0.3236, 0.004), e65.map(v => v.toFixed(4)).join(', '));
+  // 11 Beer–Lambert: doubling depth squares the transmission
+  const t1 = transmission(1), t2 = transmission(2); let bl = 0; for (let i = 0; i < NL; i++) bl = Math.max(bl, Math.abs(t2[i] - t1[i] * t1[i]));
+  ok('Beer–Lambert: 2× depth = T²', bl < 1e-12, bl.toExponential(2));
+  // 12 sun: lower sun is redder (more Rayleigh path)
+  const sHigh = xy(specXYZ(sunSpectrum(80))), sLow = xy(specXYZ(sunSpectrum(4)));
+  ok('Low sun reddens (x rises)', sLow[0] > sHigh[0] + 0.02, sHigh[0].toFixed(3) + ' → ' + sLow[0].toFixed(3));
+  // 13 the shader lookup table matches the slow spectrum path (oil on water, tilted, jittered)
+  const lut = buildFilmLUT({ n1: 1.5, ns: 1.33, nA: 9, nD: 33, dMax: 800, sigma: 15 });
+  let dl = 0;
+  for (const [a, j] of [[8, 10], [4, 20], [2, 31]]) {
+    const ca = a / 8, R = filmSpectrum({ n1: 1.5, ns: 1.33, theta: Math.acos(ca), d: j / 32 * 800, sigma: 15 }), c = reflRGB(R, D65, illumNorm(D65));
+    for (let k = 0; k < 3; k++) dl = Math.max(dl, Math.abs(c[k] - lut.data[(a * 33 + j) * 4 + k]));
+  }
+  ok('Shader lookup table ≋ slow spectrum path (float32)', dl < 1e-6, 'max diff ' + dl.toExponential(2));
+  return res;
+}
+
+const API = { L0, L1, DL, NL, LAM, CX, CY, CZ, D65, C, tmm, filmPrep, filmR, filmSpectrum, transmission, GREEN_BANDS,
+  blackbody, planck, emissionRGB, sunSpectrum, airMass, rayleighTau, specXYZ, xyzRGB, reflRGB, illumNorm, xy, toSRGB8, FIT_FIX,
+  buildFilmLUT, selfTest };
+if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.GSpec = API;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script id="fs" type="x-shader">#version 300 es
+precision highp float;
+uniform vec2 uRes,uVO,uVG,uVV; uniform float uTime,uExpo,uLevel,uRim,uPR,uBowlR,uDMax,uFov;
+uniform vec3 uCam,uCx,uCy,uCz,uSun,uSunCol,uBowlC;
+uniform sampler2D uWave,uFilm,uBody,uTemp,uEmit;
+uniform vec4 uBub[6],uBubP[6],uBubM[6],uDrop[48],uObj[16],uObjP[16],uObjM[16],uPuff[16],uPuffP[16],uLoupe;
+uniform vec3 uCam2,uCx2,uCy2,uCz2,uNebA,uNebB,uNebC;uniform float uFov2,uHaze;
+uniform int uNB,uND,uNO,uNP;
+out vec4 o;
+float h31(vec3 p){p=fract(p*.1031);p+=dot(p,p.zyx+31.32);return fract((p.x+p.y)*p.z);}
+float vn3(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+ return mix(mix(mix(h31(i),h31(i+vec3(1,0,0)),f.x),mix(h31(i+vec3(0,1,0)),h31(i+vec3(1,1,0)),f.x),f.y),
+            mix(mix(h31(i+vec3(0,0,1)),h31(i+vec3(1,0,1)),f.x),mix(h31(i+vec3(0,1,1)),h31(i+vec3(1,1,1)),f.x),f.y),f.z);}
+float surf(vec2 xz){return uLevel+textureLod(uWave,xz/(2.*uPR)+.5,0.).r;}
+float tempAt(vec2 xz){return textureLod(uTemp,xz/(2.*uPR)+.5,0.).r;}
+vec3 emitAt(float T){return textureLod(uEmit,vec2(clamp((T-300.)/2600.,0.,1.)*(127./128.)+.5/128.,.5),0.).rgb;}
+vec3 bodyT(float path){return textureLod(uBody,vec2(clamp(path/6.,0.,1.)*(63./64.)+.5/64.,.5),0.).rgb;}
+float filmH(vec3 n,vec4 P){
+ float z=n.y,k=max(P.y,1e-3);
+ float h=P.x*k*exp(-k*z)/sinh(k);
+ float sw=vn3(n*2.3+vec3(P.z,-uTime*.05,P.z*.7))+.5*vn3(n*5.2+vec3(uTime*.04,P.z,0.));
+ h*=1.+.45*(sw/1.5-.5)*smoothstep(1.,.25,z);
+ return clamp(h,0.,uDMax);}
+vec4 film(float h,float c){return texture(uFilm,vec2((h/uDMax*191.+.5)/192.,(clamp(c,0.,1.)*47.+.5)/48.));}
+// ---- crystals and jelly: one object morphs between a hexagonal crystal (g=0) and a jelly blob (g=1)
+int hid[8];int nh=0;
+float sdHex(vec3 p,vec2 h){const vec3 k=vec3(-.8660254,.5,.57735);p=abs(p);p.xy-=2.*min(dot(k.xy,p.xy),0.)*k.xy;
+ vec2 d=vec2(length(p.xy-vec2(clamp(p.x,-k.z*h.x,k.z*h.x),h.x))*sign(p.y-h.x),p.z-h.y);return min(max(d.x,d.y),0.)+length(max(d,0.));}
+vec3 objLocal(vec3 p,int i){vec4 O=uObj[i],P=uObjP[i];vec3 q=p-O.xyz;float cb=cos(P.z),sb=sin(P.z);q.xz=mat2(cb,-sb,sb,cb)*q.xz;float ca=cos(P.y),sa=sin(P.y);q.yz=mat2(ca,-sa,sa,ca)*q.yz;return q;}
+float sdObj(vec3 p,int i){vec4 O=uObj[i],P=uObjP[i];vec3 q=objLocal(p,i);float s=O.w,g=smoothstep(0.,1.,P.x);
+ float dc=max(sdHex(q.xzy,vec2(s*.5,s*1.6)),(abs(q.y)+.8*length(q.xz)-s*1.6)*.75);
+ float wob=.07*s*sin(uTime*2.6+P.w*7.+q.y*5.+q.x*3.)*g;
+ float dj=(length(q*vec3(1.,1.35,1.))/1.17-s*1.05)+wob;
+ return mix(dc,dj,g);}
+vec3 map(vec3 p){
+ float b=length(p-uBowlC)-uBowlR;
+ float g=max((p.y-surf(p.xz))*.7,b);
+ float sh=max(max(b-.22,-b),p.y-uRim);
+ vec3 r=g<sh?vec3(g,1.,-1.):vec3(sh,2.,-1.);
+ for(int k=0;k<8;k++){if(k>=nh)break;int i=hid[k];float d=sdObj(p,i)*.8;if(d<r.x)r=vec3(d,4.,float(i));}
+ return r;}
+vec3 nrm(vec3 p){vec2 e=vec2(.004,0.);return normalize(vec3(map(p+e.xyy).x-map(p-e.xyy).x,map(p+e.yxy).x-map(p-e.yxy).x,map(p+e.yyx).x-map(p-e.yyx).x));}
+vec3 env(vec3 d){
+ vec3 c=mix(vec3(.004,.002,.009),vec3(.018,.007,.03),exp(-abs(d.y)*3.));
+ float n1=vn3(d*2.2+vec3(7.,uTime*.01,3.)),n2=vn3(d*4.7+vec3(1.,9.,uTime*.013)),band=exp(-d.y*d.y*4.);
+ c+=mix(uNebA,uNebB,smoothstep(.35,.75,n2))*pow(n1,3.)*.3*band;
+ c+=uNebC*pow(n2,6.)*.06*band;
+ float sd=max(dot(d,uSun),0.);
+ c+=uSunCol*(pow(sd,1500.)*80.+(pow(sd,60.)*.5+pow(sd,5.)*.09)*uHaze);
+ vec3 g=d*170.;float s=h31(floor(g));
+ c+=vec3(.8,.75,1.)*step(.996,s)*smoothstep(.35,0.,length(fract(g)-.5))*.7*smoothstep(-.15,.25,d.y);
+ return c;}
+float envL(vec3 d){vec3 e=env(d);return .5+dot(e,vec3(.2126,.7152,.0722))+.35*smoothstep(0.,-.5,d.y);}
+float sdTri(vec2 p,float r){const float k=1.7320508;p.x=abs(p.x)-r;p.y=p.y+r/k;if(p.x+k*p.y>0.)p=vec2(p.x-k*p.y,-k*p.x-p.y)/2.;p.x-=clamp(p.x,-2.*r,0.);return -length(p)*sign(p.y);}
+vec3 floorCol(vec2 xz){
+ float r=length(xz),tri=exp(-abs(sdTri(xz*vec2(1.,-1.),1.75))*14.);
+ float rings=exp(-abs(r-2.05)*22.)+.7*exp(-abs(r-3.3)*18.)+.5*exp(-abs(r-1.0)*20.);
+ vec3 c=vec3(.10,.07,.12)*(.7+.6*vn3(vec3(xz*2.7,1.)))+vec3(.85,.9,.75)*(tri+rings)*.5;
+ float pu=.8+.2*sin(uTime*2.);
+ c+=vec3(1.,.5,.12)*exp(-length(xz-uVO)*3.5)*1.6*pu+vec3(.3,1.,.6)*exp(-length(xz-uVG)*3.5)*1.3*pu+vec3(.65,.4,1.)*exp(-length(xz-uVV)*3.5)*1.4*pu;
+ return c;}
+vec3 goo(vec3 p,vec3 n,vec3 rd,float path,bool pool){
+ float cv=max(dot(n,-rd),0.),F=.04+.96*pow(1.-cv,5.);
+ vec3 r=reflect(rd,n),refl=env(r),alb=vec3(.5);
+ float T=pool?tempAt(p.xz):300.;
+ if(pool){vec3 rt=refract(rd,n,1./1.45);float dep=path*.5,s=dep/max(-rt.y,.3);alb=floorCol(p.xz+rt.xz*s);path=s+dep;}
+ vec3 Tb=bodyT(path);
+ float lit=pool?(.25+.85*max(uSun.y,0.)):(.35+.9*max(dot(n,uSun),0.));
+ vec3 body=Tb*alb*lit+Tb*vec3(.008,.03,.02);
+ if(!pool)body=env(refract(rd,n,1./1.45))*Tb*1.3+Tb*vec3(.03,.08,.05)+Tb*uSunCol*.35*pow(max(dot(rd,uSun),0.),3.)+vec3(.35,1.,.65)*pow(1.-cv,2.5)*.4;  // droplets: clear beads
+ body+=Tb*uSunCol*.25*pow(max(dot(rd,uSun),0.),4.);
+ vec3 c=mix(body,refl,F);
+ c+=uSunCol*pow(max(dot(r,uSun),0.),pool?500.:80.)*(pool?10.:4.);
+ if(pool){
+  c+=(1.-F)*.92*emitAt(T);                                   // blackbody glow, emissivity 0.92
+  float fr=smoothstep(273.,238.,T);                          // frost skin where the goo is below freezing
+  float sp=step(.88,h31(floor(vec3(p.xz*60.,1.))));
+  c=mix(c,vec3(.55,.62,.75)*(.25+.8*max(uSun.y,0.))+refl*.4+sp*.6*uSunCol,fr*.75);
+ }
+ return c;}
+vec3 shadeObj(vec3 p,vec3 n,vec3 rd,int i){
+ vec4 O=uObj[i],P=uObjP[i];float g=smoothstep(0.,1.,P.x),cv=max(dot(n,-rd),0.);
+ vec3 r=reflect(rd,n);
+ // crystal: clear and dispersive, n(λ) from 1.30 (red) to 1.335 (blue)
+ float Fc=.02+.98*pow(1.-cv,5.);
+ vec3 tr=vec3(env(refract(rd,n,1./1.30)).r,env(refract(rd,n,1./1.315)).g,env(refract(rd,n,1./1.335)).b);
+ vec3 under=bodyT(2.)*.12+emitAt(tempAt(p.xz))*.6;
+ vec3 q=objLocal(p,i);float facet=pow(abs(sin(atan(q.z,q.x)*3.+q.y*4.)),8.);
+ float sunUp=.3+.7*max(uSun.y,0.);
+ vec3 cry=mix((tr*1.6+under)*vec3(.86,.9,1.)+vec3(.58,.42,1.)*(.10+.38*facet)*sunUp+vec3(.75,.85,1.)*.08*sunUp,env(r)*1.4,Fc);
+ cry+=vec3(pow(max(dot(reflect(rd,n),uSun),0.),300.))*uSunCol*14.;
+ cry+=vec3(.6,.45,1.)*pow(1.-cv,3.)*.25;
+ // jelly: green body seen through its own thickness, light scattering forward through it
+ float path=O.w*2.4*(.35+.65*cv);vec3 Tj=bodyT(path*1.6);
+ float Fj=.04+.96*pow(1.-cv,5.);
+ vec3 jel=Tj*(.18+.75*max(dot(n,uSun),0.))*.7+Tj*uSunCol*.9*pow(max(dot(rd,uSun),0.),3.)+Tj*vec3(.02,.09,.05)*(1.+.5*sin(uTime*1.7+P.w*5.));
+ jel=mix(jel,env(r),Fj)+uSunCol*pow(max(dot(r,uSun),0.),120.)*3.+vec3(.3,1.,.6)*pow(1.-cv,2.5)*.18;
+ vec3 res=mix(cry,jel,g);
+ float coat=uObjM[i].x;if(coat>.01){vec4 Fo=film(260.+coat*420.+110.*sin(q.y*7.+P.w*3.+uTime*.3),cv);res+=Fo.rgb*envL(r)*uExpo*coat;}
+ return res;}
+vec3 shell(vec3 p,vec3 n,vec3 rd){
+ vec3 alb=vec3(.045,.02,.06);float l=max(dot(n,uSun),0.);
+ vec3 c=alb*(.22+uSunCol*l*1.3);
+ c+=vec3(.55,.32,1.)*pow(1.-max(dot(n,-rd),0.),3.)*.1;
+ c+=vec3(.36,1.,.7)*.05*smoothstep(.35,.0,abs(p.y-uLevel))*step(p.y,uRim-.01);
+ return c;}
+// ---- bubble shapes (unit size): 0 sphere, 1 torus, 2 bloom, 3 spiral, 4 fractal foam
+float sdShape(vec3 p,int s){
+ if(s==1){vec3 q=vec3(p.x,p.y*.5+p.z*.866,-p.y*.866+p.z*.5);vec2 t=vec2(length(q.xz)-.7,q.y);return length(t)-.3;}
+ if(s==2){float a=atan(p.z,p.x),r=length(p),c=1.-abs(p.y)/max(r,1e-3);return (r-(.72+.26*pow(.5+.5*cos(5.*a+p.y*1.5),2.)*c))*.7;}
+ if(s==3){float a=atan(p.z,p.x);return (length(p)-(.82+.13*sin(5.*a+6.*p.y)))*.72;}
+ if(s==4){float sc=1.,d=length(p)-.6;vec3 q=p;for(int i=0;i<3;i++){q=abs(q);if(q.x<q.y)q.xy=q.yx;if(q.x<q.z)q.xz=q.zx;q=q*2.-vec3(1.05,0.,0.);sc*=2.;d=min(d,(length(q)-.6)/sc);}
+  float s0=length(p)-.74,k=.1,h=clamp(.5+.5*(d-s0)/k,0.,1.);return mix(d,s0,h)-k*h*(1.-h);}
+ return length(p)-1.;}
+float sdBub(vec3 p,vec4 B,vec4 M){vec3 q=(p-B.xyz)/B.w;return mix(length(q)-1.,sdShape(q,int(M.x+.5)),M.y)*B.w;}
+// what fills a bubble: green dye (Beer–Lambert) and hot gas (Planck emission with matching absorption)
+void medium(float L,vec4 M,inout vec3 c){
+ if(M.z>.002){vec3 Tg=bodyT(L*M.z*3.5);c=c*Tg+Tg*uSunCol*.06*M.z*L+Tg*vec3(.01,.04,.025)*M.z*L;}
+ if(M.w>.002){float a=1.-exp(-L*M.w*1.25);c=c*(1.-a)+emitAt(300.+1500.*M.w)*a*.055;}
+}
+void main(){
+ vec2 fc=gl_FragCoord.xy,q=(fc-.5*uRes)/uRes.y;float ld=length(fc-uLoupe.xy);
+ vec3 ro=uCam,rd=normalize(q.x*uCx+q.y*uCy+uCz*(.5/tan(uFov*.5)));
+ if(uLoupe.w>0.&&ld<uLoupe.z){vec2 q2=(fc-uLoupe.xy)/(uLoupe.z*2.);ro=uCam2;rd=normalize(q2.x*uCx2+q2.y*uCy2+uCz2*(.5/tan(uFov2*.5)));}
+ for(int i=0;i<16;i++){if(i>=uNO||nh>=8)break;vec4 O=uObj[i];vec3 oc=ro-O.xyz;float R=O.w*2.;float bb=dot(oc,rd),cc=dot(oc,oc)-R*R;if(bb*bb-cc>0.){hid[nh]=i;nh++;}}
+ float tO=1e9;int mat=0,di=-1,oi=-1;
+ vec3 bc=vec3(0.,-.4,0.);float br=uPR+.9;
+ vec3 oc=ro-bc;float b=dot(oc,rd),c=dot(oc,oc)-br*br,hh=b*b-c;
+ if(hh>0.){float sq=sqrt(hh),t=max(-b-sq,0.),tE=-b+sq;
+  for(int i=0;i<110;i++){vec3 m=map(ro+rd*t);if(m.x<.0012*t){tO=t;mat=int(m.y);oi=int(m.z);break;}t+=m.x;if(t>tE)break;}}
+ for(int i=0;i<48;i++){if(i>=uND)break;vec4 D=uDrop[i];vec3 od=ro-D.xyz;float bb=dot(od,rd),cc=dot(od,od)-D.w*D.w,h2=bb*bb-cc;
+  if(h2>0.){float t=-bb-sqrt(h2);if(t>0.&&t<tO){tO=t;mat=3;di=i;}}}
+ vec3 col;
+ if(mat==0)col=env(rd);
+ else{vec3 p=ro+rd*tO;
+  if(mat==3){vec3 n=normalize(p-uDrop[di].xyz);col=goo(p,n,rd,uDrop[di].w*2.,false);}
+  else{vec3 n=nrm(p);
+   if(mat==1){float dep=p.y-(uBowlC.y-sqrt(max(uBowlR*uBowlR-dot(p.xz,p.xz),0.)));col=goo(p,n,rd,dep*2.,true);}
+   else if(mat==4)col=shadeObj(p,n,rd,oi);
+   else col=shell(p,n,rd);}}
+ // mist puffs over the hot goo: scattered sunlight, lit orange from the glow below
+ for(int i=0;i<16;i++){if(i>=uNP)break;vec4 M=uPuff[i],MP=uPuffP[i];float t=clamp(dot(M.xyz-ro,rd),0.,tO);vec3 d=ro+rd*t-M.xyz;
+  float a=clamp(MP.x*exp(-dot(d,d)/(M.w*M.w))*(.75+.25*vn3(d*3.+uTime*.3)),0.,.7);
+  vec3 mc=vec3(.7,.68,.8)*(.15+.5*max(uSun.y,0.))*uSunCol+emitAt(MP.y)*.35;col=mix(col,mc,a);}
+ for(int i=0;i<6;i++){if(i>=uNB)break;vec4 B=uBub[i],P=uBubP[i],M=uBubM[i];
+  vec3 ob=ro-B.xyz;float Rb=B.w*(M.y>.001?1.15:1.),bb=dot(ob,rd),cc=dot(ob,ob)-Rb*Rb,h2=bb*bb-cc;if(h2<=0.)continue;
+  float s=sqrt(h2),t0=-bb-s,t1=-bb+s;if(t1<=0.||t0>=tO)continue;
+  vec3 acc=vec3(0.);float tr=1.,L=0.;
+  if(M.y<=.001){
+   if(t0>0.){vec3 n0=(ro+rd*t0-B.xyz)/B.w;vec4 F=film(filmH(n0,P),abs(dot(n0,rd)));acc=F.rgb*envL(reflect(rd,n0))*uExpo*P.w;tr=1.-F.a*P.w;}
+   L=(min(t1,tO)-max(t0,0.))/B.w;
+   vec3 behind=col;
+   if(t1<tO){vec3 n1=(ro+rd*t1-B.xyz)/B.w;vec4 F=film(filmH(n1,P),abs(dot(n1,rd)));behind=behind*(1.-F.a*.6*P.w)+F.rgb*envL(reflect(rd,-n1))*uExpo*.6*P.w;}
+   medium(L,M,behind);col=acc+tr*behind;
+  }else{
+   float t=max(t0,0.),tE=min(t1,tO),sg=sdBub(ro+rd*t,B,M)<0.?-1.:1.,tin=sg<0.?t:-1.;int nc=0;
+   for(int k=0;k<64;k++){if(t>tE||nc>=5)break;vec3 p=ro+rd*t;float d=sdBub(p,B,M);
+    if(abs(d)<.002*B.w||d*sg<0.){
+     vec2 e=vec2(.003*B.w,0.);vec3 n=normalize(vec3(sdBub(p+e.xyy,B,M)-sdBub(p-e.xyy,B,M),sdBub(p+e.yxy,B,M)-sdBub(p-e.yxy,B,M),sdBub(p+e.yyx,B,M)-sdBub(p-e.yyx,B,M)));
+     vec3 qq=(p-B.xyz)/B.w,nf=dot(n,rd)<0.?n:-n;vec4 F=film(filmH(normalize(vec3(qq.x,clamp(qq.y,-1.,1.),qq.z)),P),abs(dot(n,rd)));
+     float w=nc==0?1.:.6;acc+=tr*F.rgb*envL(reflect(rd,nf))*uExpo*w*P.w;tr*=1.-F.a*w*P.w;
+     if(sg>0.)tin=t;else if(tin>=0.){L+=t-tin;tin=-1.;}
+     nc++;sg=-sg;t+=.025*B.w;continue;}
+    t+=max(abs(d)*.8,.004*B.w);}
+   if(tin>=0.)L+=tE-tin;L/=B.w;
+   vec3 behind=col;medium(L,M,behind);col=acc+tr*behind;
+  }
+ }
+ if(uLoupe.w>0.){float e=abs(ld-uLoupe.z);col=mix(col,vec3(.95,.9,1.),smoothstep(2.2,0.,e)*.85);col+=vec3(.6,.4,1.)*smoothstep(12.,0.,e)*.18*step(uLoupe.z,ld);}
+ float mx=max(max(col.r,col.g),max(col.b,1e-6));col*=(1.15*mx/(1.+.6*mx))/mx;
+ o=vec4(pow(clamp(col,0.,1.),vec3(1./2.2)),1.);
+}
+</script>
+<script id="ms" type="x-shader">#version 300 es
+precision highp float;
+uniform sampler2D uScene,uRip,uFilm;uniform vec2 uRes;uniform float uK,uSplit,uSheen,uTime,uBreath,uExpo;
+out vec4 o;
+void main(){
+ vec2 uv=gl_FragCoord.xy/uRes,ru=vec2(uv.x,1.-uv.y),e=1./vec2(textureSize(uRip,0));
+ float h=texture(uRip,ru).r;
+ vec2 g=vec2(texture(uRip,ru+vec2(e.x,0.)).r-texture(uRip,ru-vec2(e.x,0.)).r,-(texture(uRip,ru+vec2(0.,e.y)).r-texture(uRip,ru-vec2(0.,e.y)).r));
+ vec2 br=uBreath*vec2(sin(uv.y*5.3+uTime*.6)+.5*sin(uv.x*9.1-uTime*.9),cos(uv.x*4.7+uTime*.5)+.5*cos(uv.y*8.3+uTime*.7))*.0014;
+ vec2 off=g*uK+br;
+ vec3 c=vec3(texture(uScene,uv+off*(1.-uSplit)).r,texture(uScene,uv+off).g,texture(uScene,uv+off*(1.+uSplit)).b);
+ float crest=smoothstep(.04,.45,abs(h));
+ float d=clamp(430.+h*650.,0.,1600.);
+ vec3 f=texture(uFilm,vec2((d/1600.*191.+.5)/192.,47.5/48.)).rgb;
+ c+=pow(max(f*uExpo,0.),vec3(1./2.2))*crest*uSheen*.33;
+ c+=vec3(1.,.95,1.)*pow(max(dot(normalize(vec3(-g*7.,1.)),normalize(vec3(.4,.55,1.))),0.),60.)*crest*.3*uSheen;
+ o=vec4(c,1.);
+}
+</script>
+<script>
+{
+const E = GSpec, $ = id => document.getElementById(id), root = document.documentElement;
+const QS = new URLSearchParams(location.search), TEST = QS.has('test');
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const cv = $('stage'), gl = cv.getContext('webgl2', { antialias: false, alpha: false, preserveDrawingBuffer: TEST });
+if (!gl) { $('err').textContent = 'This toy needs WebGL2.'; throw new Error('no webgl2'); }
+
+// ---------- world constants ----------
+const PR = 4, BOWL_D = 1.1, BR = (PR * PR + BOWL_D * BOWL_D) / (2 * BOWL_D), L0 = 0, BCY = L0 - BOWL_D + BR, RIM = 0.12;
+const NA = 48, ND = 192, DMAX = 1600, KFILM = 1620, POOL0 = 20, NW = 128, NT = 64;
+// ∆ vents (the floor sigil's corners): orange heat, green cold/growth, violet bubbles
+const VO = [0, -2.02], VG = [-1.75, 1.01], VV = [1.75, 1.01];
+const S = { sun: 42, drift: !reduced, expo: 3.2, drain: 1, size: 1, maxB: 4, auto: true, vents: true, heatK: 1, coldK: 1, memK: reduced ? .3 : 1, split: .35, sheen: 1, breath: !reduced, newShape: -1, loupeYaw: 80, tilt: true, loupe: false, mixShape: .45, mixDye: .2, mixLantern: .18, shapePool: [1, 2, 3, 4] };
+
+// ---------- GL ----------
+function sh(type, src) { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; }
+const prog = gl.createProgram();
+try {
+ gl.attachShader(prog, sh(gl.VERTEX_SHADER, '#version 300 es\nvoid main(){vec2 p=vec2(float((gl_VertexID<<1)&2),float(gl_VertexID&2));gl_Position=vec4(p*2.-1.,0.,1.);}'));
+ gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, $('fs').textContent.trim()));
+ gl.linkProgram(prog); if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
+} catch (e) { $('err').textContent = e.message; throw e; }
+gl.useProgram(prog);
+const U = {}; for (let i = 0, n = gl.getProgramParameter(prog, gl.ACTIVE_UNIFORMS); i < n; i++) { const a = gl.getActiveUniform(prog, i), k = a.name.replace(/\[0\]$/, ''); U[k] = gl.getUniformLocation(prog, a.name); }
+const vao = gl.createVertexArray();
+const VS = '#version 300 es\nvoid main(){vec2 p=vec2(float((gl_VertexID<<1)&2),float(gl_VertexID&2));gl_Position=vec4(p*2.-1.,0.,1.);}';
+const mprog = gl.createProgram();
+try { gl.attachShader(mprog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(mprog, sh(gl.FRAGMENT_SHADER, $('ms').textContent.trim())); gl.linkProgram(mprog); if (!gl.getProgramParameter(mprog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(mprog)); } catch (e) { $('err').textContent = e.message; throw e; }
+const MU = {}; for (let i = 0, n = gl.getProgramParameter(mprog, gl.ACTIVE_UNIFORMS); i < n; i++) { const a = gl.getActiveUniform(mprog, i); MU[a.name] = gl.getUniformLocation(mprog, a.name); }
+let sceneTex = null, fbo = gl.createFramebuffer(), fw = 0, fh = 0;
+function target(w, h) {
+ if (w === fw && h === fh) return; fw = w; fh = h;
+ if (sceneTex) gl.deleteTexture(sceneTex); sceneTex = gl.createTexture(); gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, sceneTex);
+ gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+ gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+ gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+ gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, sceneTex, 0); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+}
+function mkTex(unit, w, h, ifmt, fmt, filter) {
+ const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t);
+ gl.texImage2D(gl.TEXTURE_2D, 0, ifmt, w, h, 0, fmt, gl.FLOAT, null);
+ gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter);
+ gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); return t;
+}
+const tWave = mkTex(0, NW, NW, gl.R16F, gl.RED, gl.LINEAR), tFilm = mkTex(1, ND, NA, gl.RGBA16F, gl.RGBA, gl.LINEAR), tBody = mkTex(2, 64, 1, gl.RGBA16F, gl.RGBA, gl.LINEAR);
+const tTemp = mkTex(3, NT, NT, gl.R16F, gl.RED, gl.LINEAR), tEmit = mkTex(4, 128, 1, gl.RGBA16F, gl.RGBA, gl.LINEAR);
+gl.uniform1i(U.uWave, 0); gl.uniform1i(U.uFilm, 1); gl.uniform1i(U.uBody, 2); gl.uniform1i(U.uTemp, 3); gl.uniform1i(U.uEmit, 4);
+gl.uniform1f(U.uPR, PR); gl.uniform1f(U.uBowlR, BR); gl.uniform3f(U.uBowlC, 0, BCY, 0); gl.uniform1f(U.uRim, RIM); gl.uniform1f(U.uDMax, DMAX);
+gl.uniform2fv(U.uVO, VO); gl.uniform2fv(U.uVG, VG); gl.uniform2fv(U.uVV, VV);
+let tRip = null;
+gl.useProgram(mprog); gl.uniform1i(MU.uScene, 5); gl.uniform1i(MU.uRip, 6); gl.uniform1i(MU.uFilm, 1); gl.useProgram(prog);
+
+// ---------- the membrane: a screen-space ripple field over the whole page ----------
+// Undulations travel at ~520 CSS px/s and fade over about a second. The world is drawn through it.
+let RX = 0, RY = 0, RC = 1, RH = null, RVv = null;
+function ripResize() {
+ const w = Math.max(1, cv.clientWidth), h = Math.max(1, cv.clientHeight), nx = 72, ny = Math.max(24, Math.min(170, Math.round(72 * h / w)));
+ if (nx === RX && ny === RY && Math.abs(RC - w / nx) < .01) return;
+ RX = nx; RY = ny; RC = w / nx; RH = new Float32Array(RX * RY); RVv = new Float32Array(RX * RY);
+ if (tRip) gl.deleteTexture(tRip); tRip = mkTex(6, RX, RY, gl.R16F, gl.RED, gl.LINEAR);
+}
+function ripStep(dt) {
+ const c = 520 / RC, n = Math.max(1, Math.ceil(c * dt / .45)), h = dt / n, k2 = c * c * h * h, damp = Math.exp(-h * 1.6);
+ for (let s = 0; s < n; s++) {
+  for (let j = 1; j < RY - 1; j++) for (let i = 1; i < RX - 1; i++) { const q = j * RX + i; RVv[q] = (RVv[q] + (RH[q - 1] + RH[q + 1] + RH[q - RX] + RH[q + RX] - 4 * RH[q]) * k2 / h) * damp; }
+  for (let q = 0; q < RX * RY; q++) RH[q] += RVv[q] * h;
+ }
+}
+// an impulse (a dimple or bulge) or a ring, at canvas CSS pixels
+function ripple(px, py, amp, radPx, ring = 0) {
+ if (!RH || S.memK <= 0) return;
+ const ci = px / RC, cj = py / RC, r = Math.max(1.2, radPx / RC), rr = ring / RC, ext = Math.ceil(rr + r * 2.5);
+ for (let j = Math.max(1, Math.floor(cj - ext)); j < Math.min(RY - 1, Math.ceil(cj + ext)); j++) for (let i = Math.max(1, Math.floor(ci - ext)); i < Math.min(RX - 1, Math.ceil(ci + ext)); i++) {
+  const d = Math.hypot(i - ci, j - cj) - rr; RH[j * RX + i] += amp * Math.exp(-(d * d) / (r * r));
+ }
+}
+function ripSample(px, py) {
+ if (!RH) return [0, 0, 0];
+ const fi = Math.min(RX - 2.001, Math.max(1, px / RC)), fj = Math.min(RY - 2.001, Math.max(1, py / RC)), i = fi | 0, j = fj | 0, a = fi - i, b = fj - j, q = j * RX + i;
+ const at = k => RH[k] * (1 - a) * (1 - b) + RH[k + 1] * a * (1 - b) + RH[k + RX] * (1 - a) * b + RH[k + RX + 1] * a * b;
+ return [at(q), (at(q + 1) - at(q - 1)) * .5, (at(q + RX) - at(q - RX)) * .5];
+}
+// world → canvas CSS pixels, for events that happen in the world
+function toScreen(x, y, z) {
+ const v = [x - cam.eye[0], y - cam.eye[1], z - cam.eye[2]], c = v[0] * cam.cz[0] + v[1] * cam.cz[1] + v[2] * cam.cz[2]; if (c <= .1) return null;
+ const f = .5 / Math.tan(cam.fov / 2), h = cv.clientHeight, w = cv.clientWidth;
+ return { x: (v[0] * cam.cx[0] + v[1] * cam.cx[1] + v[2] * cam.cx[2]) / c * f * h + w / 2, y: h / 2 - (v[0] * cam.cy[0] + v[1] * cam.cy[1] + v[2] * cam.cy[2]) / c * f * h, s: f * h / c };
+}
+function rippleWorld(x, y, z, amp, rad, ringW) { const p = toScreen(x, y, z); if (p) ripple(p.x, p.y, amp, rad ?? 30, ringW ? ringW * p.s : 0); }
+// the pills and the graph float on the same field
+const floaters = [...document.querySelectorAll('.pill'), $('spec')];
+function measureFloaters() { for (const el of floaters) { el.style.transform = ''; const r = el.getBoundingClientRect(); el._c = [r.left + r.width / 2, r.top + r.height / 2]; } }
+function floatDOM() {
+ const cr = cv.getBoundingClientRect(), k = S.memK;
+ for (const el of floaters) {
+  if (!el._c) continue; const [h, gx, gy] = ripSample(el._c[0] - cr.left, el._c[1] - cr.top);
+  const tx = Math.max(-22, Math.min(22, -gx * 90 * k)), ty = Math.max(-22, Math.min(22, -gy * 90 * k - h * 20 * k)), rot = Math.max(-12, Math.min(12, gx * 40 * k)), sc = 1 + Math.min(.22, Math.abs(h) * .25 * k);
+  el.style.transform = `translate(${tx.toFixed(2)}px,${ty.toFixed(2)}px) rotate(${rot.toFixed(2)}deg) scale(${sc.toFixed(3)})`;
+ }
+}
+
+// ---------- Planck glow table: T 300–2900 K → linear RGB radiance, 1200 K ≡ luminance 1 ----------
+{
+ const out = new Float32Array(128 * 4), yRef = E.emissionRGB(1200).Y;
+ for (let i = 0; i < 128; i++) { const T = 300 + i / 127 * 2600, e = E.emissionRGB(T), k = e.Y / yRef; out.set([Math.max(0, e.rgb[0]) * k, Math.max(0, e.rgb[1]) * k, Math.max(0, e.rgb[2]) * k, k], i * 4); }
+ gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, tEmit); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 128, 1, gl.RGBA, gl.FLOAT, out);
+}
+
+// ---------- spectral tables from the phase 1 engine (worker when allowed) ----------
+let haveLUT = false, busy = false, queued = null, worker = null, lutSun = -99;
+function bodyLUT(sunSpec) { const out = new Float32Array(64 * 4), n = E.illumNorm(E.D65); for (let i = 0; i < 64; i++) { const c = E.reflRGB(E.transmission(i / 63 * 6), sunSpec, n); out.set([c[0], c[1], c[2], 1], i * 4); } return out; }
+function upload(r) {
+ gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, tFilm); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, ND, NA, gl.RGBA, gl.FLOAT, r.film);
+ gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, tBody); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 64, 1, gl.RGBA, gl.FLOAT, r.body);
+ haveLUT = true; busy = false; if (queued !== null) { const q = queued; queued = null; send(q); }
+}
+function buildLUTs(el) { const sp = E.sunSpectrum(el); return { film: E.buildFilmLUT({ n1: 1.33, ns: 1, nA: NA, nD: ND, dMax: DMAX, illum: sp }).data, body: bodyLUT(sp) }; }
+try {
+ const src = $('engine').textContent + `\nconst NA=${NA},ND=${ND},DMAX=${DMAX};function bodyLUT(sunSpec){const E=GSpec,out=new Float32Array(256),n=E.illumNorm(E.D65);for(let i=0;i<64;i++){const c=E.reflRGB(E.transmission(i/63*6),sunSpec,n);out.set([c[0],c[1],c[2],1],i*4)}return out}
+onmessage=e=>{const E=GSpec,sp=E.sunSpectrum(e.data),film=E.buildFilmLUT({n1:1.33,ns:1,nA:NA,nD:ND,dMax:DMAX,illum:sp}).data,body=bodyLUT(sp);postMessage({film,body},[film.buffer,body.buffer])};`;
+ worker = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
+ worker.onmessage = e => upload(e.data); worker.onerror = () => { worker = null; busy = false; };
+} catch (_) { worker = null; }
+function send(el) { busy = true; if (worker) worker.postMessage(el); else upload(buildLUTs(el)); }
+function wantLUT() { if (Math.abs(S.sun - lutSun) < 1.2) return; lutSun = S.sun; if (busy) queued = S.sun; else send(S.sun); }
+let sunSpec, sunRGB = [1, 1, 1];
+const ONES = new Float64Array(E.NL).fill(1), D65N = E.illumNorm(E.D65);
+function updateSun() { sunSpec = E.sunSpectrum(S.sun); sunRGB = E.reflRGB(ONES, sunSpec, D65N); }
+
+// ---------- conserved goo: six stores ----------
+const L = { pool: POOL0, vapor: 0, total0: POOL0 };
+const bubbles = [], drops = [], objs = [], puffs = [];
+const levelOf = () => L0 + (L.pool - POOL0) * 0.06;
+let seedN = 7;
+const rnd = () => { seedN = (seedN * 16807) % 2147483647; return seedN / 2147483647; };
+
+// ripples: a mean-free wave field (carries shape, never mass)
+const WH = new Float32Array(NW * NW), WV = new Float32Array(NW * NW), MASK = new Uint8Array(NW * NW), CELL = 2 * PR / NW;
+let nIn = 0; for (let j = 0; j < NW; j++) for (let i = 0; i < NW; i++) { const x = (i + .5) * CELL - PR, z = (j + .5) * CELL - PR; if (x * x + z * z < (PR * .985) ** 2) { MASK[j * NW + i] = 1; nIn++; } }
+// explicit wave solver: stable while c·dt/cell < 1/√2 (here 3 · (1/120) / 0.0625 = 0.4)
+function waveStep(dtF) { const n = Math.max(1, Math.ceil(dtF * 120)); for (let s = 0; s < n; s++) waveSub(dtF / n); }
+function waveSub(dt) {
+ const c2 = 9 * dt * dt / (CELL * CELL), damp = Math.exp(-dt * 0.45);
+ for (let j = 1; j < NW - 1; j++) for (let i = 1; i < NW - 1; i++) { const k = j * NW + i; if (!MASK[k]) continue; const lap = WH[k - 1] + WH[k + 1] + WH[k - NW] + WH[k + NW] - 4 * WH[k]; WV[k] = (WV[k] + lap * c2 / dt) * damp; }
+ let m = 0; for (let k = 0; k < NW * NW; k++) { if (!MASK[k]) { WH[k] = 0; WV[k] = 0; continue; } WH[k] += WV[k] * dt; m += WH[k]; }
+ m /= nIn; for (let k = 0; k < NW * NW; k++) if (MASK[k]) WH[k] -= m;
+}
+function poke(x, z, amp, rad = .28) {
+ const ci = (x + PR) / CELL, cj = (z + PR) / CELL, r = rad / CELL, R2 = Math.ceil(r * 2.5);
+ for (let j = Math.max(1, Math.floor(cj - R2)); j < Math.min(NW - 1, Math.ceil(cj + R2)); j++) for (let i = Math.max(1, Math.floor(ci - R2)); i < Math.min(NW - 1, Math.ceil(ci + R2)); i++) {
+  const k = j * NW + i; if (!MASK[k]) continue; WH[k] += amp * Math.exp(-((i - ci) ** 2 + (j - cj) ** 2) / (r * r));
+ }
+}
+function surfAt(x, z) {
+ const fi = (x + PR) / CELL - .5, fj = (z + PR) / CELL - .5, i = Math.max(0, Math.min(NW - 2, Math.floor(fi))), j = Math.max(0, Math.min(NW - 2, Math.floor(fj))), a = fi - i, b = fj - j, k = j * NW + i;
+ return levelOf() + (WH[k] * (1 - a) * (1 - b) + WH[k + 1] * a * (1 - b) + WH[k + NW] * (1 - a) * b + WH[k + NW + 1] * a * b);
+}
+
+// ---------- temperature: diffusion + relaxation to the air, vents and touch as sources ----------
+const TC = 2 * PR / NT, TT = new Float32Array(NT * NT).fill(292), TN = new Float32Array(NT * NT), TMASK = new Uint8Array(NT * NT);
+let nTin = 0; for (let j = 0; j < NT; j++) for (let i = 0; i < NT; i++) { const x = (i + .5) * TC - PR, z = (j + .5) * TC - PR; if (x * x + z * z < PR * PR) { TMASK[j * NT + i] = 1; nTin++; } }
+const airT = () => 262 + 45 * Math.sin(S.sun * Math.PI / 180);
+function tempAt(x, z) {
+ const fi = (x + PR) / TC - .5, fj = (z + PR) / TC - .5, i = Math.max(0, Math.min(NT - 2, Math.floor(fi))), j = Math.max(0, Math.min(NT - 2, Math.floor(fj))), a = fi - i, b = fj - j, k = j * NT + i;
+ return TT[k] * (1 - a) * (1 - b) + TT[k + 1] * a * (1 - b) + TT[k + NT] * (1 - a) * b + TT[k + NT + 1] * a * b;
+}
+function heatAt(x, z, dT, rad = .55) {
+ if (dT > 300) { rippleWorld(x, levelOf(), z, 1.5 * Math.min(1, dT / 1200), 46); throbs.push({ x, z, t: time + .45, a: .8 }, { x, z, t: time + .9, a: .5 }); }
+ for (let j = 0; j < NT; j++) for (let i = 0; i < NT; i++) { const k = j * NT + i; if (!TMASK[k]) continue; const dx = (i + .5) * TC - PR - x, dz = (j + .5) * TC - PR - z, w = Math.exp(-(dx * dx + dz * dz) / (rad * rad)); if (w > 1e-3) TT[k] = Math.max(120, TT[k] + dT * w); }
+}
+function coolToward(x, z, Tt, rate, rad, dt) {
+ for (let j = 0; j < NT; j++) for (let i = 0; i < NT; i++) { const k = j * NT + i; if (!TMASK[k]) continue; const dx = (i + .5) * TC - PR - x, dz = (j + .5) * TC - PR - z, w = Math.exp(-(dx * dx + dz * dz) / (rad * rad)); if (w > 1e-3) TT[k] += (Tt - TT[k]) * (1 - Math.exp(-dt * rate * w)); }
+}
+function tempStep(dt) {
+ const n = Math.max(1, Math.ceil(dt * 120)), h = dt / n, a = .05 * h / (TC * TC), lam = .05 * h, Ta = airT();
+ for (let s = 0; s < n; s++) {
+  for (let j = 0; j < NT; j++) for (let i = 0; i < NT; i++) {
+   const k = j * NT + i; if (!TMASK[k]) { TN[k] = Ta; continue; }
+   const c = TT[k], l = TMASK[k - 1] ? TT[k - 1] : c, r = TMASK[k + 1] ? TT[k + 1] : c, u = TMASK[k - NT] ? TT[k - NT] : c, d = TMASK[k + NT] ? TT[k + NT] : c;
+   TN[k] = c + a * (l + r + u + d - 4 * c) - lam * (c - Ta);
+  }
+  TT.set(TN);
+ }
+}
+
+// ---------- bubbles ----------
+function breathe(x, z, holdFor) {
+ if (bubbles.length >= 6) return null;
+ const m = 0.35 * S.size * S.size; if (L.pool < m + 5) return null;
+ L.pool -= m;
+ const b = { shape: 0, shapeNext: S.newShape >= 0 ? S.newShape : 0, m2: 0, wg: 0, wo: 0, tg: 0, to: 0, pw: [1, 0, 0], x, z, y: surfAt(x, z), R: 0.05, Rmax: .95 * S.size * (.82 + .36 * rnd()), m, state: 'inflate', k: .001, held: 0, holdFor, rate: (.16 + .14 * rnd()), seed: rnd() * 50, vx: 0, vy: 0, vz: 0, hy: (portrait() ? 1.8 : 1.3) + (portrait() ? 2.6 : 1.7) * rnd(), a: 1 };
+ bubbles.push(b); focus = { kind: 'bubble', ref: b }; return b;
+}
+const AREA = [1, .75, 1.15, 1.08, 1.35];   // surface area of each shape relative to the sphere
+const hbar = b => Math.min(DMAX * 3, KFILM * b.m / Math.max(b.R * b.R, .0025) / (1 + (AREA[b.shape] - 1) * b.m2));
+const prof = (k, z) => k * Math.exp(-k * z) / Math.sinh(k);
+function release(b) { if (b.state !== 'inflate') return; if (b.R < .3) { collapse(b); return; } b.state = 'float'; b.vy = .7; rippleWorld(b.x, b.y, b.z, .45, 22); }
+function collapse(b) { L.pool += b.m; poke(b.x, b.z, -.05); bubbles.splice(bubbles.indexOf(b), 1); }
+function burst(x, y, z, m, n, sp0, vx = 0, vz = 0) {
+ const mi = m / n;
+ for (let k = 0; k < n; k++) {
+  const u = rnd() * 2 - 1, ph = rnd() * 6.2832, s = Math.sqrt(1 - u * u), d = [s * Math.cos(ph), u, s * Math.sin(ph)], sp = sp0 * (.6 + rnd() * .8);
+  drops.push({ x: x + d[0] * .1, y: y + d[1] * .1, z: z + d[2] * .1, vx: d[0] * sp + vx, vy: d[1] * sp + .9, vz: d[2] * sp + vz, m: mi, r: .3 * Math.cbrt(mi) });
+ }
+}
+function pop(b) {
+ const i = bubbles.indexOf(b); if (i < 0) return; bubbles.splice(i, 1);
+ const n = Math.round(12 + b.m * 34), mi = b.m / n;
+ rippleWorld(b.x, b.y, b.z, 1.15, 14, b.R);                                   // a pop rings the membrane
+ for (let k = 0; k < n; k++) {
+  const u = rnd() * 2 - 1, ph = rnd() * 6.2832, s = Math.sqrt(1 - u * u), d = [s * Math.cos(ph), u, s * Math.sin(ph)], sp = 1.1 + rnd() * 1.1;
+  drops.push({ x: b.x + d[0] * b.R, y: b.y + d[1] * b.R, z: b.z + d[2] * b.R, vx: d[0] * sp + b.vx, vy: d[1] * sp + .9, vz: d[2] * sp + b.vz, m: mi, r: .3 * Math.cbrt(mi) });
+ }
+ if (focus && focus.ref === b) focus = null;
+}
+function updateBubbles(dt) {
+ for (const b of [...bubbles]) {
+  if (b.state === 'inflate') {
+   b.held += dt; b.R += (b.Rmax - b.R) * (1 - Math.exp(-dt * 1.15));
+   b.y = surfAt(b.x, b.z) + b.R * .7;
+   if (b.holdFor != null && b.held >= b.holdFor) release(b);
+   continue;
+  }
+  const Tl = tempAt(b.x, b.z), km = 1 - Math.exp(-dt * 3);
+  b.wg += (b.tg - b.wg) * km; b.wo += (b.to - b.wo) * km;
+  if (b.shapeNext !== b.shape) { b.m2 -= dt * 1.6; if (b.m2 <= 0) { b.m2 = 0; b.shape = b.shapeNext; } } else if (b.shape) b.m2 = Math.min(1, b.m2 + dt * 1.1); else b.m2 = 0;
+  b.k += b.rate * S.drain * (1 + Math.max(0, (Tl - 300) / 120) + 2.2 * b.wo) * dt;   // hot goo below, or hot gas inside, thins the film faster
+  const hy = b.hy + 2.2 * b.wo - .9 * b.wg;                                           // hot gas lofts the bubble; dye weighs it down
+  b.vy += ((hy - b.y) * .55 - b.vy) * dt * 1.1 + Math.max(0, (Tl - 400) / 900) * dt;
+  const t = time * .3 + b.seed;
+  b.vx += (Math.sin(t) * .28 - b.vx) * dt * .6; b.vz += (Math.cos(t * .8 + 2) * .28 - b.vz) * dt * .6;
+  b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
+  const r = Math.hypot(b.x, b.z), lim = PR - b.R - .25; if (r > lim) { b.x *= lim / r; b.z *= lim / r; b.vx *= -.4; b.vz *= -.4; }
+  const fl = surfAt(b.x, b.z) + b.R * .92; if (b.y < fl) { b.y = fl; b.vy = Math.max(b.vy, 0); }
+  if (hbar(b) * prof(b.k, .55) < 18) pop(b);
+ }
+ for (let i = 0; i < bubbles.length; i++) for (let j = i + 1; j < bubbles.length; j++) {
+  const a = bubbles[i], c = bubbles[j], dx = c.x - a.x, dy = c.y - a.y, dz = c.z - a.z, d = Math.hypot(dx, dy, dz) || 1e-3, o = a.R + c.R + .05 - d;
+  if (o > 0) { const s = Math.min(.2, o / d * .5); if (a.state !== 'inflate') { a.x -= dx * s; a.y -= dy * s; a.z -= dz * s; } if (c.state !== 'inflate') { c.x += dx * s; c.y += dy * s; c.z += dz * s; } }
+ }
+}
+function updateDrops(dt) {
+ for (let i = drops.length - 1; i >= 0; i--) {
+  const d = drops[i]; d.vy -= 7 * dt; d.x += d.vx * dt; d.y += d.vy * dt; d.z += d.vz * dt;
+  const r = Math.hypot(d.x, d.z), lim = PR * .95; if (r > lim && d.y < RIM + 1.5) { d.x *= lim / r; d.z *= lim / r; d.vx *= -.3; d.vz *= -.3; }
+  if (d.y - d.r < surfAt(d.x, d.z)) { L.pool += d.m; poke(d.x, d.z, -.12 * Math.cbrt(d.m / .01), .2); drops.splice(i, 1); }
+ }
+}
+
+// ---------- crystals and jelly (one object, g: 0 crystal → 1 jelly) ----------
+const sizeOf = o => .5 * Math.cbrt(o.m), MAXM = .42;
+function nucleate(x, z, m, from) {
+ if (objs.length >= 16) return null;
+ for (const o of objs) if (Math.hypot(o.x - x, o.z - z) < sizeOf(o) * 1.4 + .35) return null;
+ if (L[from] < m) return null; L[from] -= m;
+ const o = { x, z, y: surfAt(x, z), m, g: 0, tilt: (rnd() - .5) * .7, yaw: rnd() * 6.28, seed: rnd() * 10 };
+ objs.push(o); return o;
+}
+function shatter(o) {
+ const i = objs.indexOf(o); if (i < 0) return; objs.splice(i, 1);
+ burst(o.x, o.y + sizeOf(o) * .5, o.z, o.m, Math.max(4, Math.min(14, Math.round(o.m * 60))), 1.6);
+ rippleWorld(o.x, o.y, o.z, 1.2, 20);
+ if (focus && focus.ref === o) focus = null;
+}
+let nucT = 0;
+function updateObjs(dt) {
+ const bell = T => Math.exp(-(((T - 305) / 22) ** 2));
+ for (let i = objs.length - 1; i >= 0; i--) {
+  const o = objs[i], T = tempAt(o.x, o.z), s = sizeOf(o), area = s * s;
+  o.g = Math.min(1, Math.max(0, o.g + .22 * Math.max(-1, Math.min(1, (T - 275) / 25)) * dt));
+  const cold = Math.max(0, Math.min(1, (273 - T) / 30));
+  if (o.g < .5 && cold > 0) {
+   const room = Math.max(0, MAXM - o.m);
+   const dv = Math.min(L.vapor, room, 1.6 * L.vapor * area * cold * dt);      // frost deposits from vapor
+   L.vapor -= dv; o.m += dv;
+   const df = Math.min(L.pool - 4, Math.max(0, MAXM - o.m), .07 * area * cold * dt); // and goo freezes onto it
+   if (df > 0) { L.pool -= df; o.m += df; }
+  }
+  if (o.g > .9) {
+   const dg = .05 * area * bell(T) * dt;                                        // jelly grows near 305 K
+   if (o.m < MAXM && L.pool > 4) { const d = Math.min(dg, L.pool - 4, MAXM - o.m); L.pool -= d; o.m += d; }
+   const melt = T > 318 ? .3 * Math.min(3, (T - 318) / 30) : T > 296 ? .035 * (T - 296) / 22 : 0;  // melts gently in warm air, fast in heat
+   if (melt > 0) { const d = Math.min(o.m, melt * area * dt); o.m -= d; L.pool += d; }
+  }
+  if (o.m < .006) { L.pool += o.m; objs.splice(i, 1); if (focus && focus.ref === o) focus = null; continue; }
+  // a slow convection current circles the dish and pushes things away from the cold vent
+  const r0 = Math.hypot(o.x, o.z) || 1e-3, dgx = o.x - VG[0], dgz = o.z - VG[1], dg = Math.hypot(dgx, dgz) || 1e-3, push = Math.max(0, 1 - dg / 1.7) * .16;
+  o.x += (-o.z / r0 * .15 + dgx / dg * push) * dt; o.z += (o.x / r0 * .15 + dgz / dg * push) * dt;
+  const lim = PR - .5 - s; if (r0 > lim) { o.x *= lim / r0; o.z *= lim / r0; }
+  for (const q of objs) { if (q === o) continue; const dx = o.x - q.x, dz = o.z - q.z, d = Math.hypot(dx, dz) || 1e-3, mn = (s + sizeOf(q)) * .9; if (d < mn) { o.x += dx / d * (mn - d) * .5; o.z += dz / d * (mn - d) * .5; } }
+  o.y = surfAt(o.x, o.z) + (o.g < .5 ? s * .35 : s * .55);
+ }
+ nucT -= dt;
+ if (nucT <= 0) {
+  nucT = .35;
+  for (let tries = 0; tries < 6; tries++) {
+   const a = rnd() * 6.2832, r = Math.sqrt(rnd()) * (PR - .6), x = Math.cos(a) * r, z = Math.sin(a) * r, T = tempAt(x, z);
+   if (T < 255 && L.vapor > .03) { nucleate(x, z, .03, 'vapor'); break; }
+   if (T < 238 && L.pool > 6) { nucleate(x, z, .025, 'pool'); break; }
+  }
+ }
+}
+
+// ---------- evaporation, rain, boiling, mist ----------
+let rainAcc = 0, lastEvap = 0;
+function phaseStep(dt) {
+ let ev = 0;
+ for (let k = 0; k < NT * NT; k++) { if (!TMASK[k]) continue; const T = TT[k]; if (T > 380) { const e = (T - 380) / 500; ev += .1 * e * e; } }
+ ev *= TC * TC * dt; ev = Math.min(ev, Math.max(0, L.pool - 5)); L.pool -= ev; L.vapor += ev; lastEvap = ev / dt;
+ rainAcc += L.vapor * (.035 + Math.max(0, L.vapor - .4) * 1.5) * dt;
+ while (rainAcc >= .012 && L.vapor >= .012) {
+  rainAcc -= .012; L.vapor -= .012;
+  const a = rnd() * 6.2832, r = Math.sqrt(rnd()) * (PR - .5);
+  drops.push({ x: Math.cos(a) * r, y: 6 + rnd() * 2, z: Math.sin(a) * r, vx: 0, vy: -3, vz: 0, m: .012, r: .22 * Math.cbrt(.012) });
+ }
+ // boiling and mist where the goo is hot
+ for (let n = 0; n < 4; n++) {
+  const i = (rnd() * NT) | 0, j = (rnd() * NT) | 0, k = j * NT + i; if (!TMASK[k]) continue; const T = TT[k], x = (i + .5) * TC - PR, z = (j + .5) * TC - PR;
+  if (T > 650 && rnd() < .8) poke(x, z, (rnd() - .3) * .05 * Math.min(2, (T - 650) / 400), .1);
+  if (T > 480 && rnd() < Math.min(.5, (T - 480) / 1500)) { puffs.push({ x, y: levelOf() + .1, z, r: .3, a: .5, heat: T }); if (puffs.length > 16) puffs.shift(); }
+ }
+ for (let i = puffs.length - 1; i >= 0; i--) { const p = puffs[i]; p.y += .55 * dt; p.r += .3 * dt; p.a *= Math.exp(-dt * .45); p.heat += (300 - p.heat) * (1 - Math.exp(-dt * 1.2)); if (p.a < .02) puffs.splice(i, 1); }
+}
+
+// ---------- the ∆ climate ----------
+let nextHeat = 4, nextBreath = 2;
+const throbs = [];
+function vents(dt) {
+ if (!S.vents) return;
+ if (S.coldK > 0) coolToward(VG[0], VG[1], 200, .5 * S.coldK, .85, dt);
+ if (time > nextHeat && S.heatK > 0) { nextHeat = time + 9 + rnd() * 7; heatAt(VO[0] + (rnd() - .5) * .4, VO[1] + (rnd() - .5) * .4, 1300 * S.heatK, .7); }
+}
+function autopilot() {
+ if (!S.auto || idle < 5 || time < nextBreath) return;
+ nextBreath = time + 3.5 + rnd() * 4;
+ if (bubbles.length >= S.maxB) return;
+ const a = rnd() * 6.2832, r = Math.sqrt(rnd()) * 1.1, b = breathe(VV[0] + Math.cos(a) * r, VV[1] + Math.sin(a) * r, 1.2 + rnd() * 1.6);
+ if (b && S.newShape < 0) {
+  if (rnd() < S.mixShape) b.shapeNext = S.shapePool[(rnd() * S.shapePool.length) | 0] || 0;
+  const u = rnd(); if (u < S.mixDye) { b.tg = .55 + .3 * rnd(); b.pw = [1 - b.tg, b.tg, 0]; } else if (u < S.mixDye + S.mixLantern) { b.to = .5 + .4 * rnd(); b.pw = [1 - b.to, 0, b.to]; }
+ }
+}
+
+// ---------- camera ----------
+const portrait = () => cv.clientHeight > cv.clientWidth * 1.15;
+const cam = { yaw: .55, pitch: .36, gyaw: .55, gpitch: .36, dist: 13, fov: .8, eye: [0, 0, 0], cx: [1, 0, 0], cy: [0, 1, 0], cz: [0, 0, 1] };
+const norm3 = v => { const l = Math.hypot(...v) || 1; return v.map(x => x / l); }, cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+function updateCam(dt) {
+ cam.yaw += (cam.gyaw + TL.y - cam.yaw) * (1 - Math.exp(-dt * 6)); cam.pitch += (Math.min(1.25, Math.max(.06, cam.gpitch + TL.p)) - cam.pitch) * (1 - Math.exp(-dt * 6));
+ const asp = cv.clientWidth / Math.max(1, cv.clientHeight); cam.dist = Math.max(13, 5.2 / (Math.tan(cam.fov / 2) * asp));
+ const tg = [0, portrait() ? 2.1 : 1.0, 0], cp = Math.cos(cam.pitch);
+ cam.eye = [tg[0] + cam.dist * cp * Math.sin(cam.yaw), tg[1] + cam.dist * Math.sin(cam.pitch), tg[2] + cam.dist * cp * Math.cos(cam.yaw)];
+ cam.cz = norm3([tg[0] - cam.eye[0], tg[1] - cam.eye[1], tg[2] - cam.eye[2]]); cam.cx = norm3(cross(cam.cz, [0, 1, 0])); cam.cy = cross(cam.cx, cam.cz);
+}
+function rayAt(px, py) {
+ const w = cv.clientWidth, h = cv.clientHeight, qx = (px - w / 2) / h, qy = (h / 2 - py) / h, f = .5 / Math.tan(cam.fov / 2);
+ return norm3([0, 1, 2].map(i => qx * cam.cx[i] + qy * cam.cy[i] + f * cam.cz[i]));
+}
+function raySphere(rd, c, R) { const o = cam.eye, oc = [o[0] - c[0], o[1] - c[1], o[2] - c[2]], b = oc[0] * rd[0] + oc[1] * rd[1] + oc[2] * rd[2], cc = oc[0] ** 2 + oc[1] ** 2 + oc[2] ** 2 - R * R, h = b * b - cc; if (h <= 0) return -1; return -b - Math.sqrt(h); }
+function pick(rd) {
+ let best = null, bt = 1e9;
+ for (const b of bubbles) { const t = raySphere(rd, [b.x, b.y, b.z], b.R * 1.1); if (t > 0 && t < bt) { bt = t; best = { kind: 'bubble', ref: b }; } }
+ for (const o of objs) { const t = raySphere(rd, [o.x, o.y, o.z], sizeOf(o) * 1.3); if (t > 0 && t < bt) { bt = t; best = { kind: 'obj', ref: o }; } }
+ return best;
+}
+function hitPool(rd) { const o = cam.eye, lv = levelOf(); if (rd[1] >= 0) return null; const t = (lv - o[1]) / rd[1], x = o[0] + rd[0] * t, z = o[2] + rd[2] * t; return Math.hypot(x, z) < PR - .3 ? { x, z } : null; }
+
+// ---------- touch ----------
+let time = 0, idle = 5, focus = null, ptr = null, lastPoolTap = { t: -9, x: 0, z: 0 }, lastSkyTap = -9;
+const ptrs = new Map(); let pinch = null;
+const local = e => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+cv.addEventListener('pointerdown', e => {
+ try { cv.setPointerCapture(e.pointerId); } catch (_) {}
+ idle = 0; const [px, py] = local(e); ptrs.set(e.pointerId, [px, py]);
+ if (ptrs.size === 2) { if (ptr && ptr.grow) release(ptr.grow); ptr = null; const [a, b] = [...ptrs.values()]; pinch = { d0: Math.hypot(a[0] - b[0], a[1] - b[1]), done: 0 }; return; }
+ if (ptrs.size > 2) return;
+ const rd = rayAt(px, py), hit = pick(rd), p = hit ? null : hitPool(rd);
+ ripple(px, py, .9, 26);
+ ptr = { id: e.pointerId, x0: px, y0: py, x: px, y: py, t0: time, hit, pool: p, grow: null, moved: false, alt: e.altKey || e.button === 2 };
+ if (hit) { focus = hit; PAD.last = time; }
+ askTilt();
+});
+cv.addEventListener('contextmenu', e => e.preventDefault());
+cv.addEventListener('pointermove', e => {
+ if (!ptrs.has(e.pointerId)) return; idle = 0; const [px, py] = local(e); ptrs.set(e.pointerId, [px, py]);
+ if (pinch && ptrs.size === 2) {
+  const [a, b] = [...ptrs.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]), m = hitPool(rayAt((a[0] + b[0]) / 2, (a[1] + b[1]) / 2));
+  if (m && time - pinch.done > .25) { if (d < pinch.d0 - 30) { coolToward(m.x, m.z, 150, 6, .7, .25); ripple((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, -1.1, 40); pinch.done = time; pinch.d0 = d; } else if (d > pinch.d0 + 30) { heatAt(m.x, m.z, 420, .5); pinch.done = time; pinch.d0 = d; } }
+  return;
+ }
+ if (!ptr || e.pointerId !== ptr.id) return;
+ const dx = px - ptr.x, dy = py - ptr.y; ptr.x = px; ptr.y = py;
+ if (Math.hypot(dx, dy) > 3) ripple(px, py, .22, 18);
+ if (Math.hypot(px - ptr.x0, py - ptr.y0) > 10) ptr.moved = true;
+ if (!ptr.moved || ptr.grow) return;
+ const p = hitPool(rayAt(px, py));
+ if (ptr.pool && p) poke(p.x, p.z, .035, .22);
+ else if (!ptr.pool && !ptr.hit) { cam.gyaw -= dx * .006; cam.gpitch = Math.min(1.2, Math.max(.08, cam.gpitch + dy * .004)); }
+});
+function endPtr(e) {
+ ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch = null;
+ if (!ptr || e.pointerId !== ptr.id) return;
+ const tap = !ptr.moved && time - ptr.t0 < .35;
+ if (ptr.grow) release(ptr.grow);
+ else if (tap && ptr.hit) { if (ptr.hit.kind === 'bubble') pop(ptr.hit.ref); else if (ptr.hit.ref.g < .5) shatter(ptr.hit.ref); else { poke(ptr.hit.ref.x, ptr.hit.ref.z, -.1, .3); } }
+ else if (tap && ptr.pool) {
+  const { x, z } = ptr.pool;
+  if (ptr.alt) { coolToward(x, z, 150, 6, .7, .25); ripple(ptr.x, ptr.y, -1.1, 40); }
+  else if (time - lastPoolTap.t < .4 && Math.hypot(x - lastPoolTap.x, z - lastPoolTap.z) < 1) { heatAt(x, z, 1100, .55); lastPoolTap.t = -9; }
+  else { poke(x, z, -.08, .2); lastPoolTap = { t: time, x, z }; }
+  focus = { kind: 'pool', x, z }; PAD.last = time;
+ }
+ else if (tap && !ptr.hit && !ptr.pool) { if (time - lastSkyTap < .4) { nextWorld(); lastSkyTap = -9; } else lastSkyTap = time; }
+ ptr = null;
+}
+cv.addEventListener('pointerup', endPtr); cv.addEventListener('pointercancel', endPtr);
+
+// ---------- worlds ----------
+const WORLDS = {
+ dawn:      { name: 'Spectral Dawn',   neb: [[.30, .09, .62], [.75, .32, .07], [.08, .5, .3]], S: { drift: true, heatK: 1, coldK: 1, mixShape: .45, mixDye: .2, mixLantern: .18, shapePool: [1, 2, 3, 4], memK: 1, split: .35, sheen: 1, breath: true, drain: 1, size: 1, maxB: 4 } },
+ carnival:  { name: 'Ember Carnival',  haze: .55,  neb: [[.6, .04, .2], [.95, .4, .05], [.55, .1, .45]], S: { drift: false, sun: 9, heatK: 1.8, coldK: .4, mixShape: .35, mixDye: .05, mixLantern: .6, shapePool: [1, 2], memK: 1.25, split: .55, sheen: 1.2, breath: true, drain: 1.3, size: 1, maxB: 5 } },
+ courts:    { name: 'Crystal Courts',  haze: .5,  neb: [[.14, .32, .78], [.55, .4, .95], [.55, .75, 1]], S: { drift: false, sun: 14, heatK: .45, coldK: 1.9, mixShape: .7, mixDye: .05, mixLantern: .1, shapePool: [4, 3, 4], memK: .8, split: .7, sheen: 1.5, breath: false, drain: .8, size: .9, maxB: 4 } },
+ jelly:     { name: 'Jelly Sea',       neb: [[.04, .36, .52], [.72, .14, .6], [.1, .75, .5]], S: { drift: false, sun: 72, heatK: .6, coldK: 1.1, mixShape: .3, mixDye: .55, mixLantern: .05, shapePool: [2, 1], memK: 1.4, split: .3, sheen: 1, breath: true, drain: .9, size: 1.15, maxB: 5 } },
+ voidbloom: { name: 'Voidbloom',       haze: .08,  neb: [[.26, .03, .42], [.5, .05, .36], [.18, 0, .32]], S: { drift: false, sun: 4, heatK: 1.1, coldK: .9, mixShape: .5, mixDye: .1, mixLantern: .35, shapePool: [3, 4, 2], memK: 1.5, split: .5, sheen: 1.7, breath: true, drain: 1, size: 1, maxB: 4 } },
+ gardens:   { name: 'Fractal Gardens', neb: [[.1, .45, .14], [.78, .6, .1], [.4, .9, .3]], S: { drift: true, heatK: .9, coldK: 1, mixShape: .9, mixDye: .25, mixLantern: .1, shapePool: [2, 4, 2, 4, 3], memK: 1, split: .4, sheen: 1.2, breath: true, drain: 1, size: 1.05, maxB: 6 } },
+};
+let worldKey = 'dawn', hazeNow = 1;
+const neb = WORLDS.dawn.neb.map(c => c.slice());
+$('worlds').innerHTML = Object.entries(WORLDS).map(([k, w]) => `<button data-w="${k}">${w.name}</button>`).join('');
+function syncControls() {
+ for (const k of Object.keys(fmt)) { const el = $(k); if (!el) continue; el.value = S[k]; $(k + 'V').textContent = fmt[k](S[k]); }
+ for (const k of ['drift', 'auto', 'vents', 'breath', 'tilt']) $(k).checked = S[k];
+ for (const x of $('worlds').children) x.setAttribute('aria-pressed', x.dataset.w === worldKey);
+ for (const x of $('newShape').children) x.setAttribute('aria-pressed', +x.dataset.s === S.newShape);
+ writeRecipe();
+}
+function goWorld(k) {
+ if (!WORLDS[k]) return; worldKey = k; Object.assign(S, JSON.parse(JSON.stringify(WORLDS[k].S)));
+ if (reduced) { S.memK = Math.min(S.memK, .3); S.breath = false; S.drift = false; }
+ updateSun(); wantLUT();
+ ripple(cv.clientWidth / 2, cv.clientHeight / 2, 1.6, 60, Math.min(cv.clientWidth, cv.clientHeight) * .22); nextBreath = time + .5;
+ syncControls(); toast(WORLDS[k].name);
+}
+function nextWorld() { const ks = Object.keys(WORLDS); goWorld(ks[(ks.indexOf(worldKey) + 1) % ks.length]); }
+$('worlds').addEventListener('click', e => { const b = e.target.closest('button'); if (b) goWorld(b.dataset.w); });
+const RKEYS = ['sun', 'drift', 'expo', 'drain', 'size', 'maxB', 'auto', 'vents', 'heatK', 'coldK', 'memK', 'split', 'sheen', 'breath', 'newShape', 'loupeYaw', 'mixShape', 'mixDye', 'mixLantern', 'shapePool'];
+function writeRecipe() { const o = { world: worldKey }; for (const k of RKEYS) o[k] = typeof S[k] === 'number' ? +S[k].toFixed(3) : S[k]; $('recipe').value = JSON.stringify(o); }
+$('bCopy').addEventListener('click', async () => { writeRecipe(); try { await navigator.clipboard.writeText($('recipe').value); $('rmsg').textContent = 'Copied.'; } catch (_) { $('recipe').select(); $('rmsg').textContent = 'Selected: copy it from the box.'; } });
+$('bLoad').addEventListener('click', () => {
+ try {
+  const o = JSON.parse($('recipe').value); if (o.world && WORLDS[o.world]) worldKey = o.world;
+  for (const k of RKEYS) if (k in o && typeof o[k] === typeof S[k] && (k !== 'shapePool' || (Array.isArray(o[k]) && o[k].every(v => v >= 0 && v <= 4)))) S[k] = o[k];
+  updateSun(); wantLUT(); syncControls(); $('rmsg').textContent = 'Loaded.';
+ } catch (_) { $('rmsg').textContent = 'That isn’t valid JSON.'; }
+});
+function resetDish() {
+ bubbles.length = 0; drops.length = 0; objs.length = 0; puffs.length = 0; L.pool = POOL0; L.vapor = 0; L.total0 = POOL0;
+ TT.fill(292); WH.fill(0); WV.fill(0); focus = null; ripple(cv.clientWidth / 2, cv.clientHeight / 2, -1.2, 120);
+}
+$('bReset').addEventListener('click', resetDish);
+const toastEl = document.createElement('div'); toastEl.id = 'toast'; toastEl.setAttribute('role', 'status'); document.body.appendChild(toastEl);
+let toastT = 0; function toast(s) { toastEl.textContent = s; toastEl.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => toastEl.classList.remove('on'), 1600); }
+
+// ---------- ∆ controller ----------
+const PAD = { el: $('delta'), svg: $('dsvg'), dot: $('ddot'), open: false, last: -99, drag: false, w: [1 / 3, 1 / 3, 1 / 3], poolW: [1 / 3, 1 / 3, 1 / 3], breathT: 0, tgt: null };
+const PV = [75, 10], PG = [8, 126], PO = [142, 126];
+const SHAPES = [['○', 'sphere'], ['◎', 'torus'], ['✿', 'bloom'], ['꩜', 'spiral'], ['❋', 'fractal foam']];
+$('dshapes').innerHTML = SHAPES.map(([g, n], i) => `<button data-s="${i}" aria-label="${n}" title="${n}">${g}</button>`).join('');
+$('newShape').innerHTML = `<button data-s="-1">random</button>` + SHAPES.map(([g, n], i) => `<button data-s="${i}">${g} ${n}</button>`).join('');
+function bary(px, py) {
+ const d = (PG[1] - PO[1]) * (PV[0] - PO[0]) + (PO[0] - PG[0]) * (PV[1] - PO[1]);
+ let a = ((PG[1] - PO[1]) * (px - PO[0]) + (PO[0] - PG[0]) * (py - PO[1])) / d, b = ((PO[1] - PV[1]) * (px - PO[0]) + (PV[0] - PO[0]) * (py - PO[1])) / d, c = 1 - a - b;
+ a = Math.max(0, a); b = Math.max(0, b); c = Math.max(0, c); const s = a + b + c || 1; return [a / s, b / s, c / s];
+}
+function padTarget() {
+ let f = focus;
+ if (f && f.ref && !bubbles.includes(f.ref) && !objs.includes(f.ref)) f = null;
+ if (!f) { const b = bubbles[bubbles.length - 1]; f = b ? { kind: 'bubble', ref: b } : null; }
+ return f;
+}
+function targetW(t) { return !t ? [1 / 3, 1 / 3, 1 / 3] : t.kind === 'pool' ? PAD.poolW : (t.ref.pw || (t.ref.pw = [1 / 3, 1 / 3, 1 / 3])); }
+const pct = v => Math.round(v * 100) + '%';
+function padUI() {
+ const t = padTarget(), on = PAD.open || time - PAD.last < 6 || PAD.drag;
+ PAD.el.classList.toggle('on', !!(on && t)); $('bDelta').setAttribute('aria-pressed', PAD.open);
+ if (!t) return; PAD.tgt = t;
+ const w = targetW(t), x = w[0] * PV[0] + w[1] * PG[0] + w[2] * PO[0], y = w[0] * PV[1] + w[1] * PG[1] + w[2] * PO[1];
+ PAD.dot.setAttribute('cx', x.toFixed(1)); PAD.dot.setAttribute('cy', y.toFixed(1));
+ const names = t.kind === 'bubble' ? ['film', 'dye', 'hot gas'] : t.kind === 'obj' ? ['coat', 'gel', 'heat'] : ['breathe', 'chill', 'heat'];
+ $('tv').textContent = names[0]; $('tg').textContent = names[1]; $('to').textContent = names[2];
+ const who = t.kind === 'bubble' ? `bubble · ${SHAPES[t.ref.shapeNext][1]}` : t.kind === 'obj' ? (t.ref.g < .5 ? 'crystal' : 'jelly') : `goo · ${Math.round(tempAt(t.x, t.z))} K`;
+ $('dlab').textContent = `${who} — ${names.map((n, i) => n + ' ' + pct(w[i])).join(' · ')}`;
+ $('dshapes').hidden = t.kind !== 'bubble';
+ if (t.kind === 'bubble') for (const btn of $('dshapes').children) btn.setAttribute('aria-pressed', +btn.dataset.s === t.ref.shapeNext);
+}
+function padSet(w) {
+ const t = PAD.tgt; if (!t) return;
+ if (t.kind === 'pool') PAD.poolW = w; else t.ref.pw = w;
+ if (t.kind === 'bubble') { t.ref.tg = w[1]; t.ref.to = w[2]; }
+}
+function padApply(dt) {
+ const t = PAD.tgt; if (!t || !PAD.drag) return; const [wv, wg, wo] = targetW(t);
+ if (t.kind === 'obj') {
+  const o = t.ref; o.coat = Math.max(0, (wv - .34) / .66);
+  if (wo > .4) heatAt(o.x, o.z, 520 * (wo - .4) * dt, .4);
+  o.g = Math.min(1, Math.max(0, o.g + (wg - .34) * dt * 1.4));
+ } else if (t.kind === 'pool') {
+  if (wo > .45) heatAt(t.x, t.z, 900 * (wo - .45) * dt, .45);
+  if (wg > .45) coolToward(t.x, t.z, 170, 4 * (wg - .45), .5, dt);
+  if (wv > .72 && time > PAD.breathT) { PAD.breathT = time + 1.4; breathe(t.x, t.z, 1.6); focus = { kind: 'pool', x: t.x, z: t.z }; }
+ }
+}
+function padPointer(e) {
+ const r = PAD.svg.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * 150, y = (e.clientY - r.top) / r.height * 134;
+ padSet(bary(x, y)); PAD.last = time; idle = 0;
+}
+PAD.svg.addEventListener('pointerdown', e => { PAD.drag = true; try { PAD.svg.setPointerCapture(e.pointerId); } catch (_) {} padUI(); padPointer(e); });
+PAD.svg.addEventListener('pointermove', e => { if (PAD.drag) padPointer(e); });
+const padUp = () => { PAD.drag = false; PAD.last = time; }; PAD.svg.addEventListener('pointerup', padUp); PAD.svg.addEventListener('pointercancel', padUp);
+$('dshapes').addEventListener('click', e => { const btn = e.target.closest('button'); const t = PAD.tgt; if (!btn || !t || t.kind !== 'bubble') return; t.ref.shapeNext = +btn.dataset.s; PAD.last = time; rippleWorld(t.ref.x, t.ref.y, t.ref.z, .7, 26); });
+$('bDelta').addEventListener('click', () => { PAD.open = !PAD.open; PAD.last = PAD.open ? time : -99; });
+$('newShape').addEventListener('click', e => { const btn = e.target.closest('button'); if (!btn) return; S.newShape = +btn.dataset.s; for (const x of $('newShape').children) x.setAttribute('aria-pressed', x === btn); writeRecipe(); });
+$('bMorph').addEventListener('click', () => { for (const b of bubbles) b.shapeNext = (b.shapeNext + 1) % 5; });
+
+// ---------- loupe: a second eye on the same spot ----------
+const LP = { el: $('loupe'), x: 0, y: 0, r: 80, drag: null, tgt: [0, 0, 0], eye: [0, 3, 3], cx: [1, 0, 0], cy: [0, 1, 0], cz: [0, 0, -1], fov: .75, placed: false };
+function loupePlace() { const r = cv.getBoundingClientRect(); LP.r = Math.min(r.width, r.height) < 600 ? 72 : 110; if (!LP.placed) { LP.x = r.width * .5; LP.y = r.height * (portrait() ? .4 : .38); LP.placed = true; } LP.x = Math.min(r.width - LP.r, Math.max(LP.r, LP.x)); LP.y = Math.min(r.height - LP.r, Math.max(LP.r + 50, LP.y)); LP.el.style.width = LP.el.style.height = 2 * LP.r + 'px'; LP.el.style.transform = `translate(${r.left + LP.x - LP.r}px,${r.top + LP.y - LP.r}px)`; }
+LP.el.addEventListener('pointerdown', e => { LP.drag = [e.clientX - LP.x, e.clientY - LP.y]; try { LP.el.setPointerCapture(e.pointerId); } catch (_) {} LP.el.style.cursor = 'grabbing'; idle = 0; });
+LP.el.addEventListener('pointermove', e => { if (!LP.drag) return; LP.x = e.clientX - LP.drag[0]; LP.y = e.clientY - LP.drag[1]; loupePlace(); ripple(LP.x, LP.y, .15, 30); });
+const lpUp = () => { LP.drag = null; LP.el.style.cursor = 'grab'; }; LP.el.addEventListener('pointerup', lpUp); LP.el.addEventListener('pointercancel', lpUp);
+$('bLoupe').addEventListener('click', () => { S.loupe = !S.loupe; root.classList.toggle('loupe', S.loupe); $('bLoupe').setAttribute('aria-pressed', S.loupe); loupePlace(); });
+function loupeCam() {
+ const rd = rayAt(LP.x, LP.y), h = pick(rd);
+ let T = null, D = 3.6;
+ if (h && h.kind === 'bubble') { T = [h.ref.x, h.ref.y, h.ref.z]; D = h.ref.R * 3.4 + .6; }
+ else if (h) { T = [h.ref.x, h.ref.y, h.ref.z]; D = 2.2; }
+ else { const p = hitPool(rd); if (p) T = [p.x, surfAt(p.x, p.z), p.z]; }
+ if (T) LP.tgt = LP.tgt.map((v, i) => v + (T[i] - v) * .2);
+ const v = [cam.eye[0] - LP.tgt[0], 0, cam.eye[2] - LP.tgt[2]], a = S.loupeYaw * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
+ const d = norm3([v[0] * c - v[2] * s, Math.hypot(v[0], v[2]) * .55, v[0] * s + v[2] * c]);
+ LP.eye = [LP.tgt[0] + d[0] * D, LP.tgt[1] + d[1] * D, LP.tgt[2] + d[2] * D];
+ LP.cz = norm3([LP.tgt[0] - LP.eye[0], LP.tgt[1] - LP.eye[1], LP.tgt[2] - LP.eye[2]]); LP.cx = norm3(cross(LP.cz, [0, 1, 0])); LP.cy = cross(LP.cx, LP.cz);
+ LP.el.firstChild.textContent = `second eye · ${S.loupeYaw}° around`;
+}
+function loupeUniforms(w, h) {
+ if (!S.loupe) { gl.uniform4f(U.uLoupe, 0, 0, 0, 0); return; }
+ loupeCam(); const sx = w / cv.clientWidth;
+ gl.uniform4f(U.uLoupe, LP.x * sx, h - LP.y * sx, LP.r * sx, 1);
+ gl.uniform3fv(U.uCam2, LP.eye); gl.uniform3fv(U.uCx2, LP.cx); gl.uniform3fv(U.uCy2, LP.cy); gl.uniform3fv(U.uCz2, LP.cz); gl.uniform1f(U.uFov2, LP.fov);
+}
+addEventListener('resize', () => { if (S.loupe) loupePlace(); });
+
+// ---------- tilt: the phone's attitude turns the view ----------
+let tilt0 = null, tiltAsked = false; const TL = { y: 0, p: 0 };
+function askTilt() { if (tiltAsked) return; tiltAsked = true; try { const D = window.DeviceOrientationEvent; if (D && typeof D.requestPermission === 'function') D.requestPermission().catch(() => {}); } catch (_) {} }
+addEventListener('deviceorientation', e => { if (e.beta == null) return; if (!tilt0) tilt0 = [e.beta, e.gamma]; if (!S.tilt) { TL.y = TL.p = 0; return; } TL.y = Math.max(-.6, Math.min(.6, (e.gamma - tilt0[1]) * .014)); TL.p = Math.max(-.3, Math.min(.3, (e.beta - tilt0[0]) * .009)); });
+
+// ---------- mini spectral graph: whatever you touched last ----------
+const sp = $('spec'), sx = sp.getContext('2d');
+const LCOL = Array.from(E.LAM, (l, i) => { const c = E.xyzRGB([E.CX[i], E.CY[i], E.CZ[i]]).map(v => Math.max(0, v)), m = Math.max(...c) || 1; return c.map(v => E.toSRGB8(v / m)); });
+function probe() {
+ let f = focus;
+ if (f && f.ref && !bubbles.includes(f.ref) && !objs.includes(f.ref)) f = focus = null;
+ if (!f) { const b = bubbles[bubbles.length - 1]; f = b ? { kind: 'bubble', ref: b } : { kind: 'pool', x: VO[0], z: VO[1] }; }
+ if (f.kind === 'bubble') {
+  const b = f.ref, tc = norm3([cam.eye[0] - b.x, cam.eye[1] - b.y, cam.eye[2] - b.z]), n = norm3([tc[0] * .75, tc[1] * .75 + .45, tc[2] * .75]);
+  const ca = Math.max(.02, n[0] * tc[0] + n[1] * tc[1] + n[2] * tc[2]), h = Math.min(DMAX, hbar(b) * prof(b.k, n[1]));
+  const R = E.filmSpectrum({ n1: 1.33, ns: 1, theta: Math.acos(ca), d: h });
+  const extra = b.wo > .15 ? ` · hot gas ${Math.round(300 + 1500 * b.wo)} K` : b.wg > .15 ? ' · dyed' : '';
+  return { R, lit: true, label: `${SHAPES[b.shape][1] === 'sphere' ? 'bubble' : SHAPES[b.shape][1]} · ${Math.round(h)} nm · ${b.state === 'inflate' ? 'inflating' : h < 30 ? 'black film' : 'draining'}${extra}` };
+ }
+ if (f.kind === 'obj') {
+  const o = f.ref;
+  if (o.g < .5) { const R = Float64Array.from(E.LAM, l => { const n = 1.29 + 3300 / (l * l); return ((n - 1) / (n + 1)) ** 2 * 12; }); return { R, lit: true, label: `crystal · ${o.m.toFixed(3)} goo · n rises toward blue` }; }
+  return { R: E.transmission(sizeOf(o) * 2.4 * 1.6), lit: true, label: `jelly · ${Math.round(tempAt(o.x, o.z))} K · ${o.m.toFixed(3)} goo` };
+ }
+ const T = tempAt(f.x, f.z);
+ if (T > 700) { const B = E.blackbody(T); let m = 0; for (const v of B) m = Math.max(m, v); return { R: B.map(v => v / m), lit: false, label: `goo · ${Math.round(T)} K · Planck glow` }; }
+ return { R: E.transmission(2.2), lit: true, label: `goo · ${Math.round(T)} K · ${T < 273 ? 'frozen skin' : 'green body'}` };
+}
+function drawSpec() {
+ const dpr = Math.min(2, devicePixelRatio || 1), w = sp.clientWidth, h = sp.clientHeight;
+ if (sp.width !== Math.round(w * dpr)) { sp.width = Math.round(w * dpr); sp.height = Math.round(h * dpr); }
+ sx.setTransform(dpr, 0, 0, dpr, 0, 0); sx.clearRect(0, 0, w, h);
+ const { R, lit, label } = probe(); let smax = 0; for (const v of sunSpec) smax = Math.max(smax, v);
+ let rmax = 1e-6; for (const v of R) rmax = Math.max(rmax, v); rmax = Math.max(rmax, lit && rmax < .5 ? .04 : rmax);
+ const Lx = 10, T = 26, PW = w - 20, PH = h - T - 12, X = i => Lx + i / (E.NL - 1) * PW;
+ let fmax = 1e-9; const fill = Array.from(R, (v, i) => lit ? v * sunSpec[i] : v); for (const v of fill) fmax = Math.max(fmax, v);
+ for (let i = 0; i < E.NL - 1; i++) { const v = fill[i] / fmax * (lit ? Math.min(1, rmax / Math.max(...R)) : 1), c = LCOL[i]; sx.fillStyle = `rgba(${c[0]},${c[1]},${c[2]},.85)`; sx.fillRect(X(i), T + PH * (1 - v), PW / (E.NL - 1) + .6, PH * v); }
+ if (lit) { sx.strokeStyle = 'rgba(255,220,170,.35)'; sx.setLineDash([3, 3]); sx.beginPath(); for (let i = 0; i < E.NL; i++) { const y = T + PH * (1 - sunSpec[i] / smax); i ? sx.lineTo(X(i), y) : sx.moveTo(X(i), y); } sx.stroke(); sx.setLineDash([]); }
+ sx.strokeStyle = 'rgba(255,255,255,.9)'; sx.lineWidth = 1.4; sx.beginPath(); for (let i = 0; i < E.NL; i++) { const y = T + PH * (1 - R[i] / rmax); i ? sx.lineTo(X(i), y) : sx.moveTo(X(i), y); } sx.stroke();
+ const c = (lit ? E.reflRGB(R.map(v => v / rmax), sunSpec, D65N) : E.xyzRGB(E.specXYZ(R))).map(v => Math.max(0, v)), cm = Math.max(...c, 1e-6);
+ sx.fillStyle = `rgb(${c.map(v => E.toSRGB8(v / cm))})`; sx.beginPath(); sx.arc(Lx + 6, 13, 6, 0, 7); sx.fill();
+ sx.fillStyle = 'rgba(246,236,255,.92)'; sx.font = '600 11px system-ui'; sx.fillText(label, Lx + 18, 17);
+}
+
+// ---------- Dev panel ----------
+const fmt = { mixShape: v => Math.round(v * 100) + '%', mixDye: v => Math.round(v * 100) + '%', mixLantern: v => Math.round(v * 100) + '%', loupeYaw: v => v + '°', memK: v => '×' + v.toFixed(2), split: v => v.toFixed(2), sheen: v => '×' + v.toFixed(2), sun: v => v.toFixed(1) + '° · air ' + Math.round(airT()) + ' K', expo: v => '×' + v.toFixed(1), drain: v => '×' + v.toFixed(2), size: v => '×' + v.toFixed(2), maxB: v => String(v), heatK: v => '×' + v.toFixed(2), coldK: v => '×' + v.toFixed(2) };
+for (const k of Object.keys(fmt)) { const el = $(k); el.value = S[k]; $(k + 'V').textContent = fmt[k](S[k]); el.addEventListener('input', () => { S[k] = +el.value; $(k + 'V').textContent = fmt[k](S[k]); if (k === 'sun') { S.drift = false; $('drift').checked = false; updateSun(); wantLUT(); } }); }
+for (const k of ['drift', 'auto', 'vents', 'breath', 'tilt']) { $(k).checked = S[k]; $(k).addEventListener('change', e => { S[k] = e.target.checked; writeRecipe(); }); }
+$('panel').addEventListener('input', e => { if (e.target.type === 'range') writeRecipe(); });
+$('bBreathe').addEventListener('click', () => { const a = rnd() * 6.28, r = Math.sqrt(rnd()) * 1.1; breathe(VV[0] + Math.cos(a) * r, VV[1] + Math.sin(a) * r, 1.6); });
+$('bPop').addEventListener('click', () => { for (const b of [...bubbles]) b.state === 'inflate' ? release(b) : pop(b); });
+$('bHeat').addEventListener('click', () => { heatAt(VO[0], VO[1], 1250, .6); focus = { kind: 'pool', x: VO[0], z: VO[1] }; });
+$('bCold').addEventListener('click', () => { ripple(cv.clientWidth / 2, cv.clientHeight / 2, -1.4, 120); for (let j = 0; j < NT * NT; j++) if (TMASK[j]) TT[j] = Math.min(TT[j], 236 + 6 * rnd()); });
+$('dev').addEventListener('click', () => { const on = !root.classList.contains('dev'); root.classList.toggle('dev', on); requestAnimationFrame(measureFloaters); root.classList.remove('fold'); $('dev').setAttribute('aria-pressed', on); if (on && !$('tests').children.length) { const r = E.selfTest(); $('th').textContent = `Engine self-tests · ${r.filter(t => t.pass).length}/${r.length} ✓`; $('tests').innerHTML = r.map(() => '<li><b></b><span></span><i></i></li>').join(''); [...$('tests').children].forEach((li, i) => { li.children[0].textContent = r[i].pass ? '✓' : '✗'; li.children[1].textContent = r[i].name; li.children[2].textContent = r[i].detail; }); } });
+$('fold').addEventListener('click', () => { root.classList.toggle('fold'); requestAnimationFrame(measureFloaters); });
+for (const el of document.querySelectorAll('.pill')) el.addEventListener('pointerdown', () => { const cr = cv.getBoundingClientRect(); if (el._c) ripple(el._c[0] - cr.left, el._c[1] - cr.top, 1, 22); });
+addEventListener('resize', () => requestAnimationFrame(measureFloaters));
+if (location.hash === '#dev') $('dev').click();
+new MutationObserver(() => { const want = root.classList.contains('gs-collapsed'); if (root.classList.contains('dev') && want !== root.classList.contains('fold')) $('fold').click(); }).observe(root, { attributes: true, attributeFilter: ['class'] });
+const STORES = [['pool', '#2c8f64'], ['bubble film', '#b886ff'], ['droplets', '#ff9a42'], ['vapor', '#e8e2f0'], ['crystal', '#8fd8ff'], ['jelly', '#5bffb0']];
+function ledger() {
+ let film = 0, drop = 0, cry = 0, jel = 0; for (const b of bubbles) film += b.m; for (const d of drops) drop += d.m; for (const o of objs) o.g < .5 ? cry += o.m : jel += o.m;
+ const v = [L.pool, film, drop, L.vapor, cry, jel], tot = v.reduce((a, b) => a + b, 0), err = tot - L.total0, rest = tot - L.pool;
+ $('ledger').innerHTML = STORES.map(([n, c], i) => `<b style="color:${c}">${n}</b>${v[i].toFixed(4)}`).join('<br>') + `<br><b>total</b>${tot.toFixed(6)} (drift ${err.toExponential(1)})<br><b>evaporating</b>${lastEvap.toFixed(3)} goo/s`;
+ $('lbar').innerHTML = STORES.map(([n, c], i) => `<i style="width:${i ? v[i] / Math.max(rest, 1e-9) * 55 : 45}%;background:${c}" title="${n}"></i>`).join('');
+ return err;
+}
+
+// ---------- frame ----------
+let scale = QS.has('scale') ? +QS.get('scale') : .75, ema = 16, gov = 0, last = performance.now(), frameN = 0;
+const bubM = new Float32Array(24), objM = new Float32Array(64), bubU = new Float32Array(24), bubP = new Float32Array(24), dropU = new Float32Array(48 * 4), objU = new Float32Array(64), objP = new Float32Array(64), pufU = new Float32Array(64), pufP = new Float32Array(64);
+function simulate(dt) {
+ time += dt; idle += dt;
+ if (S.drift) { S.sun = 44 + 38 * Math.sin(time * 2 * Math.PI / 120); updateSun(); if (frameN % 20 === 0) { $('sun').value = S.sun; $('sunV').textContent = fmt.sun(S.sun); } wantLUT(); }
+ if (ptr && ptr.pool && !ptr.moved && !ptr.grow && !ptr.alt && time - ptr.t0 > .22) ptr.grow = breathe(ptr.pool.x, ptr.pool.z, null);
+ vents(dt); autopilot(); padApply(dt);
+ for (let i = throbs.length - 1; i >= 0; i--) if (time >= throbs[i].t) { rippleWorld(throbs[i].x, levelOf(), throbs[i].z, throbs[i].a, 40); throbs.splice(i, 1); }
+ if (RH) ripStep(dt);
+ tempStep(dt); phaseStep(dt);
+ waveStep(dt); updateBubbles(dt); updateDrops(dt); updateObjs(dt);
+}
+function render() {
+ const dpr = Math.min(devicePixelRatio || 1, 2) * scale, w = Math.max(1, Math.round(cv.clientWidth * dpr)), h = Math.max(1, Math.round(cv.clientHeight * dpr));
+ if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+ ripResize(); target(w, h);
+ gl.useProgram(prog); gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+ gl.viewport(0, 0, w, h);
+ gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tWave); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, NW, NW, gl.RED, gl.FLOAT, WH);
+ gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, tTemp); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, NT, NT, gl.RED, gl.FLOAT, TT);
+ const el = S.sun * Math.PI / 180, az = .9 + time * .02, sun = [Math.cos(el) * Math.cos(az), Math.sin(el), Math.cos(el) * Math.sin(az)];
+ bubU.fill(0); bubP.fill(0); bubM.fill(0); const nb = Math.min(6, bubbles.length);
+ for (let i = 0; i < nb; i++) { const b = bubbles[i]; bubU.set([b.x, b.y, b.z, b.R], i * 4); bubP.set([Math.min(DMAX * 3, hbar(b)), b.k, b.seed, b.a], i * 4); bubM.set([b.shape, b.m2, b.wg, b.wo], i * 4); }
+ const nd = Math.min(48, drops.length); for (let i = 0; i < nd; i++) { const d = drops[drops.length - 1 - i]; dropU.set([d.x, d.y, d.z, d.r], i * 4); }
+ const no = Math.min(16, objs.length); objM.fill(0); for (let i = 0; i < no; i++) { const o = objs[i]; objU.set([o.x, o.y, o.z, sizeOf(o)], i * 4); objP.set([o.g, o.tilt, o.yaw, o.seed], i * 4); objM[i * 4] = o.coat || 0; }
+ const np = Math.min(16, puffs.length); for (let i = 0; i < np; i++) { const p = puffs[i]; pufU.set([p.x, p.y, p.z, p.r], i * 4); pufP.set([p.a, p.heat, 0, 0], i * 4); }
+ gl.uniform2f(U.uRes, w, h); gl.uniform1f(U.uTime, time); gl.uniform1f(U.uExpo, S.expo); gl.uniform1f(U.uLevel, levelOf()); gl.uniform1f(U.uFov, cam.fov);
+ gl.uniform3fv(U.uCam, cam.eye); gl.uniform3fv(U.uCx, cam.cx); gl.uniform3fv(U.uCy, cam.cy); gl.uniform3fv(U.uCz, cam.cz);
+ gl.uniform3fv(U.uSun, sun); gl.uniform3fv(U.uSunCol, sunRGB);
+ for (let i = 0; i < 3; i++) for (let k = 0; k < 3; k++) neb[i][k] += (WORLDS[worldKey].neb[i][k] - neb[i][k]) * .04;
+ hazeNow += ((WORLDS[worldKey].haze ?? 1) - hazeNow) * .04; gl.uniform1f(U.uHaze, hazeNow);
+ gl.uniform3fv(U.uNebA, neb[0]); gl.uniform3fv(U.uNebB, neb[1]); gl.uniform3fv(U.uNebC, neb[2]);
+ gl.uniform4fv(U.uBubM, bubM); gl.uniform4fv(U.uObjM, objM); loupeUniforms(w, h);
+ gl.uniform4fv(U.uBub, bubU); gl.uniform4fv(U.uBubP, bubP); gl.uniform4fv(U.uDrop, dropU); gl.uniform4fv(U.uObj, objU); gl.uniform4fv(U.uObjP, objP); gl.uniform4fv(U.uPuff, pufU); gl.uniform4fv(U.uPuffP, pufP);
+ gl.uniform1i(U.uNB, nb); gl.uniform1i(U.uND, nd); gl.uniform1i(U.uNO, no); gl.uniform1i(U.uNP, np);
+ gl.bindVertexArray(vao); gl.drawArrays(gl.TRIANGLES, 0, 3);
+ // membrane pass: the world seen through the rippling page
+ gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.useProgram(mprog);
+ gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, tRip); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, RX, RY, gl.RED, gl.FLOAT, RH);
+ gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, sceneTex);
+ gl.uniform2f(MU.uRes, w, h); gl.uniform1f(MU.uK, .045 * S.memK); gl.uniform1f(MU.uSplit, S.split); gl.uniform1f(MU.uSheen, S.sheen * Math.min(1, S.memK)); gl.uniform1f(MU.uTime, time); gl.uniform1f(MU.uBreath, S.breath ? S.memK : 0); gl.uniform1f(MU.uExpo, S.expo);
+ gl.drawArrays(gl.TRIANGLES, 0, 3);
+}
+function tick(now) {
+ const dtr = Math.min(.05, (now - last) / 1000); last = now; frameN++;
+ ema += (dtr * 1000 - ema) * .05; gov += dtr;
+ if (!QS.has('scale') && gov > .7) { gov = 0; if (ema > 26 && scale > .4) scale = Math.max(.4, scale - .08); else if (ema < 17 && scale < 1) scale = Math.min(1, scale + .04); }
+ simulate(dtr * (reduced ? .5 : 1)); updateCam(dtr);
+ if (haveLUT) render();
+ drawSpec(); floatDOM(); if (frameN % 3 === 0) padUI();
+ if (frameN % 12 === 0 && root.classList.contains('dev')) { ledger(); let tmin = 1e9, tmax = 0; for (let k = 0; k < NT * NT; k++) if (TMASK[k]) { tmin = Math.min(tmin, TT[k]); tmax = Math.max(tmax, TT[k]); } $('stats').textContent = `${(1000 / ema).toFixed(0)} fps · scale ${scale.toFixed(2)} · goo ${Math.round(tmin)}–${Math.round(tmax)} K · air ${Math.round(airT())} K · ${objs.length} crystals/jelly`; }
+ if (!window.__paused) requestAnimationFrame(tick);
+}
+updateSun(); wantLUT(); updateCam(0); ripResize(); measureFloaters(); syncControls();
+if (location.hash.length > 1 && WORLDS[location.hash.slice(1)]) goWorld(location.hash.slice(1));
+window.__g = { goWorld, nextWorld, resetDish, PAD, LP, padSet, padUI, loupePlace, get tgt() { return PAD.tgt; }, ripple, ripSample, floatDOM, measureFloaters, breathe, pop, release, bubbles, drops, objs, puffs, L, ledger, cam, S, poke, heatAt, coolToward, tempAt, nucleate, shatter, TT, VO, VG, VV,
+ set focus(f) { focus = f; },
+ advance(sec) { for (let t = 0; t < sec; t += 1 / 60) { simulate(1 / 60); updateCam(1 / 60); } if (haveLUT) render(); drawSpec(); floatDOM(); return ledger(); },
+ ready: () => haveLUT, render };
+requestAnimationFrame(tick);
+}
+</script>
+</body>
+</html>
