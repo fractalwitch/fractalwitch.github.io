@@ -1,0 +1,638 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <link rel="icon" href="data:," />
+    <title>PARAMETRIC TENTACLE — SEED PACKET 002</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Syne:wght@600;700;800&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
+    <style>
+      :root{
+        --bg:#020004;
+        --panel:rgba(255,255,255,.035);
+        --line:rgba(255,75,191,.28);
+        --line-soft:rgba(255,255,255,.09);
+        --ink:#fdf4ff;
+        --dim:#c9a8d8;
+        --faint:#8f74a3;
+        --hi:#FF4BBF;
+        --mid:#F000A8;
+        --deep:#7200C9;
+        --accent:#25D9FF;
+      }
+      *{box-sizing:border-box}
+      html,body{margin:0;padding:0}
+      body{
+        background:
+          radial-gradient(1100px 600px at 50% -10%, rgba(114,0,201,.16), transparent 60%),
+          radial-gradient(800px 500px at 85% 110%, rgba(240,0,168,.08), transparent 60%),
+          var(--bg);
+        color:var(--ink);
+        font-family:"Syne",system-ui,sans-serif;
+        -webkit-font-smoothing:antialiased;
+      }
+      .silk{font-family:"Silkscreen",monospace}
+      main{max-width:1060px;margin:0 auto;padding:22px 16px 10px}
+      header{padding:6px 2px 14px}
+      .kicker{font-family:"Silkscreen",monospace;font-size:11px;letter-spacing:.22em;color:var(--accent);text-transform:uppercase}
+      h1{margin:8px 0 6px;font-size:clamp(26px,5.4vw,46px);font-weight:800;line-height:1.02;letter-spacing:.01em}
+      h1 .thin{color:var(--hi)}
+      .sub{margin:0;color:var(--dim);font-size:14.5px;line-height:1.55;max-width:62ch;font-weight:600}
+      /* ---------- STAGE ---------- */
+      .stage-wrap{
+        position:relative;border:1px solid var(--line);border-radius:18px;overflow:hidden;
+        background:#000;
+        box-shadow:0 0 0 1px rgba(0,0,0,.6), 0 0 55px rgba(240,0,168,.13), inset 0 0 90px rgba(114,0,201,.10);
+      }
+      canvas#stage{display:block;width:100%;height:min(74vh,680px);min-height:430px;touch-action:manipulation}
+      .stage-tag{
+        position:absolute;top:10px;left:12px;font-family:"Silkscreen",monospace;font-size:10.5px;
+        letter-spacing:.18em;color:rgba(255,255,255,.55);text-transform:uppercase;pointer-events:none;
+      }
+      .stage-live{
+        position:absolute;top:10px;right:12px;display:flex;align-items:center;gap:7px;
+        font-family:"Silkscreen",monospace;font-size:10.5px;letter-spacing:.18em;color:rgba(255,255,255,.55);
+        text-transform:uppercase;pointer-events:none;
+      }
+      .pulse{width:8px;height:8px;border-radius:50%;background:var(--hi);box-shadow:0 0 10px var(--hi);animation:pl 1.6s ease-in-out infinite}
+      @keyframes pl{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(.55);opacity:.55}}
+      @media (prefers-reduced-motion: reduce){.pulse{animation:none}}
+      /* ---------- CONTROLS ---------- */
+      .controls{display:flex;flex-wrap:wrap;gap:12px;align-items:stretch;margin-top:14px}
+      button{font-family:inherit;cursor:pointer;min-height:48px}
+      #deal{
+        flex:1 1 240px;border:none;border-radius:14px;padding:14px 20px;
+        font-family:"Syne",sans-serif;font-weight:800;font-size:17px;letter-spacing:.06em;color:#fff;
+        background:linear-gradient(100deg,var(--hi),var(--mid) 45%,var(--deep));
+        box-shadow:0 6px 26px rgba(240,0,168,.35), inset 0 1px 0 rgba(255,255,255,.35);
+        transition:transform .12s ease, box-shadow .12s ease;
+      }
+      #deal:active{transform:scale(.975)}
+      #deal:focus-visible,.pal-btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+      .palettes{
+        flex:2 1 340px;display:flex;flex-wrap:wrap;gap:8px;align-content:center;
+        border:1px solid var(--line-soft);border-radius:14px;padding:10px;background:var(--panel);
+      }
+      .palettes .lbl{width:100%;font-family:"Silkscreen",monospace;font-size:10px;letter-spacing:.2em;color:var(--faint);text-transform:uppercase;padding:0 2px 2px}
+      .pal-btn{
+        display:inline-flex;align-items:center;gap:8px;padding:9px 13px;min-height:44px;
+        border-radius:999px;border:1px solid var(--line-soft);background:rgba(0,0,0,.45);color:var(--ink);
+        font-family:"Silkscreen",monospace;font-size:11.5px;letter-spacing:.04em;
+        transition:border-color .15s ease, background .15s ease;
+      }
+      .pal-btn .sw{display:inline-flex;border-radius:50%;overflow:hidden;width:16px;height:16px;flex:0 0 16px;border:1px solid rgba(255,255,255,.35)}
+      .pal-btn .sw i{flex:1}
+      .pal-btn[aria-pressed="true"]{border-color:var(--hi);background:rgba(240,0,168,.14);box-shadow:0 0 14px rgba(240,0,168,.25)}
+      /* ---------- GENOME ---------- */
+      .grid{display:grid;grid-template-columns:1fr;gap:14px;margin-top:14px}
+      @media(min-width:820px){.grid{grid-template-columns:1.25fr .9fr}}
+      .card{border:1px solid var(--line-soft);border-radius:16px;background:var(--panel);padding:16px 18px}
+      .card h2{margin:0 0 4px;font-size:15px;font-weight:800;letter-spacing:.14em;text-transform:uppercase}
+      .card .hint{margin:0 0 12px;color:var(--faint);font-size:12.5px;font-weight:600;line-height:1.5}
+      .genome{display:grid;grid-template-columns:1fr 1fr;gap:9px 20px}
+      @media(max-width:520px){.genome{grid-template-columns:1fr}}
+      .g-row{font-family:"Silkscreen",monospace}
+      .g-top{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+      .g-name{font-size:11px;letter-spacing:.08em;color:var(--dim);text-transform:uppercase}
+      .g-val{font-size:12.5px;color:#fff;font-weight:700}
+      .g-bar{height:5px;border-radius:99px;background:rgba(255,255,255,.10);margin-top:4px;overflow:hidden}
+      .g-fill{height:100%;border-radius:99px;background:linear-gradient(90deg,var(--deep),var(--mid),var(--hi));transition:width .8s cubic-bezier(.2,.8,.2,1)}
+      .skin-list{margin:0;padding:0;list-style:none;display:grid;gap:10px}
+      .skin-list li{display:flex;gap:10px;font-size:13px;line-height:1.5;color:var(--dim);font-weight:600}
+      .skin-list b{color:var(--ink)}
+      .dot{flex:0 0 10px;width:10px;height:10px;border-radius:50%;margin-top:5px}
+      /* ---------- SPECIMEN CARD ---------- */
+      .specimen{margin-top:14px;border:1px solid var(--line);border-radius:16px;background:linear-gradient(180deg,rgba(240,0,168,.05),rgba(255,255,255,.02));padding:18px}
+      .specimen h2{margin:0 0 2px;font-size:15px;font-weight:800;letter-spacing:.14em;text-transform:uppercase}
+      .specimen .hint{margin:0 0 14px;color:var(--faint);font-size:12.5px;font-weight:600}
+      .rule{
+        border:1.5px solid var(--hi);border-radius:12px;padding:13px 15px;margin:0 0 14px;
+        background:rgba(240,0,168,.09);box-shadow:0 0 22px rgba(240,0,168,.16), inset 0 0 24px rgba(240,0,168,.05);
+      }
+      .rule .big{font-weight:800;font-size:16.5px;letter-spacing:.02em;color:#fff}
+      .rule p{margin:5px 0 0;font-size:13px;line-height:1.55;color:var(--dim);font-weight:600}
+      .meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:9px 22px;margin-bottom:14px}
+      .meta div{font-size:13px;line-height:1.5;color:var(--dim);font-weight:600}
+      .meta b{display:block;font-family:"Silkscreen",monospace;font-size:10px;letter-spacing:.18em;color:var(--faint);text-transform:uppercase;margin-bottom:2px;font-weight:400}
+      .meta span{color:var(--ink)}
+      pre.seedjson{
+        margin:0;background:#000;border:1px solid var(--line-soft);border-radius:12px;padding:14px;
+        font-family:"Silkscreen",monospace;font-size:11px;line-height:1.65;color:#e9c8ff;
+        white-space:pre-wrap;word-break:break-word;max-height:430px;overflow-y:auto;
+      }
+      footer{padding:20px 4px 30px;text-align:center}
+      footer p{margin:0;font-family:"Silkscreen",monospace;font-size:12px;letter-spacing:.06em;color:var(--dim);line-height:1.7}
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <div class="kicker">Seed Packet 002 · Organism Seed · GOOAE</div>
+        <h1>PARAMETRIC TENTACLE <span class="thin">— SEED PACKET 002</span></h1>
+        <p class="sub">One animal, grown live on canvas from its seed card — spine, gel skin, suckers, glitter and drips, all rolled inside the card's own ranges. Nothing here is drawn. It is grown, every frame.</p>
+      </header>
+
+      <section class="stage-wrap" aria-label="Live parametric tentacle stage">
+        <canvas id="stage"></canvas>
+        <div class="stage-tag">Black void · live growth</div>
+        <div class="stage-live"><span class="pulse"></span> Alive</div>
+      </section>
+
+      <section class="controls" aria-label="Animal controls">
+        <button id="deal" type="button">✦ DEAL A NEW ANIMAL</button>
+        <div class="palettes" role="group" aria-label="Palette — biome skin">
+          <div class="lbl">Skin — palette from the card</div>
+          <span id="palBtns" style="display:contents"></span>
+        </div>
+      </section>
+
+      <div class="grid">
+        <section class="card" aria-label="Genome readout">
+          <h2>The Genome</h2>
+          <p class="hint">The rolled values of the animal on stage right now — every one inside its seed-card range. Deal again and watch it regrow into a new body on the same rules.</p>
+          <div class="genome" id="genome"></div>
+        </section>
+
+        <section class="card" aria-label="How the skin works">
+          <h2>The Skin</h2>
+          <p class="hint">From the card's skin notes — surface and motion are what this species carries.</p>
+          <ul class="skin-list">
+            <li><span class="dot" style="background:var(--hi)"></span><span><b>Gradient</b> — palette hi → mid → deep along the length, shifting slowly.</span></li>
+            <li><span class="dot" style="background:#fff"></span><span><b>Highlight</b> — a bright rim along the upper edge: light wrapping gel.</span></li>
+            <li><span class="dot" style="background:var(--accent)"></span><span><b>Suckers</b> — glossy discs along the inner curve, lighter than the body, bright core dot.</span></li>
+            <li><span class="dot" style="background:var(--mid)"></span><span><b>Glitter</b> — sparkle noise suspended inside the gel, twinkling on individual phases.</span></li>
+          </ul>
+        </section>
+      </div>
+
+      <section class="specimen" aria-label="Seed card specimen">
+        <h2>The Seed Card — Specimen</h2>
+        <p class="hint">Seed Packet 002, shown in full. The page's animal is grown from exactly this data — it is embedded in the page as its source.</p>
+        <div class="rule">
+          <div class="big">Mutation stays inside this card.</div>
+          <p id="ruleFull"></p>
+        </div>
+        <div class="meta" id="seedMeta"></div>
+        <pre class="seedjson" id="seedJson" aria-label="Full seed card JSON"></pre>
+      </section>
+
+      <footer>
+        <p>The seed is a recipe. The animal is grown, not drawn. — Seed Packet 002 · Parametric Tentacle</p>
+      </footer>
+    </main>
+
+    <script>
+    "use strict";
+    /* ============================================================
+       SEED CARD — embedded exactly as shipped in
+       tentacle.seed.json (Seed Packet 002). The animal below is
+       grown from this data and nothing outside it.
+       ============================================================ */
+    const SEED = {"asset":"tentacle-knot-organism","biomes":{"acid-fern":{"accent":"#7DF9FF","deep":"#2000A8","hi":"#B6FF2E","mid":"#39FF3A"},"fractal-wine":{"accent":"#FFC2D4","deep":"#12040C","hi":"#FF5C8A","mid":"#7A0E2E"},"home-key":{"accent":"#25D9FF","deep":"#7200C9","hi":"#FF4BBF","mid":"#F000A8"},"oil-slick":{"accent":"#25D9FF","deep":"#1A0B26","hi":"#F5E663","mid":"#FF6B4A"},"sherbet-shore":{"accent":"#FFE45E","deep":"#007A7A","hi":"#FF4FA3","mid":"#FF8C1A"}},"motto":"The seed is a recipe. The animal is grown, not drawn.","mutation_rule":"Mutation stays inside this card. A renderer may roll any parameter within its range and any listed palette — and nothing outside them. Every animal grown is novel; every animal is recognizably hers.","name":"Parametric Tentacle","note":"Second species of GOOAE seed: the organism seed. The Relic (Seed Packet 001) is an icon seed carried by SVG; the tentacle's power is surface and motion, so it is carried by parameters + skin. Birthing the concept happened in conversation, 2026-11-17.","parameters":{"curl":{"max":2.6,"min":0.6,"unit":"turns along length"},"drip_rate":{"max":1.0,"min":0.1,"unit":"drips/sec at tips"},"glitter_density":{"max":1.0,"min":0.0,"unit":"0..1 sparkle coverage inside the gel"},"length":{"max":1.0,"min":0.55,"unit":"of stage height"},"segments":{"max":34,"min":18,"unit":"spine joints"},"sucker_scale":{"max":1.3,"min":0.7,"unit":"x body width"},"sucker_spacing":{"max":3,"min":1.6,"unit":"every N segments"},"taper":{"max":0.3,"min":0.08,"unit":"tip width as fraction of base width"},"thickness":{"max":0.16,"min":0.07,"unit":"base width as fraction of length"},"wave_amplitude":{"max":0.22,"min":0.05,"unit":"of segment spacing"},"wave_speed":{"max":1.6,"min":0.4,"unit":"cycles/sec"}},"reference":"Astræa's tentacle-knot artwork, shared 2026-11-17 (first seen 2026-11-17 ~05:26): glassy tentacles, magenta to electric-blue gradients along the length, suckers as glossy pink discs, fiddlehead-curled tips, drips everywhere, glitter suspended in the gel, black ground, no center figure.","seed":"goo-tentacle","skin":{"glitter":"sparkle noise suspended inside the body, twinkling on individual phases","gradient":"palette hi to mid to deep along the length, shifting slowly","highlight":"a bright rim along the upper edge of each segment — light wrapping gel","suckers":"glossy discs along the inner curve, lighter than the body, with a bright core dot"},"species":"organism seed — parameters + shader/canvas skin, grown live","spine":"a tapering chain of joints along a curling curve; each joint offset by a traveling sine wave so the animal undulates; tips curl into fiddleheads"};
+
+    const PALETTES = [
+      { id:"home-key",      label:"Home Key" },
+      { id:"oil-slick",     label:"Oil-Slick" },
+      { id:"fractal-wine",  label:"Fractal Wine" },
+      { id:"acid-fern",     label:"Acid Fern" },
+      { id:"sherbet-shore", label:"Sherbet Shore" }
+    ];
+    const PARAM_KEYS = ["segments","curl","taper","thickness","length","wave_speed","wave_amplitude","sucker_spacing","sucker_scale","drip_rate","glitter_density"];
+
+    /* ---------- color helpers ---------- */
+    function hexRgb(h){ return [parseInt(h.slice(1,3),16), parseInt(h.slice(3,5),16), parseInt(h.slice(5,7),16)]; }
+    function mix(a,b,f){ return [a[0]+(b[0]-a[0])*f, a[1]+(b[1]-a[1])*f, a[2]+(b[2]-a[2])*f]; }
+    function css(c,a){ return "rgba("+(c[0]|0)+","+(c[1]|0)+","+(c[2]|0)+","+(a===undefined?1:a)+")"; }
+    const WHITE=[255,255,255], BLACK=[0,0,0];
+
+    function palFrom(id){
+      const b = SEED.biomes[id];
+      return { hi:hexRgb(b.hi), mid:hexRgb(b.mid), deep:hexRgb(b.deep), accent:hexRgb(b.accent) };
+    }
+    /* gradient along the length: hi -> mid -> deep -> accent (electric tip) */
+    function palAt(pal, t){
+      if (t < 0.45) return mix(pal.hi, pal.mid, t/0.45);
+      if (t < 0.8)  return mix(pal.mid, pal.deep, (t-0.45)/0.35);
+      return mix(pal.deep, pal.accent, (t-0.8)/0.2);
+    }
+
+    /* ---------- rolling the genome ---------- */
+    function rollParams(){
+      const P = {};
+      for (const k of PARAM_KEYS){
+        const r = SEED.parameters[k];
+        P[k] = r.min + Math.random()*(r.max - r.min);
+      }
+      P.segments = Math.round(P.segments);
+      return P;
+    }
+
+    let target = rollParams();
+    let cur = Object.assign({}, target);          // live (lerped) params
+    let activePalId = "home-key";
+    let curPal = palFrom(activePalId);
+    let tgtPal = palFrom(activePalId);
+
+    /* ---------- genome readout ---------- */
+    const genomeEl = document.getElementById("genome");
+    const gRows = {};
+    for (const k of PARAM_KEYS){
+      const r = SEED.parameters[k];
+      const row = document.createElement("div"); row.className = "g-row";
+      row.innerHTML = '<div class="g-top"><span class="g-name"></span><span class="g-val"></span></div><div class="g-bar"><div class="g-fill"></div></div>';
+      row.querySelector(".g-name").textContent = k.replace(/_/g," ") + " · " + r.unit;
+      genomeEl.appendChild(row);
+      gRows[k] = { val: row.querySelector(".g-val"), fill: row.querySelector(".g-fill"), range: r };
+    }
+    function fmt(k,v){
+      if (k === "segments") return String(Math.round(v));
+      return v.toFixed(2);
+    }
+    function renderGenome(){
+      for (const k of PARAM_KEYS){
+        const g = gRows[k], v = target[k];
+        g.val.textContent = fmt(k, v);
+        g.fill.style.width = (((v - g.range.min)/(g.range.max - g.range.min))*100).toFixed(1) + "%";
+      }
+    }
+    renderGenome();
+
+    /* ---------- palette buttons ---------- */
+    const palWrap = document.getElementById("palBtns");
+    const palBtns = {};
+    for (const p of PALETTES){
+      const b = SEED.biomes[p.id];
+      const btn = document.createElement("button");
+      btn.type = "button"; btn.className = "pal-btn";
+      btn.setAttribute("aria-pressed", p.id === activePalId ? "true" : "false");
+      btn.innerHTML = '<span class="sw"><i style="background:'+b.hi+'"></i><i style="background:'+b.mid+'"></i><i style="background:'+b.deep+'"></i></span>' + p.label;
+      btn.addEventListener("click", () => {
+        activePalId = p.id; tgtPal = palFrom(p.id);
+        for (const id in palBtns) palBtns[id].setAttribute("aria-pressed", id === p.id ? "true" : "false");
+        const r = document.documentElement.style;
+        r.setProperty("--hi", b.hi); r.setProperty("--mid", b.mid);
+        r.setProperty("--deep", b.deep); r.setProperty("--accent", b.accent);
+      });
+      palWrap.appendChild(btn); palBtns[p.id] = btn;
+    }
+
+    /* ---------- deal ---------- */
+    document.getElementById("deal").addEventListener("click", () => {
+      target = rollParams();
+      renderGenome();
+      seedGlitter();
+    });
+
+    /* ---------- specimen card ---------- */
+    document.getElementById("ruleFull").textContent = SEED.mutation_rule;
+    document.getElementById("seedJson").textContent = JSON.stringify(SEED, null, 2);
+    const metaBits = [
+      ["Asset", SEED.asset], ["Seed", SEED.seed], ["Name", SEED.name],
+      ["Species", SEED.species], ["Spine", SEED.spine], ["Motto", SEED.motto],
+      ["Reference", SEED.reference], ["Note", SEED.note]
+    ];
+    const metaEl = document.getElementById("seedMeta");
+    for (const [k,v] of metaBits){
+      const d = document.createElement("div");
+      const b = document.createElement("b"); b.textContent = k;
+      const s = document.createElement("span"); s.textContent = v;
+      d.appendChild(b); d.appendChild(s); metaEl.appendChild(d);
+    }
+
+    /* ============================================================
+       THE ANIMAL — grown live on canvas
+       ============================================================ */
+    const canvas = document.getElementById("stage");
+    const ctx = canvas.getContext("2d");
+    let CW = 0, CH = 0;
+
+    function resize(){
+      const r = canvas.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      CW = r.width; CH = r.height;
+      canvas.width = Math.round(r.width * dpr);
+      canvas.height = Math.round(r.height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    new ResizeObserver(resize).observe(canvas);
+    resize();
+
+    /* faint void specks (static) */
+    const specks = [];
+    for (let i = 0; i < 70; i++) specks.push({ x: Math.random(), y: Math.random(), r: Math.random()*1.3+0.3, p: Math.random()*6.28 });
+
+    /* glitter suspended in the gel: fixed in (t, offset) body-space */
+    const GLIT_MAX = 150;
+    let glitter = [];
+    function seedGlitter(){
+      glitter = [];
+      for (let i = 0; i < GLIT_MAX; i++){
+        glitter.push({
+          t: 0.03 + Math.random()*0.94,
+          off: (Math.random()*2 - 1) * 0.72,
+          size: 0.6 + Math.random()*1.5,
+          phase: Math.random()*6.283,
+          speed: 0.7 + Math.random()*2.2,
+          cross: Math.random() < 0.3
+        });
+      }
+    }
+    seedGlitter();
+
+    /* drips */
+    const drips = [];
+    let dripTimer = 0.4;
+
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const timeScale = reduced ? 0.3 : 1;
+
+    /* spine: integrate a curling curve, tip winding into a fiddlehead */
+    function computeSpine(P, time){
+      const N = Math.max(10, Math.round(P.segments));
+      const ds = 1 / N;
+      const pts = [{ x: 0, y: 0 }];
+      let x = 0, y = 0;
+      const sway = Math.sin(time * 0.45) * 0.05;
+      for (let i = 0; i < N; i++){
+        const tm = (i + 0.5) / N;
+        /* body sweep from curl + a guaranteed fiddlehead coil in the last quarter,
+           so every rolled animal — even a low-curl one — ends in a spiral tip */
+        const body = P.curl * Math.PI * 2 * 0.30 * Math.pow(tm, 1.7);
+        const u = Math.max(0, (tm - 0.74) / 0.26);
+        const tip = (0.55 + P.curl * 0.38) * Math.PI * Math.pow(u, 2.4);
+        const A = body + tip + Math.sin(tm * 2.3) * 0.16 + sway * tm;
+        const th = -Math.PI/2 + A;
+        x += Math.cos(th) * ds;
+        y += Math.sin(th) * ds;
+        pts.push({ x, y });
+      }
+      /* traveling sine undulation, perpendicular to the spine */
+      const out = pts.map((p, i) => {
+        const t = i / N;
+        const a = pts[Math.max(0, i-1)], b = pts[Math.min(N, i+1)];
+        let nx = -(b.y - a.y), ny = (b.x - a.x);
+        const nl = Math.hypot(nx, ny) || 1; nx /= nl; ny /= nl;
+        const env = 0.25 + 0.75 * Math.sin(Math.PI * Math.min(1, 0.12 + t * 0.88));
+        const off = Math.sin(t * 7.0 - time * P.wave_speed * Math.PI * 2 * 0.85 + 1.2) * P.wave_amplitude * 0.16 * env;
+        const radFrac = ((1 - t) + P.taper * t) * (1 + 0.10 * Math.sin(t * Math.PI));
+        return { x: p.x + nx * off, y: p.y + ny * off, t, radFrac };
+      });
+      /* fit raw spine into the stage with margin */
+      const baseR = P.thickness / 2;
+      let minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9;
+      for (const p of out){
+        const r = baseR * p.radFrac;
+        minX = Math.min(minX, p.x - r); maxX = Math.max(maxX, p.x + r);
+        minY = Math.min(minY, p.y - r); maxY = Math.max(maxY, p.y + r);
+      }
+      const bw = maxX - minX, bh = maxY - minY;
+      const mX = CW * 0.09, mY = CH * 0.07;
+      const s = Math.min((CW - mX*2) / bw, (CH - mY*2) / bh);
+      const ox = (CW - bw * s) / 2 - minX * s;
+      const oy = (CH - bh * s) / 2 - minY * s;
+      for (const p of out){
+        p.sx = p.x * s + ox; p.sy = p.y * s + oy;
+        p.sr = Math.max(0.7, baseR * p.radFrac * s);
+      }
+      /* tangents + normals in screen space */
+      for (let i = 0; i < out.length; i++){
+        const a = out[Math.max(0, i-1)], b = out[Math.min(out.length-1, i+1)];
+        let dx = b.sx - a.sx, dy = b.sy - a.sy;
+        const l = Math.hypot(dx, dy) || 1; dx /= l; dy /= l;
+        out[i].dx = dx; out[i].dy = dy; out[i].nx = -dy; out[i].ny = dx;
+      }
+      return out;
+    }
+
+    function strokeSegs(pts, widthFn, styleFn, offFn){
+      ctx.lineCap = "round"; ctx.lineJoin = "round";
+      for (let i = 0; i < pts.length - 1; i++){
+        const a = pts[i], b = pts[i+1];
+        const oa = offFn ? offFn(a) : { x: 0, y: 0 };
+        const ob = offFn ? offFn(b) : { x: 0, y: 0 };
+        ctx.strokeStyle = styleFn(a.t);
+        ctx.lineWidth = widthFn(a);
+        ctx.beginPath();
+        ctx.moveTo(a.sx + oa.x, a.sy + oa.y);
+        ctx.lineTo(b.sx + ob.x, b.sy + ob.y);
+        ctx.stroke();
+      }
+    }
+
+    let last = performance.now();
+    function frame(now){
+      let dt = Math.min(0.05, (now - last) / 1000); last = now;
+      const time = now / 1000 * timeScale;
+
+      /* ease genome toward the dealt animal — the regrow */
+      const k = 1 - Math.exp(-dt * 2.4);
+      for (const key of PARAM_KEYS) cur[key] += (target[key] - cur[key]) * k;
+      const pk = 1 - Math.exp(-dt * 4.5);
+      for (const c of ["hi","mid","deep","accent"]) curPal[c] = mix(curPal[c], tgtPal[c], pk);
+
+      const P = cur;
+      const pal = curPal;
+      const pts = computeSpine(P, time);
+      const N = pts.length - 1;
+
+      /* void */
+      ctx.fillStyle = "#010002";
+      ctx.fillRect(0, 0, CW, CH);
+      for (const sp of specks){
+        const a = 0.05 + 0.05 * (0.5 + 0.5 * Math.sin(time * 0.7 + sp.p));
+        ctx.fillStyle = "rgba(255,220,250," + a.toFixed(3) + ")";
+        ctx.beginPath(); ctx.arc(sp.x * CW, sp.y * CH, sp.r, 0, 6.283); ctx.fill();
+      }
+
+      /* aura glow */
+      ctx.save();
+      ctx.shadowColor = css(pal.mid, 0.85);
+      ctx.shadowBlur = 46;
+      strokeSegs(pts, p => p.sr * 2.05, t => css(mix(palAt(pal, t), BLACK, 0.25), 0.5));
+      ctx.restore();
+
+      /* body silhouette — one smooth closed shape, so the animal reads as a
+         single continuous gel body, never a string of beads */
+      const loop = [];
+      for (const p of pts) loop.push({ x: p.sx + p.nx * p.sr, y: p.sy + p.ny * p.sr });
+      const tipP = pts[pts.length - 1], baseP = pts[0];
+      loop.push({ x: tipP.sx + tipP.dx * tipP.sr, y: tipP.sy + tipP.dy * tipP.sr });
+      for (let i = pts.length - 1; i >= 0; i--) loop.push({ x: pts[i].sx - pts[i].nx * pts[i].sr, y: pts[i].sy - pts[i].ny * pts[i].sr });
+      loop.push({ x: baseP.sx - baseP.dx * baseP.sr, y: baseP.sy - baseP.dy * baseP.sr });
+      function traceBody(){
+        const n = loop.length;
+        ctx.beginPath();
+        ctx.moveTo((loop[0].x + loop[n-1].x) / 2, (loop[0].y + loop[n-1].y) / 2);
+        for (let i = 0; i < n; i++){
+          const p = loop[i], q = loop[(i + 1) % n];
+          ctx.quadraticCurveTo(p.x, p.y, (p.x + q.x) / 2, (p.y + q.y) / 2);
+        }
+        ctx.closePath();
+      }
+      const g0 = pts[0], g1 = pts[pts.length - 1];
+      const lg = ctx.createLinearGradient(g0.sx, g0.sy, g1.sx, g1.sy);
+      lg.addColorStop(0, css(pal.hi, 1));
+      lg.addColorStop(0.45, css(pal.mid, 1));
+      lg.addColorStop(0.8, css(pal.deep, 1));
+      lg.addColorStop(1, css(pal.accent, 1));
+      traceBody();
+      ctx.fillStyle = lg;
+      ctx.fill();
+
+      /* everything below is painted INSIDE the silhouette */
+      ctx.save();
+      traceBody();
+      ctx.clip();
+
+      /* gel richness — translucent color strokes along the length, edges hidden by the clip */
+      const gradShift = Math.sin(time * 0.16) * 0.045;
+      strokeSegs(pts, p => p.sr * 2, t => css(palAt(pal, Math.max(0, Math.min(1, t + gradShift))), 0.5));
+
+      /* glossy underside — dark shade on the downward-facing side */
+      let prevDown = null;
+      strokeSegs(pts, p => p.sr * 1.15, () => "rgba(5,0,20,0.15)", p => {
+        let nx = p.nx, ny = p.ny;
+        if (ny < 0 || (prevDown && (nx * prevDown.x + ny * prevDown.y) < 0 && ny <= 0.001)) { nx = -nx; ny = -ny; }
+        if (prevDown && (nx * prevDown.x + ny * prevDown.y) < 0) { nx = -nx; ny = -ny; }
+        prevDown = { x: nx, y: ny };
+        return { x: nx * p.sr * 0.42, y: ny * p.sr * 0.42 };
+      });
+
+      /* highlight rim — bright line wrapping the upper edge */
+      let prevUp = null;
+      ctx.save();
+      ctx.shadowColor = "rgba(255,255,255,0.8)";
+      ctx.shadowBlur = 7;
+      strokeSegs(pts, p => Math.max(1.2, p.sr * 0.34), t => css(mix(palAt(pal, t), WHITE, 0.75), 0.75), p => {
+        let nx = p.nx, ny = p.ny;
+        if (ny > 0) { nx = -nx; ny = -ny; }
+        if (prevUp && (nx * prevUp.x + ny * prevUp.y) < 0) { nx = -nx; ny = -ny; }
+        prevUp = { x: nx, y: ny };
+        return { x: nx * p.sr * 0.60, y: ny * p.sr * 0.60 };
+      });
+      ctx.restore();
+      /* wet center sheen */
+      strokeSegs(pts, p => p.sr * 0.5, t => css(mix(palAt(pal, t), WHITE, 0.4), 0.13), p => {
+        let nx = p.nx, ny = p.ny; if (ny > 0) { nx = -nx; ny = -ny; }
+        return { x: nx * p.sr * 0.25, y: ny * p.sr * 0.25 };
+      });
+      ctx.restore();
+
+      /* defined gel rim around the silhouette */
+      traceBody();
+      ctx.strokeStyle = css(mix(pal.mid, WHITE, 0.25), 0.35);
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+
+      /* suckers — glossy discs on the inner curve (toward the fiddlehead heart) */
+      const tail = pts.slice(Math.floor(pts.length * 0.72));
+      const heart = tail.reduce((a, p) => ({ x: a.x + p.sx / tail.length, y: a.y + p.sy / tail.length }), { x: 0, y: 0 });
+      const suckerCol = mix(pal.hi, WHITE, 0.28);
+      for (let f = P.sucker_spacing; f < N - 1; f += P.sucker_spacing){
+        const i = Math.round(f);
+        const p = pts[i];
+        if (p.t < 0.1 || p.t > 0.94) continue;
+        const toH = { x: heart.x - p.sx, y: heart.y - p.sy };
+        const side = (p.nx * toH.x + p.ny * toH.y) >= 0 ? 1 : -1;
+        const cxp = p.sx + p.nx * side * p.sr * 0.40;
+        const cyp = p.sy + p.ny * side * p.sr * 0.40;
+        const r = Math.max(1.6, p.sr * 0.52 * P.sucker_scale);
+        const rg = ctx.createRadialGradient(cxp - r * 0.3, cyp - r * 0.3, r * 0.1, cxp, cyp, r);
+        rg.addColorStop(0, css(mix(suckerCol, WHITE, 0.55), 0.95));
+        rg.addColorStop(0.55, css(suckerCol, 0.9));
+        rg.addColorStop(1, css(mix(suckerCol, pal.deep, 0.45), 0.9));
+        ctx.fillStyle = rg;
+        ctx.beginPath(); ctx.arc(cxp, cyp, r, 0, 6.283); ctx.fill();
+        ctx.strokeStyle = css(mix(suckerCol, WHITE, 0.35), 0.5);
+        ctx.lineWidth = Math.max(0.7, r * 0.14);
+        ctx.beginPath(); ctx.arc(cxp, cyp, r * 0.82, 0, 6.283); ctx.stroke();
+        ctx.fillStyle = "rgba(40,0,35,0.55)";
+        ctx.beginPath(); ctx.arc(cxp, cyp, r * 0.2, 0, 6.283); ctx.fill();
+        ctx.fillStyle = "rgba(255,255,255,0.95)";
+        ctx.beginPath(); ctx.arc(cxp, cyp, Math.max(0.7, r * 0.09), 0, 6.283); ctx.fill();
+        ctx.fillStyle = "rgba(255,255,255,0.75)";
+        ctx.beginPath(); ctx.arc(cxp - r * 0.34, cyp - r * 0.38, Math.max(0.6, r * 0.13), 0, 6.283); ctx.fill();
+      }
+
+      /* glitter — sparkles suspended in the gel, twinkling on their own phases */
+      const gCount = Math.floor(GLIT_MAX * Math.max(0, Math.min(1, P.glitter_density)));
+      for (let i = 0; i < gCount; i++){
+        const gl = glitter[i];
+        const fi = gl.t * N, i0 = Math.floor(fi), fr = fi - i0;
+        const a = pts[i0], b = pts[Math.min(N, i0 + 1)];
+        const px = a.sx + (b.sx - a.sx) * fr, py = a.sy + (b.sy - a.sy) * fr;
+        const nx = a.nx + (b.nx - a.nx) * fr, ny = a.ny + (b.ny - a.ny) * fr;
+        const rr = a.sr + (b.sr - a.sr) * fr;
+        const x = px + nx * gl.off * rr, y = py + ny * gl.off * rr;
+        const tw = 0.5 + 0.5 * Math.sin(time * gl.speed * 2.4 + gl.phase);
+        const alpha = 0.12 + 0.8 * tw * tw;
+        const col = i % 3 === 0 ? pal.accent : (i % 3 === 1 ? WHITE : pal.hi);
+        ctx.fillStyle = css(col === WHITE ? WHITE : mix(col, WHITE, 0.35), alpha);
+        ctx.beginPath(); ctx.arc(x, y, gl.size * (0.7 + 0.5 * tw), 0, 6.283); ctx.fill();
+        if (gl.cross && tw > 0.72){
+          const L = gl.size * 3.4 * tw;
+          ctx.strokeStyle = css(WHITE, alpha * 0.8);
+          ctx.lineWidth = 0.8;
+          ctx.beginPath();
+          ctx.moveTo(x - L, y); ctx.lineTo(x + L, y);
+          ctx.moveTo(x, y - L); ctx.lineTo(x, y + L);
+          ctx.stroke();
+        }
+      }
+
+      /* drips — form at the tip and low points, swell, fall, fade */
+      dripTimer -= dt;
+      if (dripTimer <= 0 && drips.length < 26){
+        dripTimer = 1 / Math.max(0.05, P.drip_rate) * (0.55 + Math.random() * 0.5);
+        const pick = Math.random();
+        const et = pick < 0.45 ? 1.0 : (pick < 0.65 ? 0.82 : (pick < 0.83 ? 0.55 : 0.34));
+        drips.push({ t: et, phase: "form", age: 0, formDur: 0.8 + Math.random() * 0.7, x: 0, y: 0, vy: 0, r: 0, maxR: 3 + Math.random() * 3.5, alpha: 1 });
+      }
+      for (let i = drips.length - 1; i >= 0; i--){
+        const d = drips[i];
+        d.age += dt;
+        if (d.phase === "form"){
+          const idx = Math.min(N, Math.round(d.t * N));
+          const p = pts[idx];
+          let nx = p.nx, ny = p.ny; if (ny < 0) { nx = -nx; ny = -ny; }
+          const grow = Math.min(1, d.age / d.formDur);
+          d.r = d.maxR * (0.25 + 0.75 * grow);
+          d.x = p.sx + nx * p.sr * 0.92;
+          d.y = p.sy + ny * p.sr * 0.92 + d.r * 0.9 * grow;
+          d.colT = p.t;
+          if (grow >= 1){ d.phase = "fall"; d.vy = 24; }
+        } else {
+          d.vy += 1500 * dt;
+          d.y += d.vy * dt;
+          d.alpha = Math.max(0, d.alpha - dt * 0.55);
+          if (d.y > CH + 24 || d.alpha <= 0){ drips.splice(i, 1); continue; }
+        }
+        const col = mix(palAt(pal, d.colT === undefined ? 0.9 : d.colT), WHITE, 0.18);
+        const stretch = d.phase === "fall" ? Math.min(2.1, 1 + d.vy / 260) : 1 + 0.35 * Math.min(1, d.age / d.formDur);
+        ctx.save();
+        ctx.globalAlpha = (d.phase === "fall" ? d.alpha : 0.92);
+        ctx.fillStyle = css(col, 0.88);
+        ctx.beginPath();
+        ctx.ellipse(d.x, d.y, d.r * 0.82, d.r * stretch, 0, 0, 6.283);
+        ctx.fill();
+        if (d.phase === "form"){
+          ctx.beginPath();
+          ctx.moveTo(d.x - d.r * 0.5, d.y - d.r * stretch * 0.4);
+          ctx.lineTo(d.x, d.y - d.r * stretch * 1.5);
+          ctx.lineTo(d.x + d.r * 0.5, d.y - d.r * stretch * 0.4);
+          ctx.closePath(); ctx.fill();
+        }
+        ctx.fillStyle = "rgba(255,255,255,0.9)";
+        ctx.beginPath(); ctx.arc(d.x - d.r * 0.28, d.y - d.r * 0.3, Math.max(0.6, d.r * 0.2), 0, 6.283); ctx.fill();
+        ctx.restore();
+      }
+
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+    </script>
+  </body>
+</html>

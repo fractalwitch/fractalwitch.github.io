@@ -1,0 +1,930 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <link rel="icon" href="data:," />
+    <title>Dual-Graph Field 127</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Michroma&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+    <style>
+      :root{
+        --void:#04020c;
+        --panel:rgba(19,12,40,.62);
+        --panel-solid:rgba(16,10,34,.92);
+        --line:rgba(167,139,250,.26);
+        --line-soft:rgba(167,139,250,.14);
+        --txt:#ece7ff;
+        --dim:#a79fd4;
+        --faint:#6f68a0;
+        --vio:#8b5cf6;
+        --mag:#ff4fd8;
+        --cyn:#43e8ff;
+        --ok:#5cf2b8;
+      }
+      *{ box-sizing:border-box; }
+      html,body{ height:100%; }
+      body{
+        margin:0; background:var(--void); color:var(--txt);
+        font-family:"IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+        overflow:hidden;
+        -webkit-tap-highlight-color:transparent;
+      }
+      #app{ display:flex; height:100dvh; width:100%; }
+
+      /* ---------- stage ---------- */
+      #stageWrap{ flex:1 1 auto; position:relative; min-width:0; min-height:0;
+        background:radial-gradient(120% 90% at 50% 42%, #0a0620 0%, #04020c 62%);
+      }
+      canvas.field{ position:absolute; inset:0; width:100%; height:100%; display:block; }
+      #trailCv{ pointer-events:none; }
+      #mainCv{ touch-action:none; cursor:crosshair; }
+
+      .hud{ position:absolute; z-index:5; display:flex; gap:8px; align-items:center; pointer-events:none; }
+      .hud.tl{ top:10px; left:10px; }
+      .hud.tr{ top:10px; right:10px; }
+      .chip{
+        background:var(--panel); border:1px solid var(--line-soft); border-radius:9px;
+        backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px);
+        padding:6px 10px; font-size:11px; letter-spacing:.04em; color:var(--dim);
+        white-space:nowrap;
+      }
+      .chip b{ color:var(--txt); font-weight:600; }
+      .chip.title{
+        font-family:"Michroma", sans-serif; font-size:11px; letter-spacing:.14em; color:var(--txt);
+      }
+      .chip.title .sig{ color:var(--mag); }
+      .dot{ display:inline-block; width:7px; height:7px; border-radius:50%; background:var(--ok);
+        box-shadow:0 0 8px var(--ok); margin-right:6px; vertical-align:1px; }
+      .dot.paused{ background:var(--mag); box-shadow:0 0 8px var(--mag); }
+      #hint{
+        position:absolute; z-index:5; left:50%; bottom:12px; transform:translateX(-50%);
+        font-size:11px; color:var(--faint); letter-spacing:.08em; pointer-events:none;
+        background:rgba(10,6,26,.45); padding:5px 12px; border-radius:99px;
+        border:1px solid var(--line-soft); backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px);
+        transition:opacity .8s ease; white-space:nowrap;
+      }
+      #hint.gone{ opacity:0; }
+
+      /* ---------- rail ---------- */
+      #rail{
+        flex:0 0 318px; width:318px; overflow-y:auto; overflow-x:hidden;
+        padding:12px; display:flex; flex-direction:column; gap:12px;
+        background:rgba(8,5,20,.82); border-left:1px solid var(--line-soft);
+        scrollbar-width:thin; scrollbar-color:rgba(139,92,246,.4) transparent;
+      }
+      .panel{
+        background:var(--panel); border:1px solid var(--line-soft); border-radius:16px;
+        padding:13px 14px; backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px);
+      }
+      .panel h3{
+        margin:0 0 10px; font-size:10px; font-weight:600; letter-spacing:.22em;
+        color:var(--faint); text-transform:uppercase;
+      }
+
+      /* dial */
+      .dialRow{ display:flex; gap:14px; align-items:center; }
+      #dial{ width:96px; height:96px; flex:0 0 auto; touch-action:none; cursor:grab; border-radius:50%; }
+      #dial:active{ cursor:grabbing; }
+      .dialMeta{ flex:1; min-width:0; }
+      .phiBig{ font-size:21px; font-weight:600; letter-spacing:.02em; line-height:1.1; }
+      .phiBig .unit{ font-size:12px; color:var(--dim); font-weight:400; }
+      .phiSub{ font-size:11px; color:var(--dim); margin:3px 0 10px; }
+      .miniRow{ display:flex; gap:8px; flex-wrap:wrap; }
+
+      /* buttons */
+      button{
+        font-family:inherit; color:var(--txt); background:rgba(139,92,246,.08);
+        border:1px solid var(--line); border-radius:10px; cursor:pointer;
+        font-size:11px; letter-spacing:.1em; padding:9px 10px; line-height:1;
+        transition:background .15s ease, border-color .15s ease, box-shadow .15s ease;
+      }
+      button:hover{ background:rgba(139,92,246,.16); }
+      button:active{ transform:translateY(1px); }
+      button:focus-visible{ outline:2px solid var(--cyn); outline-offset:2px; }
+      .tgl{ flex:1 1 0; display:flex; align-items:center; justify-content:center; gap:7px; min-width:0; }
+      .tgl .pip{ width:6px; height:6px; border-radius:50%; background:var(--faint); flex:0 0 auto; transition:all .15s; }
+      .tgl.on{ border-color:rgba(255,79,216,.55); background:rgba(255,79,216,.10);
+        box-shadow:0 0 14px rgba(255,79,216,.16) inset, 0 0 10px rgba(255,79,216,.10); }
+      .tgl.on .pip{ background:var(--mag); box-shadow:0 0 7px var(--mag); }
+      .tgl.cyn.on{ border-color:rgba(67,232,255,.55); background:rgba(67,232,255,.09);
+        box-shadow:0 0 14px rgba(67,232,255,.14) inset, 0 0 10px rgba(67,232,255,.08); }
+      .tgl.cyn.on .pip{ background:var(--cyn); box-shadow:0 0 7px var(--cyn); }
+      .tglRow{ display:flex; gap:8px; }
+      .tglRow + .tglRow{ margin-top:8px; }
+      .zoomRow{ display:flex; gap:8px; align-items:stretch; margin-top:8px; }
+      .zoomRow button{ flex:1; font-size:14px; }
+      #zoomVal{ flex:1.2; text-align:center; font-size:11px; color:var(--dim); align-self:center; letter-spacing:.06em; }
+      .wideBtn{ width:100%; margin-top:8px; }
+      .onlyMobile{ display:none; }
+      .panel{ position:relative; }
+      .sheetClose{ display:none; }
+
+      /* charts */
+      #chartCv{ width:100%; height:98px; display:block; }
+      .legend{ display:flex; gap:6px; flex-wrap:wrap; margin-top:9px; }
+      .lg{ font-size:10.5px; padding:4px 8px; border-radius:7px; border:1px solid var(--line-soft); color:var(--dim); }
+      .lg b{ font-weight:600; }
+      .lg.c1 b{ color:var(--cyn); } .lg.c2 b{ color:var(--mag); } .lg.c3 b{ color:#b79bff; }
+
+      /* epistemic */
+      .epi p{ margin:0 0 9px; font-size:12px; line-height:1.62; color:#cfc8f2;
+        font-family:ui-rounded, "IBM Plex Mono", monospace; letter-spacing:.01em; }
+      .epi p:last-child{ margin-bottom:0; }
+      .epi .lead{ color:var(--txt); font-weight:600; font-size:10px; letter-spacing:.2em; text-transform:uppercase;
+        font-family:"IBM Plex Mono", monospace; margin-bottom:5px; }
+      .epi .lead.mag{ color:var(--mag); }
+      .epi .facts{ border-top:1px dashed var(--line-soft); padding-top:9px; color:var(--faint); font-size:11px; line-height:1.7; }
+
+      /* ---------- mobile ---------- */
+      @media (max-width:860px){
+        #app{ flex-direction:column; }
+        #stageWrap{ flex:1 1 auto; }
+        #rail{
+          flex:0 0 auto; width:auto; max-height:44dvh; border-left:none;
+          border-top:1px solid var(--line-soft);
+          display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:10px; padding:10px;
+          align-items:start;
+        }
+        .panel{ padding:11px 12px; border-radius:14px; min-width:0; }
+        .tglRow{ flex-wrap:wrap; }
+        .tgl{ flex:1 1 48px; padding:9px 3px; font-size:10px; letter-spacing:.05em; }
+        .zoomRow button{ padding:9px 3px; }
+        .miniRow{ flex-wrap:nowrap; }
+        .miniRow button{ flex:1 1 auto; min-width:0; padding:9px 5px; font-size:10px; letter-spacing:.05em; white-space:nowrap; }
+        .dialRow{ flex-direction:column; align-items:stretch; gap:8px; }
+        #dial{ align-self:center; }
+        .dialMeta{ text-align:center; }
+        .miniRow{ flex-direction:column; flex-wrap:nowrap; }
+        .phiSub{ display:none; }
+        .wideBtn{ font-size:10px; letter-spacing:.06em; padding:9px 4px; }
+        #dial{ width:76px; height:76px; }
+        .phiBig{ font-size:17px; }
+        .onlyMobile{ display:flex; }
+        #chartsPanel, #epiPanel{ display:none; }
+        #chartsPanel.open, #epiPanel.open{
+          display:block; position:fixed; z-index:40; left:10px; right:10px; top:52px;
+          max-height:62dvh; overflow-y:auto; background:var(--panel-solid);
+          box-shadow:0 18px 50px rgba(0,0,0,.6);
+        }
+        #chartsPanel.open .sheetClose, #epiPanel.open .sheetClose{
+          display:block; position:absolute; top:8px; right:8px; z-index:2;
+          padding:6px 9px; font-size:12px; border-radius:8px;
+        }
+        #chartsPanel.open h3, #epiPanel.open h3{ padding-right:40px; }
+        .hud.tr .fpsChip{ display:none; }
+        .chip{ font-size:10px; padding:5px 8px; }
+        .chip.title{ font-size:10px; }
+        #hint{ bottom:8px; font-size:10px; }
+      }
+      @media (max-width:380px){
+        #rail{ grid-template-columns:1fr 1fr; }
+        .phiSub{ display:none; }
+      }
+      @media (prefers-reduced-motion: reduce){
+        #hint{ transition:none; }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app">
+      <div id="stageWrap">
+        <canvas id="mainCv" class="field"></canvas>
+        <canvas id="trailCv" class="field"></canvas>
+        <div class="hud tl">
+          <span class="chip title"><span class="sig">ΣΩ</span>&nbsp;127 · DUAL-GRAPH FIELD</span>
+        </div>
+        <div class="hud tr">
+          <span class="chip"><span class="dot" id="liveDot"></span><span id="liveTxt">LIVE</span></span>
+          <span class="chip fpsChip"><b id="fpsVal">—</b> fps</span>
+        </div>
+        <div id="hint">drag to stir the field · pinch or +/− to zoom</div>
+      </div>
+
+      <aside id="rail">
+        <section class="panel" aria-label="Phase control">
+          <h3>Phase drive · Φ</h3>
+          <div class="dialRow">
+            <canvas id="dial" width="192" height="192" aria-label="Phase dial. Drag around the dial to turn the phase."></canvas>
+            <div class="dialMeta">
+              <div class="phiBig"><span id="phiDeg">0.0</span><span class="unit">°</span></div>
+              <div class="phiSub" id="phiTurn">0.000 turns · twist on every bond</div>
+              <div class="miniRow">
+                <button class="tgl cyn" id="tglAuto" aria-pressed="false"><span class="pip"></span>Φ AUTO</button>
+                <button id="btnBloom" title="Reseed the field">↻ BLOOM</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel" aria-label="Field toggles">
+          <h3>Field layers</h3>
+          <div class="tglRow">
+            <button class="tgl on" id="tglGrid" aria-pressed="true"><span class="pip"></span>GRID</button>
+            <button class="tgl cyn on" id="tglFlow" aria-pressed="true"><span class="pip"></span>FLOW</button>
+            <button class="tgl" id="tglSnd" aria-pressed="false"><span class="pip"></span>SND</button>
+          </div>
+          <div class="tglRow onlyMobile">
+            <button class="tgl cyn" id="btnCharts" aria-pressed="false"><span class="pip"></span>TRACES</button>
+            <button class="tgl" id="btnAbout" aria-pressed="false"><span class="pip"></span>STATUS</button>
+          </div>
+          <div class="zoomRow">
+            <button id="zoomOut" aria-label="Zoom out">−</button>
+            <span id="zoomVal">100%</span>
+            <button id="zoomIn" aria-label="Zoom in">+</button>
+            <button id="zoomFit" aria-label="Reset zoom">FIT</button>
+          </div>
+          <button class="wideBtn" id="btnPause">❚❚ PAUSE THE FIELD</button>
+        </section>
+
+        <section class="panel" id="chartsPanel" aria-label="Live traces">
+          <button class="sheetClose" data-for="btnCharts" aria-label="Close traces panel">✕</button>
+          <h3>Live traces · the field watching itself</h3>
+          <canvas id="chartCv" width="560" height="196"></canvas>
+          <div class="legend">
+            <span class="lg c1">⟨|ψ|⟩ amplitude <b id="lgAmp">—</b></span>
+            <span class="lg c2">R phase-lock <b id="lgR">—</b></span>
+            <span class="lg c3">roughness <b id="lgE">—</b></span>
+          </div>
+        </section>
+
+        <section class="panel epi" id="epiPanel" aria-label="Epistemic status">
+          <button class="sheetClose" data-for="btnAbout" aria-label="Close status panel">✕</button>
+          <h3>Epistemic status</h3>
+          <p class="lead">What this is</p>
+          <p>A living sketch. One hundred twenty-seven points held in two woven nets — a hexagonal
+             neighbourhood and a long-reach overlay in the shape of a 7-cube with one corner left
+             unlit — carrying a single complex wave. Each point leans on its neighbours, turns,
+             saturates: a discrete cousin of the Ginzburg–Landau equation, running here, on this
+             device, in real time. It is an instrument for watching phases bloom, lock, slip and
+             settle — the membrane undulating, made visible.</p>
+          <p class="lead mag">What this is not</p>
+          <p>Not a measurement of anything in the world, and not evidence for or against any claim
+             about the number 127. The lattice is a lens; the correspondences between this toy and
+             any physics are chosen by hand, by us, for the looking. If a pattern here feels
+             meaningful, that feeling is real — and it belongs to the looking, not to a proof.
+             Hold it the way you hold a tide pool: truly wet, honestly small.</p>
+          <p class="facts" id="factLine">— nodes · — hex bonds · — overlay bonds<br/>
+             fixed-step integrator · no data leaves this page</p>
+        </section>
+      </aside>
+    </div>
+
+    <script>
+    "use strict";
+    /* ============================================================
+       ΣΩ 127 · DUAL-GRAPH FIELD — original implementation.
+       127 nodes on a hexagonal disk (radius 6: 1+6+…+36 = 127).
+       Graph A: hexagonal adjacency. Graph B: Q7 overlay — nodes
+       carry 7-bit labels; bonds join labels one bit apart (the
+       all-ones corner, 127, is absent, leaving 441 bonds).
+       Field: discrete complex Ginzburg–Landau dynamics.
+       ============================================================ */
+
+    var SQ3 = Math.sqrt(3);
+    var N = 127, RAD = 6;
+
+    /* ---- build the lattice ---- */
+    var nodes = [];            // {q, r, x, y}
+    var indexOf = {};
+    (function buildLattice(){
+      for (var r = -RAD; r <= RAD; r++){
+        for (var q = -RAD; q <= RAD; q++){
+          if (Math.abs(q + r) > RAD) continue;
+          indexOf[q + "," + r] = nodes.length;
+          nodes.push({ q:q, r:r, x: SQ3 * (q + r / 2), y: 1.5 * r });
+        }
+      }
+    })();
+
+    var hexAdj = [], q7Adj = [], hexEdges = [], q7Edges = [];
+    (function buildGraphs(){
+      var i, j, b;
+      for (i = 0; i < N; i++){ hexAdj.push([]); q7Adj.push([]); }
+      var dirs = [[1,0],[1,-1],[0,-1],[-1,0],[-1,1],[0,1]];
+      for (i = 0; i < N; i++){
+        var n = nodes[i];
+        for (var d = 0; d < 6; d++){
+          var key = (n.q + dirs[d][0]) + "," + (n.r + dirs[d][1]);
+          if (key in indexOf){
+            j = indexOf[key];
+            hexAdj[i].push(j);
+            if (j > i) hexEdges.push([i, j]);
+          }
+        }
+      }
+      for (i = 0; i < N; i++){
+        for (b = 0; b < 7; b++){
+          j = i ^ (1 << b);
+          if (j < N){
+            q7Adj[i].push(j);
+            if (j > i) q7Edges.push([i, j]);
+          }
+        }
+      }
+    })();
+
+    /* ---- field state ---- */
+    var re = new Float32Array(N), im = new Float32Array(N);
+    var nre = new Float32Array(N), nim = new Float32Array(N);
+    var detune = new Float32Array(N);
+    for (var di = 0; di < N; di++) detune[di] = 0.09 * Math.sin(di * 12.9898) * Math.cos(di * 78.233);
+
+    var seedCount = 0;
+    function bloom(){
+      seedCount++;
+      var v1 = { x: -3.4 + (seedCount % 3), y: -1.2, c: 1 };
+      var v2 = { x: 3.1, y: 2.3 - (seedCount % 2), c: -1 };
+      var v3 = { x: 0.4, y: -3.6 + (seedCount % 4), c: 1 };
+      for (var i = 0; i < N; i++){
+        var n = nodes[i];
+        var th = 0;
+        th += v1.c * Math.atan2(n.y - v1.y, n.x - v1.x);
+        th += v2.c * Math.atan2(n.y - v2.y, n.x - v2.x);
+        th += v3.c * Math.atan2(n.y - v3.y, n.x - v3.x);
+        var dist = Math.sqrt(n.x * n.x + n.y * n.y);
+        th += 1.35 * dist + 0.7 * Math.sin(seedCount * 1.7 + n.q * 0.9);
+        var a = 0.82 + 0.16 * Math.sin(i * 3.7 + seedCount);
+        re[i] = a * Math.cos(th);
+        im[i] = a * Math.sin(th);
+      }
+    }
+    bloom();
+
+    /* ---- simulation parameters ---- */
+    var K1 = 0.075, K2 = 0.020;         // bond strengths: hex, overlay
+    var BETA = 0.55;                    // saturation
+    var OMEGA = 0.16;                   // base phase rotation
+    var DT = 0.05;                      // fixed step
+    var phi = 0.0;                      // phase drive Φ
+    var simT = 0;
+
+    function stepSim(){
+      var alpha = 0.34 + 0.045 * Math.sin(simT * 0.35);   // the field breathes
+      var cp = Math.cos(phi), sp = Math.sin(phi);
+      var i, j, k;
+      for (i = 0; i < N; i++){
+        var ri = re[i], ii = im[i];
+        var sx = 0, sy = 0, qx = 0, qy = 0;
+        var ha = hexAdj[i];
+        for (k = 0; k < ha.length; k++){ j = ha[k]; sx += re[j] - ri; sy += im[j] - ii; }
+        var qa = q7Adj[i];
+        for (k = 0; k < qa.length; k++){ j = qa[k]; qx += re[j] - ri; qy += im[j] - ii; }
+        var cx = K1 * sx + K2 * qx, cy = K1 * sy + K2 * qy;
+        var lx = cx * cp - cy * sp, ly = cx * sp + cy * cp;   // Φ twists every bond
+        var a2 = ri * ri + ii * ii;
+        var g = alpha - BETA * a2;
+        var w = OMEGA + detune[i];
+        nre[i] = ri + DT * (lx + g * ri - w * ii);
+        nim[i] = ii + DT * (ly + g * ii + w * ri);
+      }
+      var tr = re; re = nre; nre = tr;
+      var ti = im; im = nim; nim = ti;
+      simT += DT;
+    }
+
+    /* ---- metrics ---- */
+    var metAmp = 0, metR = 0, metE = 0;
+    function computeMetrics(){
+      var sa = 0, sx = 0, sy = 0, i;
+      for (i = 0; i < N; i++){
+        var a = Math.sqrt(re[i] * re[i] + im[i] * im[i]);
+        sa += a;
+        if (a > 1e-6){ sx += re[i] / a; sy += im[i] / a; }
+      }
+      metAmp = sa / N;
+      metR = Math.sqrt(sx * sx + sy * sy) / N;
+      var se = 0;
+      for (i = 0; i < hexEdges.length; i++){
+        var dx = re[hexEdges[i][0]] - re[hexEdges[i][1]];
+        var dy = im[hexEdges[i][0]] - im[hexEdges[i][1]];
+        se += dx * dx + dy * dy;
+      }
+      metE = se / hexEdges.length;
+    }
+
+    /* ---- local current (for FLOW) ---- */
+    var jx = new Float32Array(N), jy = new Float32Array(N);
+    function computeCurrents(){
+      for (var i = 0; i < N; i++){
+        var cx = 0, cy = 0, ha = hexAdj[i];
+        for (var k = 0; k < ha.length; k++){
+          var j = ha[k];
+          var w = re[i] * im[j] - im[i] * re[j];        // Im(ψi* ψj)
+          var dx = nodes[j].x - nodes[i].x, dy = nodes[j].y - nodes[i].y;
+          var L = Math.sqrt(dx * dx + dy * dy) || 1;
+          cx += w * dx / L; cy += w * dy / L;
+        }
+        jx[i] = cx; jy[i] = cy;
+      }
+    }
+
+    /* ============================================================
+       Rendering
+       ============================================================ */
+    var stage = document.getElementById("stageWrap");
+    var cv = document.getElementById("mainCv"), ctx = cv.getContext("2d");
+    var tcv = document.getElementById("trailCv"), tctx = tcv.getContext("2d");
+    var DPR = Math.min(window.devicePixelRatio || 1, 2);
+    var W = 0, H = 0, baseScale = 1;
+    var view = { scale: 1, ox: 0, oy: 0 };
+
+    function resize(){
+      var r = stage.getBoundingClientRect();
+      W = Math.max(50, r.width); H = Math.max(50, r.height);
+      cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
+      tcv.width = Math.round(W * DPR); tcv.height = Math.round(H * DPR);
+      var extX = 11.7, extY = 10.3;
+      baseScale = Math.min(W / (2 * extX), H / (2 * extY));
+    }
+    new ResizeObserver(resize).observe(stage);
+    resize();
+
+    function toScreen(x, y){
+      return [ W / 2 + view.ox + x * baseScale * view.scale,
+               H / 2 + view.oy + y * baseScale * view.scale ];
+    }
+    function toField(px, py){
+      return [ (px - W / 2 - view.ox) / (baseScale * view.scale),
+               (py - H / 2 - view.oy) / (baseScale * view.scale) ];
+    }
+
+    /* phase → colour LUT: cyan → violet → magenta → indigo → cyan */
+    var LUT = (function(){
+      var stops = [
+        [0.00,  67, 232, 255],
+        [0.25, 139,  92, 246],
+        [0.50, 255,  79, 216],
+        [0.75,  99, 102, 255],
+        [1.00,  67, 232, 255]
+      ];
+      var lut = [];
+      for (var i = 0; i < 256; i++){
+        var t = i / 256, s = 0;
+        while (s < stops.length - 2 && t > stops[s + 1][0]) s++;
+        var a = stops[s], b = stops[s + 1];
+        var f = (t - a[0]) / (b[0] - a[0] || 1);
+        lut.push([ Math.round(a[1] + (b[1] - a[1]) * f),
+                   Math.round(a[2] + (b[2] - a[2]) * f),
+                   Math.round(a[3] + (b[3] - a[3]) * f) ]);
+      }
+      return lut;
+    })();
+    function phaseColor(ph, alpha){
+      var t = ph / (2 * Math.PI); t -= Math.floor(t);
+      var c = LUT[Math.floor(t * 256) % 256];
+      return "rgba(" + c[0] + "," + c[1] + "," + c[2] + "," + alpha + ")";
+    }
+
+    var showGrid = true, showFlow = true;
+
+    function draw(){
+      ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+      ctx.clearRect(0, 0, W, H);
+      var i, e, a, b, pa, pb;
+
+      if (showGrid){
+        /* overlay bonds — the long reach, faint cyan */
+        ctx.beginPath();
+        for (i = 0; i < q7Edges.length; i++){
+          e = q7Edges[i];
+          pa = toScreen(nodes[e[0]].x, nodes[e[0]].y);
+          pb = toScreen(nodes[e[1]].x, nodes[e[1]].y);
+          ctx.moveTo(pa[0], pa[1]); ctx.lineTo(pb[0], pb[1]);
+        }
+        ctx.strokeStyle = "rgba(67,232,255,0.075)";
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        /* hex bonds — violet, brighter where neighbours agree */
+        for (var pass = 0; pass < 2; pass++){
+          ctx.beginPath();
+          for (i = 0; i < hexEdges.length; i++){
+            e = hexEdges[i]; a = e[0]; b = e[1];
+            var dx = re[a] - re[b], dy = im[a] - im[b];
+            var rough = dx * dx + dy * dy > 0.55;
+            if ((pass === 1) !== rough) continue;
+            pa = toScreen(nodes[a].x, nodes[a].y);
+            pb = toScreen(nodes[b].x, nodes[b].y);
+            ctx.moveTo(pa[0], pa[1]); ctx.lineTo(pb[0], pb[1]);
+          }
+          ctx.strokeStyle = pass === 0 ? "rgba(139,92,246,0.30)" : "rgba(255,79,216,0.38)";
+          ctx.lineWidth = pass === 0 ? 1 : 1.2;
+          ctx.stroke();
+        }
+      }
+
+      /* nodes */
+      var rBase = Math.max(1.6, baseScale * view.scale * 0.16);
+      for (i = 0; i < N; i++){
+        var p = toScreen(nodes[i].x, nodes[i].y);
+        var amp = Math.sqrt(re[i] * re[i] + im[i] * im[i]);
+        var ph = Math.atan2(im[i], re[i]);
+        var r = rBase * (0.55 + Math.min(amp, 1.7) * 0.75);
+        ctx.beginPath();
+        ctx.arc(p[0], p[1], r * 2.7, 0, 6.2832);
+        ctx.fillStyle = phaseColor(ph, 0.10 + 0.08 * Math.min(amp, 1.5));
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(p[0], p[1], r, 0, 6.2832);
+        ctx.fillStyle = phaseColor(ph, 0.92);
+        ctx.fill();
+        if (amp > 1.05){
+          ctx.beginPath();
+          ctx.arc(p[0], p[1], r * 0.34, 0, 6.2832);
+          ctx.fillStyle = "rgba(255,255,255,0.85)";
+          ctx.fill();
+        }
+      }
+
+      /* flow streaks — the local current at each node */
+      if (showFlow){
+        ctx.lineWidth = 1.4;
+        ctx.lineCap = "round";
+        for (i = 0; i < N; i++){
+          var m = Math.sqrt(jx[i] * jx[i] + jy[i] * jy[i]);
+          if (m < 0.04) continue;
+          var p2 = toScreen(nodes[i].x, nodes[i].y);
+          var s = Math.min(m, 1.4) * baseScale * view.scale * 0.55;
+          ctx.beginPath();
+          ctx.moveTo(p2[0], p2[1]);
+          ctx.lineTo(p2[0] + jx[i] / m * s, p2[1] + jy[i] / m * s);
+          ctx.strokeStyle = "rgba(67,232,255," + (0.16 + 0.4 * Math.min(m, 1)) + ")";
+          ctx.stroke();
+        }
+      }
+    }
+
+    /* ---- flow tracers on the trail layer ---- */
+    var reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    var tracers = [];
+    function spawnTracer(){
+      var i = Math.floor(Math.random() * N);
+      return { x: nodes[i].x + (Math.random() - 0.5), y: nodes[i].y + (Math.random() - 0.5),
+               age: 0, life: 200 + Math.random() * 260, hue: Math.random() };
+    }
+    for (var ti2 = 0; ti2 < 64; ti2++) tracers.push(spawnTracer());
+    function drawTracers(){
+      tctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+      tctx.globalCompositeOperation = "destination-out";
+      tctx.fillStyle = "rgba(0,0,0,0.055)";
+      tctx.fillRect(0, 0, W, H);
+      tctx.globalCompositeOperation = "source-over";
+      if (!showFlow) return;
+      for (var i = 0; i < tracers.length; i++){
+        var t = tracers[i];
+        /* advect by nearest node's current */
+        var best = 0, bd = 1e9;
+        for (var j = 0; j < N; j++){
+          var dx = nodes[j].x - t.x, dy = nodes[j].y - t.y, d = dx * dx + dy * dy;
+          if (d < bd){ bd = d; best = j; }
+        }
+        t.x += jx[best] * 0.045; t.y += jy[best] * 0.045;
+        t.age++;
+        if (t.age > t.life || bd > 130) tracers[i] = t = spawnTracer();
+        var p = toScreen(t.x, t.y);
+        tctx.beginPath();
+        tctx.arc(p[0], p[1], 1.4, 0, 6.2832);
+        tctx.fillStyle = t.hue > 0.5 ? "rgba(255,79,216,0.55)" : "rgba(67,232,255,0.55)";
+        tctx.fill();
+      }
+    }
+
+    /* ============================================================
+       Charts
+       ============================================================ */
+    var chart = document.getElementById("chartCv"), chx = chart.getContext("2d");
+    var HIST = 260, hAmp = [], hR = [], hE = [], lastHist = 0;
+    function pushHist(now){
+      if (now - lastHist < 120) return;
+      lastHist = now;
+      hAmp.push(metAmp); hR.push(metR); hE.push(metE);
+      if (hAmp.length > HIST){ hAmp.shift(); hR.shift(); hE.shift(); }
+    }
+    function drawChart(){
+      var cw = chart.width, chh = chart.height;
+      chx.clearRect(0, 0, cw, chh);
+      chx.strokeStyle = "rgba(167,139,250,0.14)";
+      chx.lineWidth = 1;
+      for (var g = 1; g < 4; g++){
+        chx.beginPath(); chx.moveTo(0, chh * g / 4); chx.lineTo(cw, chh * g / 4); chx.stroke();
+      }
+      var series = [
+        { d: hAmp, max: 1.5, col: "#43e8ff" },
+        { d: hR,   max: 1.0, col: "#ff4fd8" },
+        { d: hE,   max: 1.1, col: "#b79bff" }
+      ];
+      for (var s = 0; s < series.length; s++){
+        var sr = series[s];
+        if (sr.d.length < 2) continue;
+        chx.beginPath();
+        var span = Math.max(sr.d.length - 1, 1);
+        for (var i = 0; i < sr.d.length; i++){
+          var x = i / span * cw;
+          var y = chh - 6 - Math.min(sr.d[i] / sr.max, 1) * (chh - 14);
+          if (i === 0) chx.moveTo(x, y); else chx.lineTo(x, y);
+        }
+        chx.strokeStyle = sr.col; chx.lineWidth = 2; chx.stroke();
+      }
+    }
+
+    /* ============================================================
+       Sound — soft tones tied to the field
+       ============================================================ */
+    var AC = null, master = null, osc3 = null, sndOn = false, sndTimer = 0;
+    function sndStart(){
+      try{
+        AC = new (window.AudioContext || window.webkitAudioContext)();
+        master = AC.createGain(); master.gain.value = 0;
+        var filt = AC.createBiquadFilter(); filt.type = "lowpass"; filt.frequency.value = 840; filt.Q.value = 0.6;
+        master.connect(filt); filt.connect(AC.destination);
+        function voice(type, freq, g){
+          var o = AC.createOscillator(), og = AC.createGain();
+          o.type = type; o.frequency.value = freq; og.gain.value = g;
+          o.connect(og); og.connect(master); o.start();
+          return o;
+        }
+        voice("sine", 98, 0.50);
+        voice("sine", 147.2, 0.30);
+        osc3 = voice("triangle", 220, 0.16);
+        master.gain.setTargetAtTime(0.13, AC.currentTime, 0.6);
+        sndOn = true;
+      }catch(e){ AC = null; sndOn = false; }
+    }
+    function sndStop(){
+      if (!AC) { sndOn = false; return; }
+      var ac = AC; AC = null; sndOn = false;
+      try{
+        master.gain.setTargetAtTime(0, ac.currentTime, 0.15);
+        setTimeout(function(){ ac.close(); }, 500);
+      }catch(e){}
+    }
+    function sndUpdate(now){
+      if (!sndOn || !AC || now - sndTimer < 240) return;
+      sndTimer = now;
+      var f = 196 * Math.pow(2, metR * 0.85 + metAmp * 0.22);
+      osc3.frequency.setTargetAtTime(f, AC.currentTime, 0.25);
+      master.gain.setTargetAtTime(0.05 + 0.10 * metR, AC.currentTime, 0.3);
+    }
+
+    /* ============================================================
+       Interaction — stir, pinch, zoom, dial
+       ============================================================ */
+    var hint = document.getElementById("hint");
+    var pointers = new Map();
+    var lastDrag = null, pinchD = 0, stirred = false;
+
+    function stirAt(fx, fy, vx, vy){
+      var R2 = 2.3 * 2.3, speed = Math.sqrt(vx * vx + vy * vy);
+      for (var i = 0; i < N; i++){
+        var dx = nodes[i].x - fx, dy = nodes[i].y - fy;
+        var d2 = dx * dx + dy * dy;
+        if (d2 > R2) continue;
+        var d = Math.sqrt(d2) || 0.001;
+        var fall = 1 - d / 2.3; fall *= fall;
+        /* tangential push: drag swirls the phase around the touch */
+        var tang = (vx * (-dy) + vy * dx) / d;
+        var kick = Math.max(-0.5, Math.min(0.5, tang * 0.010)) * fall;
+        var radial = (vx * dx + vy * dy) / d;
+        kick += Math.max(-0.2, Math.min(0.2, radial * 0.002)) * fall;
+        var c = Math.cos(kick), s = Math.sin(kick);
+        var nr = re[i] * c - im[i] * s, ni = re[i] * s + im[i] * c;
+        var boost = 1 + Math.min(speed * 0.004, 0.5) * fall * 0.6;
+        re[i] = nr * boost; im[i] = ni * boost;
+      }
+    }
+
+    cv.addEventListener("pointerdown", function(e){
+      cv.setPointerCapture(e.pointerId);
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      var r = stage.getBoundingClientRect();
+      lastDrag = { x: e.clientX - r.left, y: e.clientY - r.top, t: performance.now() };
+      if (pointers.size === 2){
+        var pts = Array.from(pointers.values());
+        pinchD = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+      }
+    });
+    cv.addEventListener("pointermove", function(e){
+      if (!pointers.has(e.pointerId)) return;
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      var r = stage.getBoundingClientRect();
+      var px = e.clientX - r.left, py = e.clientY - r.top;
+      if (pointers.size === 2){
+        var pts = Array.from(pointers.values());
+        var nd = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+        if (pinchD > 0) setZoom(view.scale * nd / pinchD);
+        pinchD = nd;
+        lastDrag = null;
+        return;
+      }
+      if (lastDrag){
+        var now = performance.now();
+        var dtp = Math.max((now - lastDrag.t) / 1000, 0.008);
+        var f0 = toField(lastDrag.x, lastDrag.y), f1 = toField(px, py);
+        var vx = (f1[0] - f0[0]) / dtp, vy = (f1[1] - f0[1]) / dtp;
+        stirAt(f1[0], f1[1], vx, vy);
+        stirred = true;
+        hint.classList.add("gone");
+        lastDrag = { x: px, y: py, t: now };
+      }
+    });
+    function endPointer(e){
+      pointers.delete(e.pointerId);
+      if (pointers.size < 2) pinchD = 0;
+      if (pointers.size === 0) lastDrag = null;
+    }
+    cv.addEventListener("pointerup", endPointer);
+    cv.addEventListener("pointercancel", endPointer);
+    cv.addEventListener("wheel", function(e){
+      e.preventDefault();
+      setZoom(view.scale * Math.exp(-e.deltaY * 0.0012));
+    }, { passive: false });
+
+    var zoomVal = document.getElementById("zoomVal");
+    function setZoom(s){
+      view.scale = Math.max(0.45, Math.min(3.6, s));
+      zoomVal.textContent = Math.round(view.scale * 100) + "%";
+    }
+    document.getElementById("zoomIn").addEventListener("click", function(){ setZoom(view.scale * 1.22); });
+    document.getElementById("zoomOut").addEventListener("click", function(){ setZoom(view.scale / 1.22); });
+    document.getElementById("zoomFit").addEventListener("click", function(){ view.ox = 0; view.oy = 0; setZoom(1); });
+
+    /* ---- phase dial ---- */
+    var dial = document.getElementById("dial"), dctx = dial.getContext("2d");
+    var phiDegEl = document.getElementById("phiDeg"), phiTurnEl = document.getElementById("phiTurn");
+    function drawDial(){
+      var s = 192, c = s / 2;
+      dctx.clearRect(0, 0, s, s);
+      dctx.beginPath(); dctx.arc(c, c, 88, 0, 6.2832);
+      dctx.fillStyle = "rgba(10,6,26,0.85)"; dctx.fill();
+      dctx.lineWidth = 2; dctx.strokeStyle = "rgba(167,139,250,0.35)"; dctx.stroke();
+      for (var i = 0; i < 36; i++){
+        var a = i / 36 * Math.PI * 2, big = i % 9 === 0;
+        dctx.beginPath();
+        dctx.moveTo(c + Math.cos(a) * (big ? 74 : 80), c + Math.sin(a) * (big ? 74 : 80));
+        dctx.lineTo(c + Math.cos(a) * 86, c + Math.sin(a) * 86);
+        dctx.strokeStyle = big ? "rgba(67,232,255,0.8)" : "rgba(167,139,250,0.35)";
+        dctx.lineWidth = big ? 3 : 2; dctx.stroke();
+      }
+      /* filled arc to Φ */
+      dctx.beginPath(); dctx.arc(c, c, 66, -Math.PI / 2, -Math.PI / 2 + phi);
+      dctx.strokeStyle = "rgba(255,79,216,0.75)"; dctx.lineWidth = 5; dctx.stroke();
+      /* needle */
+      var na = -Math.PI / 2 + phi;
+      dctx.beginPath();
+      dctx.moveTo(c, c);
+      dctx.lineTo(c + Math.cos(na) * 60, c + Math.sin(na) * 60);
+      dctx.strokeStyle = "#ece7ff"; dctx.lineWidth = 4; dctx.lineCap = "round"; dctx.stroke();
+      dctx.beginPath(); dctx.arc(c, c, 9, 0, 6.2832);
+      dctx.fillStyle = "#ff4fd8"; dctx.fill();
+      dctx.beginPath();
+      dctx.arc(c + Math.cos(na) * 60, c + Math.sin(na) * 60, 6, 0, 6.2832);
+      dctx.fillStyle = "#43e8ff"; dctx.fill();
+    }
+    function phiReadout(){
+      var deg = phi * 180 / Math.PI; deg = ((deg % 360) + 360) % 360;
+      phiDegEl.textContent = deg.toFixed(1);
+      var turns = phi / (2 * Math.PI);
+      phiTurnEl.textContent = turns.toFixed(3) + " turns · twist on every bond";
+    }
+    var dialDrag = null;
+    dial.addEventListener("pointerdown", function(e){
+      dial.setPointerCapture(e.pointerId);
+      var r = dial.getBoundingClientRect();
+      dialDrag = Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2));
+    });
+    dial.addEventListener("pointermove", function(e){
+      if (dialDrag === null) return;
+      var r = dial.getBoundingClientRect();
+      var a = Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2));
+      var d = a - dialDrag;
+      while (d > Math.PI) d -= 2 * Math.PI;
+      while (d < -Math.PI) d += 2 * Math.PI;
+      phi += d;
+      dialDrag = a;
+      drawDial(); phiReadout();
+    });
+    function endDial(){ dialDrag = null; }
+    dial.addEventListener("pointerup", endDial);
+    dial.addEventListener("pointercancel", endDial);
+    dial.addEventListener("wheel", function(e){
+      e.preventDefault();
+      phi += e.deltaY * 0.002;
+      drawDial(); phiReadout();
+    }, { passive: false });
+    drawDial(); phiReadout();
+
+    /* ============================================================
+       Controls wiring
+       ============================================================ */
+    function wireToggle(id, initial, fn){
+      var el = document.getElementById(id);
+      el.classList.toggle("on", initial);
+      el.setAttribute("aria-pressed", initial ? "true" : "false");
+      el.addEventListener("click", function(){
+        var on = !el.classList.contains("on");
+        el.classList.toggle("on", on);
+        el.setAttribute("aria-pressed", on ? "true" : "false");
+        fn(on);
+      });
+      return el;
+    }
+    wireToggle("tglGrid", true, function(on){ showGrid = on; });
+    wireToggle("tglFlow", true, function(on){
+      showFlow = on;
+      if (!on){ tctx && tctx.clearRect(0, 0, tcv.width, tcv.height); }
+    });
+    wireToggle("tglSnd", false, function(on){ if (on) sndStart(); else sndStop(); });
+    var autoOn = false;
+    wireToggle("tglAuto", false, function(on){ autoOn = on; });
+
+    document.getElementById("btnBloom").addEventListener("click", function(){ bloom(); });
+
+    var running = true;
+    var btnPause = document.getElementById("btnPause");
+    var liveDot = document.getElementById("liveDot"), liveTxt = document.getElementById("liveTxt");
+    function setPaused(p){
+      running = !p;
+      btnPause.textContent = p ? "▶ RESUME THE FIELD" : "❚❚ PAUSE THE FIELD";
+      liveDot.classList.toggle("paused", p);
+      liveTxt.textContent = p ? "HELD" : "LIVE";
+    }
+    btnPause.addEventListener("click", function(){ setPaused(running); });
+
+    /* mobile sheet toggles */
+    function wireSheet(btnId, panelId){
+      var b = document.getElementById(btnId), p = document.getElementById(panelId);
+      if (!b || !p) return;
+      b.addEventListener("click", function(){
+        var open = p.classList.toggle("open");
+        b.classList.toggle("on", open);
+        b.setAttribute("aria-pressed", open ? "true" : "false");
+      });
+    }
+    wireSheet("btnCharts", "chartsPanel");
+    wireSheet("btnAbout", "epiPanel");
+    var closers = document.querySelectorAll(".sheetClose");
+    for (var ci = 0; ci < closers.length; ci++){
+      closers[ci].addEventListener("click", function(){
+        var t = document.getElementById(this.getAttribute("data-for"));
+        if (t) t.click();
+      });
+    }
+
+    document.getElementById("factLine").innerHTML =
+      nodes.length + " nodes · " + hexEdges.length + " hex bonds · " + q7Edges.length + " overlay bonds<br/>" +
+      "fixed-step integrator · no data leaves this page";
+
+    /* ============================================================
+       Main loop — fixed-step sim, DPR-capped, sleeps when hidden
+       ============================================================ */
+    var fpsEl = document.getElementById("fpsVal");
+    var lgAmp = document.getElementById("lgAmp"), lgR = document.getElementById("lgR"), lgE = document.getElementById("lgE");
+    var rafId = null, lastTs = 0, acc = 0, fpsEMA = 60, statTimer = 0;
+
+    function frame(ts){
+      rafId = requestAnimationFrame(frame);
+      if (!lastTs) lastTs = ts;
+      var dtms = ts - lastTs; lastTs = ts;
+      if (dtms > 0) fpsEMA += ((1000 / Math.max(dtms, 1)) - fpsEMA) * 0.05;
+
+      if (running){
+        if (autoOn){ phi += Math.min(dtms, 50) / 1000 * 0.22; drawDial(); phiReadout(); }
+        acc += Math.min(dtms, 100);
+        var steps = 0;
+        while (acc >= 16.7 && steps < 4){ stepSim(); acc -= 16.7; steps++; }
+        if (steps === 4) acc = 0;
+        computeMetrics();
+        computeCurrents();
+        pushHist(ts);
+        draw();
+        if (!reduced) drawTracers();
+        sndUpdate(ts);
+      }
+      if (ts - statTimer > 200){
+        statTimer = ts;
+        fpsEl.textContent = Math.round(fpsEMA);
+        lgAmp.textContent = metAmp.toFixed(2);
+        lgR.textContent = Math.round(metR * 100) + "%";
+        lgE.textContent = metE.toFixed(2);
+        drawChart();
+      }
+    }
+    function startLoop(){ if (rafId === null){ lastTs = 0; rafId = requestAnimationFrame(frame); } }
+    function stopLoop(){ if (rafId !== null){ cancelAnimationFrame(rafId); rafId = null; } }
+    document.addEventListener("visibilitychange", function(){
+      if (document.hidden){
+        stopLoop();
+        if (AC && AC.state === "running") AC.suspend();
+      } else {
+        startLoop();
+        if (AC && sndOn && AC.state === "suspended") AC.resume();
+      }
+    });
+    computeMetrics(); computeCurrents();
+    startLoop();
+    </script>
+  </body>
+</html>
+
