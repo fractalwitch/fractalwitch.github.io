@@ -139,6 +139,17 @@ if (!savedRun) tut.play();
 - Record a real gesture with `tut.recorder` (arm, play the move, copy the
   JSON) when a drawn one looks robotic.
 - A saved run in progress skips the tutorial and resumes.
+- Keep the caption off the game's own top HUD with `capTop` (px, a CSS
+  length, or a function that returns px) and `plate: true` (dark plates
+  behind the caption and TAP TO START so they read over busy art).
+  `tapBottom` lifts TAP TO START above bottom controls.
+- Each named take is computed once per loop. A take that aims at
+  something live (the nearest alien, the moth's heading) needs its own
+  name for each use.
+- Keep the demo on screen: aim gestures from where things are now, and
+  make the demo player safe (no deaths) when a stray move would end it.
+- Call `tut.step(dt)` only when the game is not paused, so the finger
+  freezes with it.
 
 **By hand:** fresh load on a phone: the demo plays, the captions are
 readable over the art, one tap starts round 1 with full lives, and **?**
