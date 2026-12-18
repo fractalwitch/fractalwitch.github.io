@@ -120,6 +120,7 @@
       '.gt-help.gt-float{position:fixed;right:calc(12px + env(safe-area-inset-right,0px));bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:2147482001}',
       '.gt-plate .gt-cap{background:rgba(16,8,23,.66);border-radius:16px;padding:6px 12px;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}',
       '.gt-plate .gt-h{display:inline-block;background:rgba(16,8,23,.66);border-radius:999px;padding:6px 12px}',
+      '.gt-tap.gt-plate span{display:inline-block;background:rgba(16,8,23,.66);border-radius:999px;padding:8px 16px}',
       '.gt-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}'
     ].join('\n');
     (document.head || html).appendChild(st);
@@ -172,14 +173,14 @@
     head.innerHTML = '<div class="gt-h"></div><div class="gt-cap"></div>';
     head.firstChild.textContent = o.title || '✧ HOW TO PLAY ✧';
     var cap = head.lastChild;
-    if (o.plate) head.classList.add('gt-plate');
     function placeHead() {
       var ct = o.capTop; if (ct == null) return;
       var v = typeof ct === 'function' ? ct() : ct;
       if (typeof v === 'number') v = isFinite(v) ? Math.round(v) + 'px' : '';
       if (head.style.top !== v) head.style.top = v;
     }
-    var tap = document.createElement('div'); tap.className = 'gt-tap'; tap.textContent = o.tapText || 'TAP TO START';
+    var tap = document.createElement('div'); tap.className = 'gt-tap'; tap.appendChild(document.createElement('span')).textContent = o.tapText || 'TAP TO START';
+    if (o.plate) { head.classList.add('gt-plate'); tap.classList.add('gt-plate'); }
     layer.appendChild(cv); layer.appendChild(head); layer.appendChild(tap);
     var say = document.createElement('div'); say.className = 'gt-sr'; say.setAttribute('aria-live', 'polite');
     var ctx = cv.getContext('2d'), W = 0, H = 0, DPR = 1;

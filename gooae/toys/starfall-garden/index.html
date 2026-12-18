@@ -8,12 +8,13 @@
 <style>
 :root{--ink:#F4E9FF;--dim:#bfa8d6;--line:rgba(255,255,255,.14);--acc:#E8FF65}
 *{box-sizing:border-box}
-html,body{margin:0;background:#100817;color:var(--ink);font:14px/1.45 Syne,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+html,body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;margin:0;background:#100817;color:var(--ink);font:14px/1.45 Syne,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
 #stage{position:fixed;inset:0;overflow:hidden;touch-action:none;background:#100817}
 #gl,#ov{position:absolute;inset:0;width:100%;height:100%;display:block}
 #ov{pointer-events:none}
 .dev{display:none}
 html[data-mode=dev] .dev{display:block}
+html[data-mode=dev] [data-shell-panel]{-webkit-user-select:text;user-select:text}
 html[data-mode=dev] body{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
 html[data-mode=dev] #stage{position:relative;inset:auto;height:min(76vh,860px);border-radius:22px;flex:1 1 420px;min-width:300px}
 header.dev{padding:18px 20px 6px;max-width:1400px;margin:0 auto}
@@ -44,6 +45,8 @@ textarea{width:100%;height:150px;background:rgba(37,7,47,.75);color:#e6d6f5;bord
 </style>
 <link rel="stylesheet" href="/gooae/shell/gooae-shell.css">
 <script src="/gooae/shell/gooae-shell.js" data-toy="starfall-garden" data-dev="#devBtn" data-bar="#bar" data-panel="#bench" data-frame="full"></script>
+<script src="/gooae/shell/gooae-sound.js"></script>
+<script src="/gooae/shell/gooae-tutorial.js"></script>
 
 </head>
 <body>
@@ -985,7 +988,7 @@ function draw(){
 const stage=document.getElementById('stage'),sndBtn=document.getElementById('sndBtn'),devBtn=document.getElementById('devBtn');
 let holding=false,holdT=0,rainAcc=0,downW=null,downS=null,moved=false;
 const ptrs=new Map();let pinch=null;
-function wake(){if(!AC){initAudio();soundOn=true;setMix();sndBtn.setAttribute('aria-pressed','true');sndBtn.textContent='♪ ON'}else if(AC.state==='suspended')AC.resume()}
+function wake(){if(!AC){initAudio();soundOn=true;setMix();sndBtn.setAttribute('aria-pressed','true');sndBtn.textContent='♪ ON'}else if(AC.state==='suspended')AC.resume();if(window.GooSound)GooSound.unlock(AC)}
 function pick(w){let best=null,bd=.8;for(const p of plants)for(const b of p.blooms){if(b.burst>=0)continue;const d=Math.hypot(b.x-w[0],b.y-w[1]);if(d<bd){bd=d;best=[p,b]}}return best}
 function local(e){const r=cv.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top]}
 function setZoom(z,sx,sy){const before=toWorld(sx,sy);zoom=clamp(z,1,3.2);U=Math.max(19.0/CW,26/CH)/zoom;const after=toWorld(sx,sy);cam.x+=before[0]-after[0];cam.y+=before[1]-after[1];clampCam();camManual=T}
@@ -1010,7 +1013,7 @@ addEventListener('keydown',e=>{if(e.target.closest&&e.target.closest('input,text
   else if(e.key==='ArrowUp'||e.key==='ArrowDown'){cam.y+=(e.key==='ArrowUp'?2:-2);clampCam();camManual=T;e.preventDefault()}
   else if(e.key==='+'||e.key==='='||e.key==='-'){setZoom(zoom*(e.key==='-'?.8:1.25),CW/2,CH/2);e.preventDefault()}
   else if(e.key===' '||e.key==='Enter'){wake();idle=0;dropAt(aimX);e.preventDefault()}});
-sndBtn.onclick=e=>{e.stopPropagation();initAudio();if(AC.state==='suspended')AC.resume();soundOn=!soundOn;setMix();sndBtn.setAttribute('aria-pressed',soundOn);sndBtn.textContent=soundOn?'♪ ON':'♪ SOUND'};
+sndBtn.onclick=e=>{e.stopPropagation();initAudio();if(AC.state==='suspended')AC.resume();if(window.GooSound)GooSound.unlock(AC);soundOn=!soundOn;setMix();sndBtn.setAttribute('aria-pressed',soundOn);sndBtn.textContent=soundOn?'♪ ON':'♪ SOUND'};
 for(const b of [sndBtn,devBtn])b.addEventListener('pointerdown',e=>e.stopPropagation());
 
 /* ======================= dev bench ======================= */
@@ -1062,7 +1065,7 @@ zoom ${zoom.toFixed(2)}  lights ${ND}  frame ${ft.toFixed(1)} ms  scale ${scale.
 let last=performance.now(),ft=16;
 function frame(now){
   const dt=Math.min(.05,(now-last)/1000);last=now;ft=ft*.9+dt*1000*.1;
-  if(!paused)tick(dt);
+  if(!paused){if(tut)tut.step(dt);tick(dt)}
   resize();draw();hud();
   if(ft>30&&scale>.35)scale=Math.max(.35,scale*.95);else if(ft<19&&scale<.9)scale=Math.min(.9,scale*1.02);
   requestAnimationFrame(frame);
@@ -1076,6 +1079,49 @@ if(location.hash==='#dev')setMode('dev');
 if(glErr){const m=document.createElement('div');m.style.cssText='position:absolute;inset:auto 16px 45% 16px;text-align:center;color:#F4E9FF;font:14px ui-monospace,monospace';m.textContent='The garden shader could not start on this device: '+glErr;stage.appendChild(m)}
 window.__sg={EV,get maxDrift(){return maxDrift},tick,get drops(){return drops},get plants(){return plants},ledger,dropAt,get vapor(){return vapor},cloudTotal,
   sim(sec){for(let t=0;t<sec;t+=1/60){idle=10;tick(1/60)}}};
+
+/* ======================= how to play (GooTutorial) ======================= */
+// A ghost goo fingertip plays the real machine: the same tap, hold and
+// blossom-burst rules as a finger (ghostDown / ghostMove / ghostUp below).
+let tut=null;
+function ghostDown(x,y){const r=cv.getBoundingClientRect();const l=[x-r.left,y-r.top];idle=0;downS=l;downW=toWorld(l[0],l[1]);aimX=clamp(downW[0],-XL,XL);holding=true;holdT=0;moved=false}
+function ghostMove(x,y){if(!holding)return;const r=cv.getBoundingClientRect();aimX=clamp(toWorld(x-r.left,y-r.top)[0],-XL,XL);idle=0}
+function ghostUp(){if(!holding)return;holding=false;if(!moved&&holdT<.3){const hit=pick(downW);if(hit)burstBloom(hit[0],hit[1]);else dropAt(aimX)}}
+const scr=(u,v)=>{const r=cv.getBoundingClientRect();return {x:r.left+(u-cam.x)/U+CW/2,y:r.top+CH/2-(v-cam.y)/U}};
+let tutBloom=null;
+function findBloom(){   // an open blossom the finger can reach, clear of the caption
+  let best=null,bs=-1;const r=cv.getBoundingClientRect();
+  for(const p of plants)for(const b of p.blooms){if(b.burst>=0||b.open<.6)continue;const q=scr(b.x,b.y);
+    if(q.x<r.left+30||q.x>r.right-30||q.y<r.top+r.height*.3||q.y>r.bottom-110)continue;const sc=b.size*b.open;if(sc>bs){bs=sc;best=b}}
+  return best;
+}
+const qs0=new URLSearchParams(location.search);
+if(window.GooTutorial&&!qs0.has('still')&&!glErr){
+  tut=GooTutorial.create({
+    input:{down:ghostDown,move:ghostMove,up:ghostUp},
+    script:[
+      {cap:'Tap to drop a star from the cloud above your finger ✧'},
+      {move:()=>scr(-3.4,1.5),d:.9},
+      {down:true},{wait:.12},{up:true},
+      {wait:2.4},
+      {cap:'Hold still to make it rain'},
+      {move:()=>scr(3.6,0),d:.8},
+      {down:true},{wait:2.6},{up:true},
+      {wait:1.2},
+      {cap:'Tap a blossom to burst it into vapor',call:()=>{tutBloom=findBloom()}},
+      {move:()=>tutBloom?scr(tutBloom.x,tutBloom.y):scr(0,-6),d:1},
+      {down:true},{wait:.12},{up:true},
+      {wait:1.8},
+      {cap:'Where a star comes to rest it plants a seed, and the jungle grows ✧'},
+      {wait:3.4}
+    ],
+    plate:true,
+    unlock:()=>wake(),
+    start:()=>{idle=0}
+  });
+  tut.play();
+}
+if(window.GooSound)GooSound.watch(()=>AC);
 const qs=new URLSearchParams(location.search);
 if(qs.has('still')){
   scale=+qs.get('scale')||.6;strips=true;resize();if(qs.get('z'))zoom=+qs.get('z');if(qs.get('cy')){camManual=1e9;cam.y=+qs.get('cy');resize();clampCam()}
