@@ -9,12 +9,14 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Silkscreen&family=Cinzel+Decorative:wght@700&display=swap">
 <link rel="stylesheet" href="/gooae/shell/gooae-shell.css">
 <script src="/gooae/shell/gooae-shell.js" data-toy="geodesic-pool" data-dev="#devbtn" data-bar="#bar" data-panel="#bench, header, #rules" data-frame="full"></script>
+<script src="/gooae/shell/gooae-sound.js"></script>
+<script src="/gooae/shell/gooae-tutorial.js"></script>
 
 <style>
 :root{--goo-void:#100817;--goo-abyss:#25072F;--goo-purple:#7200C9;--goo-neon:#B000FF;--goo-magenta:#F000A8;--goo-pink:#FF4BBF;--goo-cyan:#25D9FF;--goo-toxic:#00F0C8;--goo-lime:#E8FF65;--goo-gold:#FFCB37;--goo-fae:#D9A5FF;--goo-milk:#F4E9FF;
   --goo-rainbow:linear-gradient(120deg,#F000A8,#B000FF,#25D9FF,#00F0C8,#E8FF65,#FFCB37,#FF4BBF)}
 *{box-sizing:border-box}
-html,body{margin:0;background:var(--goo-void);color:var(--goo-milk);font:15px/1.45 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-text-size-adjust:100%;overscroll-behavior:none}
+html,body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;margin:0;background:var(--goo-void);color:var(--goo-milk);font:15px/1.45 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-text-size-adjust:100%;overscroll-behavior:none}
 #stage{position:fixed;inset:0;overflow:hidden;touch-action:none;background:radial-gradient(ellipse at 20% 10%,rgba(114,0,201,.45),transparent 55%),radial-gradient(ellipse at 85% 85%,rgba(240,0,168,.32),transparent 50%),linear-gradient(180deg,var(--goo-abyss),var(--goo-void))}
 #cv{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
 /* the game's own bottom bar: players, turn, opponent and warp style */
@@ -867,7 +869,7 @@ function drawReplay(dt){
 
 // ---------------- sound: plinks, boings, slurps, bloops, warps (starts on your first touch) ----------------
 const AU = { ctx: null };
-function audioStart(){ if (!P.sound) return; if (AU.ctx){ if (AU.ctx.state === 'suspended') AU.ctx.resume(); return; } try { const C = new (window.AudioContext || window.webkitAudioContext)(); AU.ctx = C; AU.m = C.createGain(); AU.m.gain.value = 0.22; const cp = C.createDynamicsCompressor(); AU.m.connect(cp); cp.connect(C.destination); } catch (e) {} }
+function audioStart(){ if (!P.sound) return; if (AU.ctx){ if (AU.ctx.state === 'suspended') AU.ctx.resume(); if (window.GooSound) GooSound.unlock(AU.ctx); return; } try { const C = new (window.AudioContext || window.webkitAudioContext)(); AU.ctx = C; AU.m = C.createGain(); AU.m.gain.value = 0.22; const cp = C.createDynamicsCompressor(); AU.m.connect(cp); cp.connect(C.destination); } catch (e) {} if (window.GooSound) GooSound.unlock(AU.ctx); }
 function tone(f0, f1, dur, g, type, delay){ const C = AU.ctx; if (!C || !P.sound) return; const t = C.currentTime + (delay || 0), o = C.createOscillator(), a = C.createGain(); o.type = type || 'sine'; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur); a.gain.setValueAtTime(0.0001, t); a.gain.exponentialRampToValueAtTime(g, t + 0.01); a.gain.exponentialRampToValueAtTime(0.0001, t + dur); o.connect(a); a.connect(AU.m); o.start(t); o.stop(t + dur + 0.05); }
 function noise(dur, f, g){ const C = AU.ctx; if (!C || !P.sound) return; const n = C.createBufferSource(), b = C.createBuffer(1, C.sampleRate * dur, C.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length); n.buffer = b; const bp = C.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = f; bp.Q.value = 2; const a = C.createGain(); a.gain.value = g; n.connect(bp); bp.connect(a); a.connect(AU.m); n.start(); }
 const SFX = {
@@ -945,15 +947,20 @@ let drag = null;
 cv.addEventListener('pointerdown', e => {
   audioStart();
   try { cv.setPointerCapture(e.pointerId); } catch (_) {}
+  pDown(e.clientX, e.clientY);
+});
+// one input path for a real finger and the tutorial's ghost finger
+function pDown(cx_, cy_){
   if (G.state !== 'aim' || curAI() || replay) return;
-  const r = cv.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top, cb = G.T.cue();
+  const r = cv.getBoundingClientRect(), px = cx_ - r.left, py = cy_ - r.top, cb = G.T.cue();
   const cx = sx(cb.x, cb.y), cy = sy(cb.x, cb.y);
   if (G.inHand && Math.hypot(px - cx, py - cy) < Math.max(28, P.ballR * S * 3)){ placing = true; drag = { px, py }; return; }
   drag = { px, py }; aim.active = false; aim.kb = false;
-});
-cv.addEventListener('pointermove', e => {
+}
+cv.addEventListener('pointermove', e => pMove(e.clientX, e.clientY));
+function pMove(cx_, cy_){
   if (!drag) return;
-  const r = cv.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top;
+  const r = cv.getBoundingClientRect(), px = cx_ - r.left, py = cy_ - r.top;
   if (placing){ const [x, y] = toWorld(px, py); G.moveCue(x, y); return; }
   const dx = drag.px - px, dy = drag.py - py, L = Math.hypot(dx, dy);
   if (L < 8) { aim.active = false; return; }
@@ -961,7 +968,7 @@ cv.addEventListener('pointermove', e => {
   // the pull is a screen vector; turn it into a world direction
   const wx = portrait ? -dy : dx, wy = portrait ? -dx : -dy;
   aim.ang = Math.atan2(wy, wx); aim.power = clamp(L / (0.42 * Math.min(W, H)), 0, 1) * P.maxPower;
-});
+}
 const up = e => {
   if (!drag) return;
   if (placing){ placing = false; drag = null; return; }
@@ -992,7 +999,7 @@ function frame(now){
   const dtR = Math.min(0.05, (now - last) / 1000); last = now; acc += dtR;
   if (acc < 1 / 61) return;
   const dt = Math.min(acc, 0.05); acc = 0;
-  if (!paused) tick(dt);
+  if (!paused){ if (tut) tut.step(dt); tick(dt); }
   draw(dt);
 }
 function tick(dt){
@@ -1060,7 +1067,42 @@ devb.onclick = () => { const dev = html.dataset.mode !== 'dev'; html.dataset.mod
 window.addEventListener('resize', () => setTimeout(resize, 120));
 const q = new URLSearchParams(location.search);
 if (q.get('dev') || location.hash === '#dev'){ html.dataset.mode = 'dev'; devb.setAttribute('aria-pressed', 'true'); }
+
+// ---------------- how to play (GooTutorial) ----------------
+// A ghost goo fingertip plays a real break through pDown / pMove / up.
+// The tutorial match is thrown away: tapping starts a fresh one.
+let tut = null;
+const scr = (u, v) => { const r = cv.getBoundingClientRect(); return { x: r.left + sx(u, v), y: r.top + sy(u, v) }; };
+function shotDir(){ const cb = G.T.cue(); const a = Math.atan2(-cb.y, 0.62 - cb.x); return [Math.cos(a), Math.sin(a)]; }
+if (window.GooTutorial && !q.has('still')){
+  tut = GooTutorial.create({
+    input: { down: (x, y) => pDown(x, y), move: (x, y) => pMove(x, y), up: () => up() },
+    scenes: { brk: () => { demo = false; newMatch(); } },
+    takes: { pull: () => {           // press behind the cue ball, pull straight back, in world units
+      const cb = G.T.cue(), d = shotDir(), a = 0.17, b = 0.17 + 0.42;
+      return { dur: 1.1, pts: [[0, cb.x - d[0] * a, cb.y - d[1] * a], [0.25, cb.x - d[0] * (a + 0.05), cb.y - d[1] * (a + 0.05)], [1.1, cb.x - d[0] * b, cb.y - d[1] * b]] };
+    } },
+    frame: { to: (x, y) => { const r = cv.getBoundingClientRect(); return toWorld(x - r.left, y - r.top); }, from: scr },
+    script: [
+      { scene: 'brk' },
+      { cap: 'Press anywhere and pull back, like a slingshot ✧' },
+      { move: () => tut.takeStart('pull'), d: 0.9 },
+      { down: true }, { take: 'pull' }, { wait: 0.5 },
+      { cap: 'Let go and the cue flies the other way' },
+      { wait: 0.5 }, { up: true },
+      { until: () => G.state !== 'rolling', max: 7 },
+      { cap: 'Sink your set into the hungry black holes. The 8 goes last ✧' },
+      { wait: 3.4 }
+    ],
+    plate: true,
+    tapBottom: 'calc(66px + env(safe-area-inset-bottom,0px))',
+    unlock: () => audioStart(),
+    start: () => { demo = false; newMatch(); }
+  });
+}
+if (window.GooSound) GooSound.watch(() => AU.ctx);
 newMatch(); buildUI(); resize();
+if (tut) tut.play();
 requestAnimationFrame(frame);
 
 }

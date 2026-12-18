@@ -35,7 +35,9 @@
        },
        capTop: () => 200,               // optional: where the caption sits (px,
                                         // a CSS length, or a function giving px)
-       plate: true,                     // optional: dark plate behind the caption
+       plate: true,                     // optional: dark plates behind the caption
+                                        // and TAP TO START
+       tapBottom: 70,                   // optional: lift TAP TO START over a bottom HUD
        script: [                        // plain data, one beat per line
          { scene: 'cage' },
          { cap: 'Draw ONE closed loop around the glowing gate.' },
@@ -79,6 +81,9 @@
   if (window.GooTutorial) return;
 
   var TAU = Math.PI * 2;
+  // the finger has its own small canvas that moves with it, so a frame repaints
+  // a fingertip, not the whole screen (cheap on phones, and under glass pills)
+  var FW = 140, FH = 170, FX = 40, FY = 38;
   var clamp = function (x, a, b) { return x < a ? a : x > b ? b : x; };
   var lerp = function (a, b, t) { return a + (b - a) * t; };
   var ease = function (u) { return u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2; };
@@ -98,7 +103,7 @@
     st.id = 'gt-css';
     st.textContent = [
       '.gt-layer{position:fixed;inset:0;z-index:2147482000;pointer-events:none}',
-      '.gt-cv{position:absolute;inset:0;width:100%;height:100%;display:none}',
+      '.gt-cv{position:absolute;left:0;top:0;width:'+FW+'px;height:'+FH+'px;display:none;will-change:transform}',
       'html.gt-on .gt-cv{display:block}',
       '.gt-head,.gt-tap{position:absolute;left:0;right:0;text-align:center;padding:0 20px;display:none}',
       'html.gt-on .gt-head,html.gt-on .gt-tap{display:block}',
@@ -181,13 +186,14 @@
     }
     var tap = document.createElement('div'); tap.className = 'gt-tap'; tap.appendChild(document.createElement('span')).textContent = o.tapText || 'TAP TO START';
     if (o.plate) { head.classList.add('gt-plate'); tap.classList.add('gt-plate'); }
+    if (o.tapBottom != null) tap.style.bottom = typeof o.tapBottom === 'number' ? o.tapBottom + 'px' : o.tapBottom;
     layer.appendChild(cv); layer.appendChild(head); layer.appendChild(tap);
     var say = document.createElement('div'); say.className = 'gt-sr'; say.setAttribute('aria-live', 'polite');
     var ctx = cv.getContext('2d'), W = 0, H = 0, DPR = 1;
     function mount() { if (!layer.parentNode) { document.body.appendChild(layer); document.body.appendChild(say); resize(); } }
     function resize() {
       DPR = Math.min(2, window.devicePixelRatio || 1); W = innerWidth; H = innerHeight;
-      cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR); ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+      cv.width = Math.round(FW * DPR); cv.height = Math.round(FH * DPR); ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
     }
     addEventListener('resize', function () { if (layer.parentNode) resize(); if (T.on) { placeHead(); if (o.onResize) o.onResize(); } });
 
@@ -254,9 +260,12 @@
       }
       draw();
     }
+    var local = { x: FX, y: FY, vis: 0, press: 0 };
     function draw() {
-      ctx.clearRect(0, 0, W, H);
-      drawFinger(ctx, ghost, reducedMotion(), T.now);
+      ctx.clearRect(0, 0, FW, FH);
+      local.vis = ghost.vis; local.press = ghost.press;
+      drawFinger(ctx, local, reducedMotion(), T.now);
+      cv.style.transform = 'translate3d(' + (ghost.x - FX).toFixed(1) + 'px,' + (ghost.y - FY).toFixed(1) + 'px,0)';
     }
     function loop(ts) {
       if (!T.on) return;
@@ -280,7 +289,7 @@
       if (!T.on) return;
       T.on = false; cancelAnimationFrame(T.raf);
       if (ghost.down && input.up) input.up(ghost.x, ghost.y);
-      ghost.down = false; ctx.clearRect(0, 0, W, H);
+      ghost.down = false; ctx.clearRect(0, 0, FW, FH);
       html.classList.remove('gt-on');
       if (o.onStop) o.onStop();
       if (!silent) { /* nothing else; start() decides what happens next */ }
