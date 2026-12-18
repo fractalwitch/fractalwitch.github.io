@@ -1,5 +1,7 @@
 <!doctype html><html><head><meta charset=utf8><link rel="stylesheet" href="/gooae/shell/gooae-shell.css">
 <script src="/gooae/shell/gooae-shell.js" data-toy="multiverse" data-dev="#devBtn" data-bar=".devbar" data-panel="header, .bench, .anatomy" data-frame="full"></script>
+<script src="/gooae/shell/gooae-sound.js"></script>
+<script src="/gooae/shell/gooae-tutorial.js"></script>
 <meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <title>GOOAE Multiverse</title>
 <meta name="claude:viewport-fit-sides" content="cover">
@@ -14,7 +16,8 @@
   --pixel:"Silkscreen", ui-monospace, monospace;
   color-scheme:dark;
 }
-html,body{height:100%}
+html,body{height:100%;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+html[data-mode=dev] [data-shell-panel]{-webkit-user-select:text;user-select:text}
 *,*::before,*::after{box-sizing:border-box}
 body{background:var(--bg);color:var(--fg);font:13px/1.5 var(--mono);
   padding-left:max(16px, env(safe-area-inset-left, 0px));padding-right:max(16px, env(safe-area-inset-right, 0px));padding-block:16px}
@@ -269,6 +272,8 @@ function spectral(u){ return `hsl(${Math.round(u * 300)},100%,62%)`; }
 // ================= audio (synth, starts on first touch) =================
 let AC = null, soundOn = true;
 function ac(){ if (!soundOn) return null; if (!AC){ try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch { AC = null; } } if (AC && AC.state === 'suspended') AC.resume().catch(() => {}); return AC; }
+// iPhone: inside every tap, wake the context past the silent switch
+if (window.GooSound) GooSound.watch(() => ac());
 function tone(f, dur, type = 'square', vol = 0.06, slide = 0, delay = 0){
   const a = ac(); if (!a) return; const t0 = a.currentTime + delay, o = a.createOscillator(), g = a.createGain();
   o.type = type; o.frequency.setValueAtTime(f, t0); if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, f * slide), t0 + dur);
@@ -1508,12 +1513,14 @@ function enterNextLoop(){
 // ---------- input ----------
 let ptr = null; const ptrs = new Map();
 const pos = (e) => { const r = stage.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top, t: performance.now(), id: e.pointerId }; };
-stage.addEventListener('pointerdown', (e) => {
+const onDown = (e) => {
   if (e.target.closest('button')) return;
-  const p = pos(e); lastP = p; try { stage.setPointerCapture(e.pointerId); } catch {} ptrs.set(p.id, p); ptr = { id: p.id, last: p, vx: 0, vy: 0 }; ac();
+  const p = pos(e); lastP = p; try { stage.setPointerCapture(e.pointerId); } catch {} ptrs.set(p.id, p); ptr = { id: p.id, last: p, vx: 0, vy: 0 };
+  if (e.isTrusted && window.GooSound) GooSound.unlock(ac()); else ac();
   if (G.mode === 'attract'){ startRun(); return; }
   if (G.mode === 'play' && game.down) game.down(gs, p);
-});
+};
+stage.addEventListener('pointerdown', onDown);
 stage.addEventListener('pointermove', (e) => {
   const p = pos(e); if (!ptrs.has(p.id)) return; ptrs.set(p.id, p);
   if (G.mode === 'play' && game.multi){ if (game.move) game.move(gs, p); return; }
@@ -1540,6 +1547,7 @@ bigBtn.onclick = () => {
 let prev = performance.now();
 function frame(now){
   const dt = Math.min((now - prev) / 1000, 0.05); prev = now; T += dt; G.t += dt;
+  if (tut) tut.step(dt);
   if (flip){ flip.t += dt; if (G.mode === 'intro') G.t = Math.min(G.t, 0.3); if (flip.t > 0.95) flip = null; }
   if (game){
     if (G.mode === 'intro' && !flip && G.t > 1.6){ G.mode = 'play'; G.t = 0; if (game.multi && game.down) for (const p of ptrs.values()) game.down(gs, p); }
@@ -1707,6 +1715,41 @@ new ResizeObserver(resize).observe(stage);
 resize(); renderDeck();
 MINIS = Array.from({ length: 6 }, (_, i) => printMini(1000 + i * 77));
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { textCache.clear(); MINIS = Array.from({ length: 6 }, (_, i) => printMini(1000 + i * 77)); });
+// ---------- how to play (GooTutorial) ----------
+// A ghost goo fingertip plays one practice reality, Venus Touch, through the
+// real stage handlers: it reads the card, then taps the heart of the garden.
+// The practice round is thrown away: tapping starts a real run.
+const GHOST = -7;
+const ghostEv = (x, y) => ({ clientX: x, clientY: y, pointerId: GHOST, target: stage, isTrusted: false });
+function heartOf(){   // the node whose wave reaches every petal soonest
+  if (!gs.nodes) return { x: W / 2, y: H / 2 };
+  let bi = 0, be = Infinity;
+  for (let i = 0; i < gs.nodes.length; i++){ const D = gs.dij(i); let e = 0; for (const v of D) e = Math.max(e, v); if (e < be){ be = e; bi = i; } }
+  const r = stage.getBoundingClientRect(), q = gs.nodes[bi]; return { x: r.left + q.x, y: r.top + q.y };
+}
+let tut = null;
+if (window.GooTutorial && !new URLSearchParams(location.search).has('still')){
+  tut = GooTutorial.create({
+    input: { down: (x, y) => onDown(ghostEv(x, y)), move: () => {}, up: (x, y) => endPtr(ghostEv(x, y)) },
+    scenes: { venus: () => { lastP = null; startPractice(byId('venus')); } },
+    script: [
+      { scene: 'venus' },
+      { cap: 'Every reality is a tiny game. Its card tells you what to do ✧' },
+      { until: () => G.mode === 'play', max: 6 },
+      { cap: 'ONE TOUCH. Tap the heart, light every petal' },
+      { move: heartOf, d: 0.7 },
+      { down: true }, { wait: 0.1 }, { up: true },
+      { until: () => G.mode !== 'play', max: 6 },
+      { cap: 'Survive five realities a loop. Each loss melts a life ✧' },
+      { wait: 2.4 }
+    ],
+    surface: stage,
+    plate: true,
+    unlock: () => { if (window.GooSound) GooSound.unlock(ac()); },
+    start: () => { lastP = null; startRun(); }
+  });
+  if (tut) tut.play();
+}
 window.__mv = { G, GAMES, K, RUN, startRun, startPractice, enterNextLoop, tempo, ptrs, loadGame, newLoop, get gs(){ return gs; }, get game(){ return game; } };
 requestAnimationFrame(frame);
 })();
