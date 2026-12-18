@@ -9,10 +9,14 @@
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="/gooae/shell/gooae-shell.css">
 <script src="/gooae/shell/gooae-shell.js" data-toy="venus-bloom-globe" data-dev="#devBtn" data-bar="#bar" data-panel="#bench,#hud" data-frame="full"></script>
+<script src="/gooae/shell/gooae-tutorial.js"></script>
 <style>
 /* VOICE: a toy, no words until DEV. IDEA: a snowglobe terrarium of Venus. PICTURE: the globe itself, full screen.
    COLOUR: per world, from the relational roles. TYPE: shell pixel font + JetBrains Mono in the bench. LAYOUT: toy first; DEV = right bench / bottom sheet. */
-html,body{margin:0;height:100%;background:#0c0504;color:#f6e9dc;overflow:hidden;font:14px/1.5 "Syne",system-ui,sans-serif}
+html,body{margin:0;height:100%;background:#0c0504;color:#f6e9dc;overflow:hidden;font:14px/1.5 "Syne",system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+html[data-mode=dev] [data-shell-panel]{-webkit-user-select:text;user-select:text}
+html.gt-on #card{opacity:0}
+html.gp-up .gt-tap{bottom:calc(290px + env(safe-area-inset-bottom,0px))!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 #stage{position:fixed;left:0;top:0;width:100%;height:100%;display:block;touch-action:none;outline:none}
 .dev{display:none!important}
@@ -1062,19 +1066,21 @@ function rayHitBlob(cx,cy){if(!cam.vp)return null;const r=cv.getBoundingClientRe
  for(const b of BLOBS){const c=[b.x,b.y+bodyR(b),b.z],rr=bodyR(b)*1.5,oc=[a[0]-c[0],a[1]-c[1],a[2]-c[2]],bb=oc[0]*d[0]+oc[1]*d[1]+oc[2]*d[2],cc=oc[0]**2+oc[1]**2+oc[2]**2-rr*rr,disc=bb*bb-cc;
   if(disc<0)continue;const t=-bb-Math.sqrt(disc);if(t>0&&t<bt){bt=t;best={b,p:[a[0]+d[0]*t-c[0],a[1]+d[1]*t-c[1],a[2]+d[2]*t-c[2]]}}}
  return best}
-cv.addEventListener('pointerdown',e=>{cv.focus({preventScroll:true});try{cv.setPointerCapture(e.pointerId)}catch(_){}
+const cvDown=e=>{cv.focus({preventScroll:true});try{cv.setPointerCapture(e.pointerId)}catch(_){}
  ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY,x0:e.clientX,y0:e.clientY,t0:performance.now(),btn:e.button,shift:e.shiftKey});
  padTouched();cam.idle=0;
  if(ptrs.size===1&&e.button===0&&!e.shiftKey){stick={x0:e.clientX,y0:e.clientY,x:0,y:0,id:e.pointerId,t0:performance.now(),moved:false,held:false};stickEl.style.left=e.clientX+'px';stickEl.style.top=e.clientY+'px'}
  else{stick=null;stickEl.style.display='none'}
- if(ptrs.size===2){const [a,b]=[...ptrs.values()];pinch={d:Math.hypot(a.x-b.x,a.y-b.y),mx:(a.x+b.x)/2,my:(a.y+b.y)/2}}});
-cv.addEventListener('pointermove',e=>{const p=ptrs.get(e.pointerId);if(!p)return;const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;
+ if(ptrs.size===2){const [a,b]=[...ptrs.values()];pinch={d:Math.hypot(a.x-b.x,a.y-b.y),mx:(a.x+b.x)/2,my:(a.y+b.y)/2}}};
+cv.addEventListener('pointerdown',cvDown);
+const cvMove=e=>{const p=ptrs.get(e.pointerId);if(!p)return;const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;
  if(ptrs.size>=2&&pinch){const [a,b]=[...ptrs.values()],d=Math.hypot(a.x-b.x,a.y-b.y),mx=(a.x+b.x)/2,my=(a.y+b.y)/2;
   cam.gy-=(mx-pinch.mx)*.006;cam.gp=clamp(cam.gp+(my-pinch.my)*.005,-.05,1.35);R.camera.dist=clamp(R.camera.dist*pinch.d/Math.max(d,1),4,60);pinch={d,mx,my};return}
  if(stick&&stick.id===e.pointerId){let sx=(e.clientX-stick.x0)/55,sy=(e.clientY-stick.y0)/55;const m=Math.hypot(sx,sy);if(m>1){sx/=m;sy/=m}
   if(Math.hypot(e.clientX-stick.x0,e.clientY-stick.y0)>9&&!stick.held){stick.moved=true;stickEl.style.display='block';stickEl.firstChild.style.transform=`translate(${sx*38}px,${sy*38}px)`}
   stick.x=sx;stick.y=sy}
- else if(p.btn===2||p.shift){cam.gy-=dx*.006;cam.gp=clamp(cam.gp+dy*.005,-.05,1.35)}});
+ else if(p.btn===2||p.shift){cam.gy-=dx*.006;cam.gp=clamp(cam.gp+dy*.005,-.05,1.35)}};
+cv.addEventListener('pointermove',cvMove);
 function endPtr(e){const p=ptrs.get(e.pointerId);if(!p)return;ptrs.delete(e.pointerId);
  const moved=Math.hypot(p.x-p.x0,p.y-p.y0),dur=performance.now()-p.t0;let wasHeld=false;
  if(stick&&stick.id===e.pointerId){wasHeld=stick.held;stick=null;stickEl.style.display='none'}
@@ -1103,7 +1109,7 @@ const GP={x:0,y:0,cx:0,cy:0,on:false,prev:[]};
 const padEl=document.getElementById('goopad'),eyeEl=padEl.querySelector('.gp-eye'),irisEl=padEl.querySelector('.gp-iris'),lidEl=padEl.querySelector('.gp-lid'),breEl=padEl.querySelector('.gp-breathe'),bubEl=padEl.querySelector('.gp-bubbles'),breLab=breEl.querySelector('span');
 const buzz=ms=>{try{navigator.vibrate&&navigator.vibrate(ms)}catch(_){}};
 function savePad(){try{localStorage.setItem('gooae.goopad.v1',JSON.stringify({pin:PAD.pin,auto:PAD.auto,tilt:PAD.tilt}))}catch(_){}}
-function showPad(on){padEl.classList.toggle('gp-away',!on)}
+function showPad(on){padEl.classList.toggle('gp-away',!on);document.documentElement.classList.toggle('gp-up',!!on)}
 function padTouched(){PAD.touchT=performance.now();showPad(true);if(!PAD.auto){auto.on=false;auto.idle=0}cam.idle=0}
 function padFit(){const k=Math.min(1.1,(Math.min(innerWidth,720)-10)/380);padEl.style.setProperty('--k',Math.max(.6,k).toFixed(3))}
 addEventListener('resize',padFit);padFit();
@@ -1271,7 +1277,7 @@ function drawWorldBits(pal){
   solid(MESH.heart,M4.trs([h.x,h.y+1.15+.12*Math.sin(time*1.7),h.z],time*.8,1,1,1),col,.2+aw*1.6)}
 }
 function frame(now){
- const dtr=Math.min(.05,(now-last)/1000);last=now;const dt=TEST&&QS.has('fixed')?1/60:dtr;time+=dt*(reduced?.45:1);frameN++;
+ const dtr=Math.min(.05,(now-last)/1000);last=now;if(tut)tut.step(dtr);const dt=TEST&&QS.has('fixed')?1/60:dtr;time+=dt*(reduced?.45:1);frameN++;
  ema+=(dtr*1000-ema)*.05;govT+=dtr;if(!QS.has('scale')&&govT>.6){govT=0;if(ema>26&&scale>.5)scale=Math.max(.5,scale-.08);else if(ema<15&&scale<1)scale=Math.min(1,scale+.05)}
  if(fadeDir){fade=clamp(fade+fadeDir*dtr/(fadeDir>0?.32:.55),0,1);if(fade>=1&&pendingLevel!==null){const L=pendingLevel;pendingLevel=null;loadLevel(L);fadeDir=-1}if(fade<=0&&fadeDir<0)fadeDir=0}
  wobBoost*=Math.exp(-dtr*1.6);
@@ -1378,6 +1384,45 @@ window.__vb={get R(){return R},BLOBS,SW,cam,stats,LIFE,get MECHS(){return MECHS}
  walkTo(x,z,sec){this.advance(sec||4,(me)=>{const dx=x-me.x,dz=z-me.z,d=Math.hypot(dx,dz);return d<.12?null:[dx/d*Math.min(1,d*2),dz/d*Math.min(1,d*2)]})}};
 {let start=QS.has('level')?+QS.get('level'):(QS.has('garden')?-1:Math.min(SAVE.cur||0,HAND.length+20));loadLevel(start)}
 if(QS.has('pad'))PAD.pin=true;if(PAD.pin)showPad(true);
+
+/* ════════════════ HOW TO PLAY (GooTutorial) ════════════════
+   A ghost goo fingertip walks your blob, holds to use its power and taps a
+   bubble on the goo controller to switch blobs, all through the real handlers,
+   in the level you are on. Tapping reloads that level fresh. */
+let tut=null,tutLv=0,ghostBtn=null;
+const GHOST=-7,gEv=(x,y,type)=>({pointerId:GHOST,clientX:x,clientY:y,button:0,shiftKey:false,type:type||'pointermove'});
+const tutAt=(fx,fy)=>({x:innerWidth*fx,y:innerHeight*fy});
+function ghostDown(x,y){const t=document.elementFromPoint(x,y);ghostBtn=t&&t.closest?t.closest('.gp-bubbles button'):null;
+ if(ghostBtn){ghostBtn.classList.add('down');padTouched();return}cvDown(gEv(x,y,'pointerdown'))}
+function ghostMove(x,y){if(!ghostBtn)cvMove(gEv(x,y))}
+function ghostUp(x,y){if(ghostBtn){const b=ghostBtn;ghostBtn=null;b.classList.remove('down');b.click();return}endPtr(gEv(x,y,'pointerup'))}
+function walkTake(){const c=tutAt(.5,.6),r=52,pts=[[0,c.x,c.y]];
+ for(let i=0;i<=40;i++){const f=i/40,a=-Math.PI/2+f*6.2832;pts.push([.3+f*2.4,c.x+Math.cos(a)*r,c.y+Math.sin(a)*r])}return {dur:2.7,pts}}
+function otherBubble(){const me=BLOBS[0];for(const el of bubEl.children)if(+el.dataset.uid!==me.uid){const r=el.getBoundingClientRect();if(r.width)return {x:r.left+r.width/2,y:r.top+r.height/2}}
+ return tutAt(.5,.6)}
+if(window.GooTutorial&&!QS.has('still')){
+ tut=GooTutorial.create({
+  input:{down:ghostDown,move:ghostMove,up:ghostUp},
+  scenes:{here:()=>{tutLv=LEVEL_I}},
+  takes:{walk:walkTake},
+  script:[
+   {scene:'here'},
+   {cap:'Drag anywhere to walk your goo blob ✧'},
+   {move:()=>tutAt(.5,.6),d:.8},
+   {down:true},{take:'walk'},{up:true},{wait:.4},
+   {cap:'Hold still to use its power'},
+   {down:true},{wait:1.8},{up:true},{wait:.6},
+   {cap:'Tap a bubble to become another blob, with its own power'},
+   {move:otherBubble,d:.8},
+   {down:true},{wait:.12},{up:true},{wait:1.6},
+   {cap:'Spin wheels, fill vessels and open the glass tubes until every blob is home ✧'},
+   {wait:3.4}
+  ],
+  plate:true,
+  start:()=>goLevel(tutLv)
+ });
+ tut.play();
+}
 requestAnimationFrame(frame);
 
 }
