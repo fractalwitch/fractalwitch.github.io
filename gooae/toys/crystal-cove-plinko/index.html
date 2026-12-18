@@ -8,12 +8,13 @@
 <style>
 :root{--ink:#F4E9FF;--dim:#bfa8d6;--line:rgba(255,255,255,.14);--acc:#E8FF65}
 *{box-sizing:border-box}
-html,body{margin:0;background:#100817;color:var(--ink);font:14px/1.45 Syne,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+html,body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;margin:0;background:#100817;color:var(--ink);font:14px/1.45 Syne,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
 #stage{position:fixed;inset:0;overflow:hidden;touch-action:none;background:#100817}
 #gl,#ov{position:absolute;inset:0;width:100%;height:100%;display:block}
 #ov{pointer-events:none}
 .dev{display:none}
 html[data-mode=dev] .dev{display:block}
+html[data-mode=dev] [data-shell-panel]{-webkit-user-select:text;user-select:text}
 html[data-mode=dev] body{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
 html[data-mode=dev] #stage{position:relative;inset:auto;height:min(76vh,860px);border-radius:22px;flex:1 1 420px;min-width:300px}
 header.dev{padding:18px 20px 6px;max-width:1400px;margin:0 auto}
@@ -44,6 +45,8 @@ textarea{width:100%;height:150px;background:rgba(37,7,47,.75);color:#e6d6f5;bord
 </style>
 <link rel="stylesheet" href="/gooae/shell/gooae-shell.css">
 <script src="/gooae/shell/gooae-shell.js" data-toy="crystal-cove-plinko" data-dev="#devBtn" data-bar="#bar" data-panel="#bench" data-frame="full"></script>
+<script src="/gooae/shell/gooae-sound.js"></script>
+<script src="/gooae/shell/gooae-tutorial.js"></script>
 
 </head>
 <body>
@@ -429,6 +432,7 @@ function mutateBoard(to){
 
 /* ================= orbs ================= */
 let balls=[], glitter=[], popups=[], ripples=[];
+let DEMO=false, demoLands=0;
 let glimmer=0, stateIx=0, cycles=0, moon=1, pulse=0, nextHue=rnd(), aimX=0, lastLand=[];
 const lamOf=h=>{h=((h%1)+1)%1;return h<.67?640-270*h:430+(h-.67)*600};
 function spawn(x,y,opts={}){
@@ -487,6 +491,7 @@ function pegHit(b,p,v,newBalls){
 }
 function fuse(b){squelch(1);popups.push({x:b.x,y:b.y,t:T,txt:'×'+b.mult,c:'#E8FF65'})}
 function land(b){
+  demoLands++;
   const si=slotOf(b.x);const S=SLOTS[si];
   ripples.push({x:b.x,t:T,hue:b.hue,amp:1});ripples=ripples.slice(-8);
   lastLand.push(si);lastLand=lastLand.slice(-200);
@@ -500,6 +505,7 @@ function land(b){
   else bell(R.bells.root*4,.45,pan,'bowl');
 }
 function addGlimmer(v,x){
+  if(DEMO)return;
   glimmer+=v;
   const target=STATES.reduce((a,s,i)=>glimmer>=s.at+cycles*RETURN_AT?i:a,0);
   if(target>stateIx){stateIx=target;stateUp()}
@@ -696,15 +702,18 @@ function overlay(){
 const stage=document.getElementById('stage');
 let holding=false,holdT=0,downAt=0,rainAcc=0,idle=0,downXY=null;
 const sndBtn=document.getElementById('sndBtn'),devBtn=document.getElementById('devBtn');
-function wake(){if(!AC){initAudio();soundOn=true;setMix();sndBtn.setAttribute('aria-pressed','true');sndBtn.textContent='♪ ON'}else if(AC.state==='suspended')AC.resume()}
-stage.addEventListener('pointerdown',e=>{wake();const r=cv.getBoundingClientRect();const w=toWorld(e.clientX-r.left,e.clientY-r.top);aimX=Math.max(-4.9,Math.min(4.9,w[0]));holding=true;holdT=0;downAt=performance.now();idle=0;downXY=[e.clientX,e.clientY];try{stage.setPointerCapture(e.pointerId)}catch(_){}});
-stage.addEventListener('pointermove',e=>{if(!holding)return;const r=cv.getBoundingClientRect();const w=toWorld(e.clientX-r.left,e.clientY-r.top);aimX=Math.max(-4.9,Math.min(4.9,w[0]));idle=0});
+function wake(){if(!AC){initAudio();soundOn=true;setMix();sndBtn.setAttribute('aria-pressed','true');sndBtn.textContent='♪ ON'}else if(AC.state==='suspended')AC.resume();if(window.GooSound)GooSound.unlock(AC)}
+function aimAt(x,y){const r=cv.getBoundingClientRect();const w=toWorld(x-r.left,y-r.top);aimX=Math.max(-4.9,Math.min(4.9,w[0]))}
+function inDown(x,y){aimAt(x,y);holding=true;holdT=0;downAt=performance.now();idle=0;downXY=[x,y]}
+function inMove(x,y){if(!holding)return;aimAt(x,y);idle=0}
+stage.addEventListener('pointerdown',e=>{wake();inDown(e.clientX,e.clientY);try{stage.setPointerCapture(e.pointerId)}catch(_){}});
+stage.addEventListener('pointermove',e=>inMove(e.clientX,e.clientY));
 const release=()=>{if(!holding)return;holding=false;if(holdT<.35)drop(aimX)};
 stage.addEventListener('pointerup',release);stage.addEventListener('pointercancel',()=>{holding=false});
 addEventListener('keydown',e=>{if(e.target.closest&&e.target.closest('input,textarea,select'))return;
   if(e.key==='ArrowLeft'){aimX=Math.max(-4.9,aimX-.35);idle=0;e.preventDefault()}else if(e.key==='ArrowRight'){aimX=Math.min(4.9,aimX+.35);idle=0;e.preventDefault()}
   else if(e.key===' '||e.key==='Enter'){wake();drop(aimX);e.preventDefault()}});
-sndBtn.onclick=e=>{e.stopPropagation();initAudio();if(AC.state==='suspended')AC.resume();soundOn=!soundOn;setMix();sndBtn.setAttribute('aria-pressed',soundOn);sndBtn.textContent=soundOn?'♪ ON':'♪ SOUND'};
+sndBtn.onclick=e=>{e.stopPropagation();initAudio();if(AC.state==='suspended')AC.resume();if(window.GooSound)GooSound.unlock(AC);soundOn=!soundOn;setMix();sndBtn.setAttribute('aria-pressed',soundOn);sndBtn.textContent=soundOn?'♪ ON':'♪ SOUND'};
 sndBtn.addEventListener('pointerdown',e=>e.stopPropagation());devBtn.addEventListener('pointerdown',e=>e.stopPropagation());
 
 /* ================= loop ================= */
@@ -714,12 +723,12 @@ const DT=1/240;
 function tick(dt){
   T+=dt;idle+=dt;stateFlash*=Math.exp(-dt*2);
   if(holding){holdT+=dt;if(holdT>=.35){rainAcc+=dt;if(rainAcc>.22){rainAcc=0;drop(aimX)}}}
-  if(R.play.ghost&&idle>6){ghostAcc+=dt;aimX+=(4.3*Math.sin(T*.37)+.6*Math.sin(T*1.3)-aimX)*Math.min(1,dt*2);if(ghostAcc>1.7&&balls.length<5){ghostAcc=0;const b=spawn(aimX,SPAWN_Y);idle=6.01}}
+  if(R.play.ghost&&idle>6&&!DEMO){ghostAcc+=dt;aimX+=(4.3*Math.sin(T*.37)+.6*Math.sin(T*1.3)-aimX)*Math.min(1,dt*2);if(ghostAcc>1.7&&balls.length<5){ghostAcc=0;const b=spawn(aimX,SPAWN_Y);idle=6.01}}
   acc+=dt;let n=0;while(acc>=DT&&n<12){physics(DT);acc-=DT;n++}if(n===12)acc=0;
 }
 function frame(now){
   const dt=Math.min(.05,(now-last)/1000);last=now;ft=ft*.9+dt*1000*.1;
-  if(!paused)tick(dt);
+  if(!paused){if(tut)tut.step(dt);tick(dt)}
   resize();draw();
   if(ft>30&&scale>.3)scale=Math.max(.3,scale*.95);else if(ft<19&&scale<.9)scale=Math.min(.9,scale*1.02);
   hud();requestAnimationFrame(frame);
@@ -734,6 +743,50 @@ last 200 landings ${counts.join(' ')}
 frame ${ft.toFixed(1)} ms${glErr?'  GL error: '+glErr:''}   scale ${scale.toFixed(2)}${FLOAT?'':'  (no float targets)'}`;
 }
 if(window.GooShell){GooShell.onPause(()=>{paused=true});GooShell.onResume(()=>{paused=false;last=performance.now()})}
+
+
+/* ================= how to play (GooTutorial) ================= */
+// A ghost goo fingertip plays the real board through inDown / inMove / release.
+// DEMO keeps glimmer, states and the moon out of the real run.
+let tut=null,snap=null;const qs0=new URLSearchParams(location.search);
+function setField(i){layout=i;layFrom=i;morphT=1;pegs.forEach((p,k)=>{p.x=FIELDS[i][k][0];p.y=FIELDS[i][k][1];p.flash=0;p.bloom=0})}
+function clearBoard(){balls=[];glitter=[];popups=[];ripples=[];holding=false;aimX=0}
+const scr=(u,v)=>{const r=cv.getBoundingClientRect(),s=toScreen(u,v);return {x:r.left+s[0],y:r.top+s[1]}};
+const FY=-1.6;  // the finger works low on the board, under the caption; only x aims
+if(window.GooTutorial&&!qs0.has('still')){
+  tut=GooTutorial.create({
+    input:{down:(x,y)=>inDown(x,y),move:(x,y)=>inMove(x,y),up:()=>release()},
+    frame:{to:(x,y)=>{const r=cv.getBoundingClientRect();return toWorld(x-r.left,y-r.top)},from:scr},
+    scenes:{fresh:()=>{clearBoard();if(snap){moon=snap.moon;if(layout!==snap.layout)setField(snap.layout)}demoLands=0}},
+    takes:{rain:{dur:2.4,pts:[[0,2.6,0],[.6,1.4,.2],[1.4,-.6,-.1],[2.4,-2.8,.1]].map(p=>[p[0],p[1],p[2]+FY])}},
+    script:[
+      {scene:'fresh'},
+      {cap:'Tap anywhere to drop a goo orb there ✧'},
+      {move:()=>scr(-1.9,FY),d:.9},
+      {down:true},{wait:.12},{up:true},
+      {until:()=>demoLands>=1,max:5},
+      {cap:'Every slot it lands in pays glimmer: 333 · 5555 · 999'},
+      {wait:2.2},
+      {cap:'Hold and slide to rain a stream of orbs ✧'},
+      {move:()=>scr(2.6,FY),d:.8},
+      {down:true},{take:'rain'},{up:true},
+      {wait:1.2},
+      {cap:'Glimmer blooms the board through five states, and 5555 mutates the sacred field'},
+      {until:()=>balls.length===0,max:5},
+      {wait:1}
+    ],
+    busy:()=>true,
+    onStart:()=>{DEMO=true;snap={moon,layout};idle=0},
+    onStop:()=>{DEMO=false},
+    start:()=>{clearBoard();if(snap){moon=snap.moon;if(layout!==snap.layout)setField(snap.layout)}idle=0},
+    unlock:()=>wake(),
+    title:'✧ HOW TO PLAY ✧',
+    capTop:()=>scr(0,8.75).y,   // just under the lantern, over the top pegs
+    plate:true
+  });
+  tut.play();
+}
+if(window.GooSound)GooSound.watch(()=>AC);
 
 /* ================= dev bench ================= */
 const SCHEMA=[

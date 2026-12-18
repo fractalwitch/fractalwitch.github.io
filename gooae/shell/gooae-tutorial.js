@@ -33,6 +33,9 @@
          to:   (x, y) => [u, v],        // something on the board (a gate, a
          from: (u, v) => ({ x, y })     // ball) so they fit any screen
        },
+       capTop: () => 200,               // optional: where the caption sits (px,
+                                        // a CSS length, or a function giving px)
+       plate: true,                     // optional: dark plate behind the caption
        script: [                        // plain data, one beat per line
          { scene: 'cage' },
          { cap: 'Draw ONE closed loop around the glowing gate.' },
@@ -95,7 +98,8 @@
     st.id = 'gt-css';
     st.textContent = [
       '.gt-layer{position:fixed;inset:0;z-index:2147482000;pointer-events:none}',
-      '.gt-cv{position:absolute;inset:0;width:100%;height:100%}',
+      '.gt-cv{position:absolute;inset:0;width:100%;height:100%;display:none}',
+      'html.gt-on .gt-cv{display:block}',
       '.gt-head,.gt-tap{position:absolute;left:0;right:0;text-align:center;padding:0 20px;display:none}',
       'html.gt-on .gt-head,html.gt-on .gt-tap{display:block}',
       'html[data-gs-preview] .gt-head,html[data-gs-preview] .gt-tap{display:none!important}',
@@ -114,6 +118,8 @@
       '  backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}',
       '.gt-help:focus-visible{outline:3px solid #E8FF65;outline-offset:3px}',
       '.gt-help.gt-float{position:fixed;right:calc(12px + env(safe-area-inset-right,0px));bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:2147482001}',
+      '.gt-plate .gt-cap{background:rgba(16,8,23,.66);border-radius:16px;padding:6px 12px;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}',
+      '.gt-plate .gt-h{display:inline-block;background:rgba(16,8,23,.66);border-radius:999px;padding:6px 12px}',
       '.gt-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}'
     ].join('\n');
     (document.head || html).appendChild(st);
@@ -166,6 +172,13 @@
     head.innerHTML = '<div class="gt-h"></div><div class="gt-cap"></div>';
     head.firstChild.textContent = o.title || '✧ HOW TO PLAY ✧';
     var cap = head.lastChild;
+    if (o.plate) head.classList.add('gt-plate');
+    function placeHead() {
+      var ct = o.capTop; if (ct == null) return;
+      var v = typeof ct === 'function' ? ct() : ct;
+      if (typeof v === 'number') v = isFinite(v) ? Math.round(v) + 'px' : '';
+      if (head.style.top !== v) head.style.top = v;
+    }
     var tap = document.createElement('div'); tap.className = 'gt-tap'; tap.textContent = o.tapText || 'TAP TO START';
     layer.appendChild(cv); layer.appendChild(head); layer.appendChild(tap);
     var say = document.createElement('div'); say.className = 'gt-sr'; say.setAttribute('aria-live', 'polite');
@@ -175,7 +188,7 @@
       DPR = Math.min(2, window.devicePixelRatio || 1); W = innerWidth; H = innerHeight;
       cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR); ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
     }
-    addEventListener('resize', function () { if (layer.parentNode) resize(); if (T.on && o.onResize) o.onResize(); });
+    addEventListener('resize', function () { if (layer.parentNode) resize(); if (T.on) { placeHead(); if (o.onResize) o.onResize(); } });
 
     function caption(t) {
       cap.style.opacity = 0;
@@ -215,6 +228,7 @@
     function step(dt) {
       if (!T.on) return;
       T.now += dt;
+      if (typeof o.capTop === 'function') placeHead();   // follows the board as it lays out
       ghost.vis += (1 - ghost.vis) * Math.min(1, dt * 6);
       ghost.press += ((ghost.down ? 1 : 0) - ghost.press) * Math.min(1, dt * 14);
       var left = dt;
@@ -256,7 +270,7 @@
       if (T.on) stop(true);
       T.on = true; T.i = 0; T.opT = 0; T.begun = false; T.cache = {}; T.last = 0;
       ghost.down = false; ghost.press = 0; ghost.vis = 0; ghost.x = W * 0.62; ghost.y = H + 70;
-      html.classList.add('gt-on');
+      html.classList.add('gt-on'); placeHead();
       if (o.onStart) o.onStart();
       if (!isPreview) say.textContent = (o.title || 'How to play') + '. Tap anywhere to start.';
       if (o.autoStep) T.raf = requestAnimationFrame(loop);
