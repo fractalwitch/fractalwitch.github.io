@@ -9,12 +9,14 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Silkscreen&family=Cinzel+Decorative:wght@700&display=swap">
 <link rel="stylesheet" href="/gooae/shell/gooae-shell.css">
 <script src="/gooae/shell/gooae-shell.js" data-toy="singularity-arena" data-dev="#devbtn" data-bar="#bar" data-panel="#bench, header, #rules" data-frame="full"></script>
+<script src="/gooae/shell/gooae-sound.js"></script>
+<script src="/gooae/shell/gooae-tutorial.js"></script>
 
 <style>
 :root{--goo-void:#100817;--goo-abyss:#25072F;--goo-purple:#7200C9;--goo-neon:#B000FF;--goo-magenta:#F000A8;--goo-pink:#FF4BBF;--goo-cyan:#25D9FF;--goo-toxic:#00F0C8;--goo-lime:#E8FF65;--goo-gold:#FFCB37;--goo-fae:#D9A5FF;--goo-milk:#F4E9FF;
   --goo-rainbow:linear-gradient(120deg,#F000A8,#B000FF,#25D9FF,#00F0C8,#E8FF65,#FFCB37,#FF4BBF)}
 *{box-sizing:border-box}
-html,body{margin:0;background:var(--goo-void);color:var(--goo-milk);font:15px/1.45 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-text-size-adjust:100%;overscroll-behavior:none;-webkit-user-select:none;user-select:none}
+html,body{margin:0;background:var(--goo-void);color:var(--goo-milk);font:15px/1.45 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-text-size-adjust:100%;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 #stage{position:fixed;inset:0;overflow:hidden;touch-action:none;background:radial-gradient(ellipse at 20% 10%,rgba(114,0,201,.45),transparent 55%),radial-gradient(ellipse at 85% 85%,rgba(240,0,168,.32),transparent 50%),linear-gradient(180deg,var(--goo-abyss),var(--goo-void))}
 #cv{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none}
 #hud{position:absolute;left:50%;bottom:calc(10px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:6px;align-items:center;z-index:6;max-width:calc(100% - 20px)}
@@ -1004,7 +1006,7 @@ function readInputs(){
 
 // ---------------- sound ----------------
 const AU = { ctx: null };
-function audioStart(){ if (!P.sound) return; if (AU.ctx){ if (AU.ctx.state === 'suspended') AU.ctx.resume(); return; } try { const C = new (window.AudioContext || window.webkitAudioContext)(); AU.ctx = C; AU.m = C.createGain(); AU.m.gain.value = 0.2; const cp = C.createDynamicsCompressor(); AU.m.connect(cp); cp.connect(C.destination); } catch (e) {} }
+function audioStart(){ if (!P.sound) return; if (AU.ctx){ if (AU.ctx.state === 'suspended') AU.ctx.resume(); if (window.GooSound) GooSound.unlock(AU.ctx); return; } try { const C = new (window.AudioContext || window.webkitAudioContext)(); AU.ctx = C; AU.m = C.createGain(); AU.m.gain.value = 0.2; const cp = C.createDynamicsCompressor(); AU.m.connect(cp); cp.connect(C.destination); } catch (e) {} if (window.GooSound) GooSound.unlock(AU.ctx); }
 function tone(f0, f1, dur, g, type, delay){ const C = AU.ctx; if (!C || !P.sound) return; const t = C.currentTime + (delay || 0), o = C.createOscillator(), a = C.createGain(); o.type = type || 'sine'; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur); a.gain.setValueAtTime(0.0001, t); a.gain.exponentialRampToValueAtTime(g, t + 0.01); a.gain.exponentialRampToValueAtTime(0.0001, t + dur); o.connect(a); a.connect(AU.m); o.start(t); o.stop(t + dur + 0.05); }
 function noise(dur, f, g){ const C = AU.ctx; if (!C || !P.sound) return; const n = C.createBufferSource(), b = C.createBuffer(1, Math.max(1, C.sampleRate * dur | 0), C.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length); n.buffer = b; const bp = C.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = f; bp.Q.value = 2; const a = C.createGain(); a.gain.value = g; n.connect(bp); bp.connect(a); a.connect(AU.m); n.start(); }
 let sndT = {};
@@ -1067,7 +1069,7 @@ function frame(now){
   const dtR = Math.min(0.05, (now - last) / 1000); last = now; acc += dtR;
   if (acc < 1 / 61) return;
   const dt = Math.min(acc, 0.05); acc = 0;
-  if (!paused) tick(dt);
+  if (!paused){ if (tut) tut.step(dt); tick(dt); }
   draw(dt);
 }
 function tick(dt){
@@ -1149,7 +1151,56 @@ window.addEventListener('resize', () => setTimeout(resize, 120));
 new MutationObserver(() => requestAnimationFrame(resize)).observe(html, { attributes: true, attributeFilter: ['data-mode'] });
 const q = new URLSearchParams(location.search);
 if (q.get('dev') || location.hash === '#dev'){ html.dataset.mode = 'dev'; devb.setAttribute('aria-pressed', 'true'); }
+
+// ---------------- how to play (GooTutorial) ----------------
+// A ghost goo fingertip works the real touch sticks: it presses, drags and
+// lifts as one more pointer, so the ship flies, fires and charges for real.
+// The tutorial match is thrown away: tapping starts a fresh one.
+let tut = null;
+function gLocal(x, y){ const r = cv.getBoundingClientRect(); return [x - r.left, y - r.top]; }
+function ghostDown(x, y){ const [px, py] = gLocal(x, y), z = zoneOf(px, py); if (!z) return; sticks.set('ghost', { h: z.h, role: z.role, x0: px, y0: py, x: px, y: py, moved: false }); }
+function ghostMove(x, y){ const s = sticks.get('ghost'); if (!s) return; const [px, py] = gLocal(x, y); s.x = px; s.y = py; if (Math.hypot(px - s.x0, py - s.y0) > 10) s.moved = true; }
+function ghostUp(){ sticks.delete('ghost'); }
+const tutAt = (fx, fy) => { const r = cv.getBoundingClientRect(); return { x: r.left + r.width * fx, y: r.top + r.height * fy }; };
+function aimTake(){   // from the aim stick toward the nearest alien, 46 px out
+  const p = tutAt(0.75, 0.7), me = humans[0]; let d = [0, -1];
+  if (me){ let best = 9; for (const s of A.ships){ if (s === me || !s.alive) continue; const dx = s.x - me.x, dy = s.y - me.y, L = Math.hypot(dx, dy); if (L < best){ best = L; d = sdir(dx / L, dy / L); } } }
+  return GooTutorial.lineTake(p.x, p.y, p.x + d[0] * 46, p.y + d[1] * 46, 0.45);
+}
+function flyTake(){   // push the move stick out, then sweep it round once
+  const c = tutAt(0.25, 0.7), r = 48, pts = [[0, c.x, c.y]];
+  for (let i = 0; i <= 40; i++){ const f = i / 40, a = -Math.PI / 2 + f * 6.2832; pts.push([0.3 + f * 2.6, c.x + Math.cos(a) * r, c.y + Math.sin(a) * r]); }
+  return { dur: 2.9, pts };
+}
+if (window.GooTutorial && !q.has('still')){
+  tut = GooTutorial.create({
+    input: { down: ghostDown, move: ghostMove, up: ghostUp },
+    scenes: { match: () => newMatch() },
+    takes: { fly: flyTake, aim: aimTake },
+    script: [
+      { scene: 'match' },
+      { cap: 'Drag on the left half to fly your warp ship ✧' },
+      { move: () => tutAt(0.25, 0.7), d: 0.9 },
+      { down: true }, { take: 'fly' }, { up: true },
+      { cap: 'Tap on the right half to fire light' },
+      { move: () => tutAt(0.75, 0.7), d: 0.7 },
+      { down: true }, { wait: 0.08 }, { up: true }, { wait: 0.35 },
+      { down: true }, { wait: 0.08 }, { up: true }, { wait: 0.6 },
+      { cap: 'Hold to charge a warp bolt, and drag to aim it' },
+      { down: true }, { take: 'aim' }, { wait: 0.45 }, { up: true },
+      { wait: 0.9 },
+      { cap: 'Dodge the Mouths and melt the Void Aliens ✧' },
+      { wait: 3.2 }
+    ],
+    plate: true,
+    tapBottom: 'calc(104px + env(safe-area-inset-bottom,0px))',
+    unlock: () => audioStart(),
+    start: () => newMatch()
+  });
+}
+if (window.GooSound) GooSound.watch(() => AU.ctx);
 newMatch(); buildUI(); resize();
+if (tut) tut.play();
 requestAnimationFrame(frame);
 
 }
