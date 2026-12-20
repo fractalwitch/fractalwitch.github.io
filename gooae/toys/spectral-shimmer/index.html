@@ -2,6 +2,7 @@
 <script src="/gooae/shell/gooae-shell.js" data-toy="spectral-shimmer" data-dev="#devBtn" data-bar=".toolbar" data-panel=".dev" data-frame="device"></script>
 <meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <title>Spectral Shimmer</title>
+<meta name="claude:search" content="A light painting toy: drag, tap and hold to paint glowing spectral strokes, starbursts, scribbled halos, Lissajous figures, harmonograph spirals, lightning and spinning holograms on a fading long exposure. New tools pour swirling spark tides, grow rose-curve flowers, sprout glowing mycelium and bend light around gravity wells. The light can also be seen through a dichroic film sheet, on holographic foil, pressed up through a satin membrane, breathed into a remembering fog, translated live into a field of glowing glyphs, or folded down an infinity-mirror corridor, or drawn as ink on notebook paper. Also known as a light painting lab, sparkler or laser drawing toy.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -23,6 +24,9 @@ html { height: 100%; box-sizing: border-box; background: var(--void); }
 body { min-height: 100%; margin: 0; background: var(--void); color: var(--milk); font-family: var(--font-body); font-size: 16px; line-height: 1.5; }
 html[data-mode="toy"] body { height: 100%; overflow: hidden; }
 [hidden] { display: none !important; }
+/* GOOAE pre-launch: no page-text highlighting in toy view; dev panel stays selectable */
+html, body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+html[data-mode="dev"] .dev, html[data-mode="dev"] .anatomy, html[data-mode="dev"] [data-shell-panel], input, textarea, select { -webkit-user-select: text; user-select: text; }
 
 .stage { position: fixed; inset: 0; overflow: hidden; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; background: var(--void); }
 .stage canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block; }
@@ -30,6 +34,11 @@ html[data-mode="toy"] body { height: 100%; overflow: hidden; }
 #bloom { mix-blend-mode: screen; opacity: var(--bloom); pointer-events: none; }
 html[data-medium="ink"] #fx, html[data-medium="ink"] #bloom { mix-blend-mode: multiply; }
 #ui { pointer-events: none; }
+#mv, #mvgl { pointer-events: none; display: none; }
+#mv { mix-blend-mode: screen; }
+html[data-medium="film"] #mvgl, html[data-medium="film"] #mv, html[data-medium="foil"] #mvgl, html[data-medium="foil"] #mv, html[data-medium="membrane"] #mvgl, html[data-medium="membrane"] #mv, html[data-medium="glyph"] #mv, html[data-medium="vault"] #mv, html[data-medium="smoke"] #mv { display: block; }
+html[data-medium="film"] #fx, html[data-medium="foil"] #fx, html[data-medium="membrane"] #fx, html[data-medium="glyph"] #fx, html[data-medium="vault"] #fx { opacity: 0 !important; animation: none !important; }
+html[data-medium="film"] #bloom, html[data-medium="foil"] #bloom, html[data-medium="membrane"] #bloom, html[data-medium="vault"] #bloom { visibility: hidden; }
 .scan { position: absolute; inset: 0; pointer-events: none; opacity: var(--scan);
   background: repeating-linear-gradient(0deg, rgba(255,255,255,.06) 0 1px, transparent 1px 3px), radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,.55) 100%); }
 html[data-medium="ink"] .scan { display: none; }
@@ -97,13 +106,15 @@ textarea { width: 100%; min-height: 180px; resize: vertical; border-radius: 12px
 <div class="page">
   <header class="head dev">
     <h1>SPECTRAL SHIMMER · LIGHT PAINT LAB</h1>
-    <p>Every mark is a moving pen of light, and the ground is the exposure. Drag, tap and cast on the stage; pick a world, a tool, or Mutate. Double-tap the stage in toy mode to flip worlds.</p>
+    <p>Every mark is a moving pen of light, and the ground is the exposure. Drag, tap and cast on the stage; pick a world, a tool, or Mutate. Double-tap the stage in toy mode to flip worlds. Under Light, Medium can also show the exposure through a dichroic film, on holo foil, pressed through a membrane, as fog memory, as a living glyph field, or down a mirror-vault corridor. Four more tools (Tide, Bloom, Mycelium, Light Well) grow from other studies.</p>
   </header>
 
   <div class="stage" id="stage">
     <canvas id="bg" aria-hidden="true"></canvas>
     <canvas id="fx" aria-label="Light canvas. Drag to paint light. In dev mode, press Space on the stage to cast the current tool at the center." tabindex="0"></canvas>
     <canvas id="bloom" aria-hidden="true"></canvas>
+    <canvas id="mvgl" aria-hidden="true"></canvas>
+    <canvas id="mv" aria-hidden="true"></canvas>
     <canvas id="ui" aria-hidden="true"></canvas>
     <div class="scan" aria-hidden="true"></div>
     <div class="hud dev" id="hud" aria-hidden="true"></div>
@@ -119,6 +130,8 @@ textarea { width: 100%; min-height: 180px; resize: vertical; border-radius: 12px
       <div class="chips" role="radiogroup" aria-label="Tool" id="tools"></div>
       <div class="actions">
         <button type="button" class="btn" id="mutate">Mutate</button>
+        <button type="button" class="btn ghost" id="nudge">Nudge</button>
+        <button type="button" class="btn ghost" id="evolve" aria-pressed="false">Evolve</button>
         <button type="button" class="btn ghost" id="clear">Clear</button>
         <button type="button" class="btn ghost" id="cast">Cast at center</button>
       </div>
@@ -144,6 +157,8 @@ textarea { width: 100%; min-height: 180px; resize: vertical; border-radius: 12px
       <li><strong>White-hot core, spectral body.</strong> Each stroke is a soft wide glow, a coloured body and a thin white core. Hue comes from a colour law: distance travelled, angle, speed, a palette or one laser hue.</li>
       <li><strong>Dispersion.</strong> Two thin copies offset to either side, shifted down and up the spectrum, split every edge like light through a prism.</li>
       <li><strong>Sparkle.</strong> Glowing sprites twinkle on flung sparks and on needle tips; a bloom pass blurs the whole exposure back over itself.</li>
+      <li><strong>Display mediums.</strong> The pens always paint light onto the same film; a medium can change how that film is seen. <em>Dichroic film</em> (WebGL2) turns each pixel's colour into a spectrum, passes it through a thin-film band whose centre shifts with the sheet's angle (λc = λ0·√(1 − sin²θ/n²)), shows the transmitted complement, and casts the reflected band as a twin beside the stroke along the tilt; your finger tilts the sheet, and it undulates and swells where the light is. <em>Glyph field</em> samples the film into a cell grid, picks density-sorted glyphs that churn and stream, and tints them with the stroke's own colour. <em>Mirror vault</em> folds each frame into the last one a generation deeper, twisted, so strokes echo down a corridor of nested wall lines behind a glass shell. <em>Holo foil</em> gives the light thin-film interference colour by brightness and tilt, with facet glitter and a parallax lift. <em>Membrane</em> presses the light up into satin relief with slope colour, contour fringes and split ink showing through. <em>Fog memory</em> breathes each frame's light into a fog that rises and curls by alternating row and column shears, so strokes linger long after the exposure fades.</li>
+      <li><strong>Tools grown from other studies.</strong> <em>Tide</em> (tide-swarm): short-lived sparks ride a fixed trig current, lit by their speed; a held finger is a well that pulls them into an orbiting eye and keeps them alive, and lifting sprays them out. <em>Bloom</em> (relational-bloom): a curling stem with leaves, then a rose curve r = R·cos(kθ) and a counter-rotating inner rose. <em>Mycelium</em>: hyphae random-walk, taper and branch, and when one ends a pulse runs back along its path. <em>Light Well</em> (river-space): rays at constant speed turn toward each well at about 5200·m/r² rad/s, fall in at the horizon, and take a Doppler hue, blue-violet falling in and orange climbing out.</li>
     </ol>
     <h2>Seeds this lab grew from</h2>
     <div class="tw"><table>
@@ -195,7 +210,12 @@ function makeLightPaint(opt) {
     rayRate: 1, rayLen: 1, rayWidth: 1, rayShape: 'taper', anisotropy: 0.75, tail: 0,
     sparks: 1, gravity: 30, twinkle: 0.35,
     symmetry: 1, mirror: false, holoKind: 'cycle', autopilot: true,
-    lissaRatio: 'auto', lissaSpeed: 1, jag: 0.5, branch: 0.5, harmDamp: 0.22, harmDrift: 0.5
+    lissaRatio: 'auto', lissaSpeed: 1, jag: 0.5, branch: 0.5, harmDamp: 0.22, harmDrift: 0.5,
+    filmNm: 545, filmN: 1.75, filmTiles: 0.6, filmTilt: 0.8, filmRipple: 0.5,
+    glyphSet: 'sigil', glyphPx: 10, glyphFlow: -4, glyphFlicker: 8,
+    vaultDepth: 0.86, vaultZoom: 0.8, vaultSpiral: 1, vaultLines: 1, vaultPalette: 'violet',
+    tideCurrent: 1, mycoBranch: 0.5, wellMass: 1,
+    foilGlitter: 0.6, membraneHeight: 1, smokeRise: 1, smokeSwirl: 1, smokeMemory: 0.985
   };
   var P = Object.assign({}, DEF);
   var rays = [], sparks = [], rings = [], holos = [], comets = [], segs = [], lissas = [], bolts = [], harmos = [];
@@ -786,6 +806,10 @@ function makeLightPaint(opt) {
   };
 }
 /*ENGINE-END*/
+</script>
+<script src="medium-view.js"></script>
+<script src="extra-pens.js"></script>
+<script>
 
 (function () {
   'use strict';
@@ -794,8 +818,21 @@ function makeLightPaint(opt) {
   root.setAttribute('data-mode', 'toy'); root.setAttribute('data-medium', 'light');
   var LP = makeLightPaint({ bg: document.getElementById('bg'), fx: document.getElementById('fx'), bloom: document.getElementById('bloom'), ui: document.getElementById('ui'), still: still });
   var P = LP.P;
+  var MV = makeMediumView({ fx: document.getElementById('fx'), gl: document.getElementById('mvgl'), view: document.getElementById('mv'), still: still });
+  var XP = makeExtraPens({ fx: document.getElementById('fx'), P: LP.P, still: still });
+  // every pointer (real or ghost) reaches both the engine and the extra pens; a cast goes to whichever owns the tool
+  ['down', 'move', 'up'].forEach(function (k) { var f = LP[k]; LP[k] = function (id, x, y) { f(id, x, y); XP[k](id, x, y); }; });
+  (function () { var c = LP.cast; LP.cast = function (x, y) { if (XP.owns(LP.P.tool)) XP.cast(x, y); else c(x, y); }; })();
   function rand(a, b) { return a + Math.random() * (b - a); }
 
+  // A mutant Ælara found: GOOAE-palette Lissajous at 5:4, three-fold, through a 680 nm film of low index, tilted and undulating hard
+  var ROSETTE = { medium: 'film', tool: 'lissa', decay: 0.135, bloom: 0.65, scan: 0.15, flicker: true, colorLaw: 'gooae', hue: 360, spectral: 0.65, dispersion: 1.6,
+    rayRate: 3, rayLen: 1.65, rayWidth: 3, rayShape: 'mix', anisotropy: 0.4, tail: 0.35, sparks: 3, gravity: 330, twinkle: 1, symmetry: 3, mirror: false, holoKind: 'ico',
+    lissaRatio: '5:4', lissaSpeed: 2, jag: 0.95, branch: 1, harmDamp: 0.16, harmDrift: 0.45,
+    filmNm: 680, filmN: 1.2, filmTiles: 0, filmTilt: 1.5, filmRipple: 1.5, glyphSet: 'sigil', glyphPx: 13, glyphFlow: -14, glyphFlicker: 17,
+    vaultDepth: 0.64, vaultZoom: 0.76, vaultSpiral: 1.5, vaultLines: 1.3, vaultPalette: 'blue', tideCurrent: 1.75, mycoBranch: 0.85, wellMass: 1.7,
+    foilGlitter: 1, membraneHeight: 0.7, smokeRise: -0.5, smokeSwirl: 0.15, smokeMemory: 0.935 };
+  function rosette(o) { return Object.assign({}, ROSETTE, o || {}); }
   var WORLDS = [
     { name: 'Spectral Shimmer', p: {} },
     { name: 'Prism Burst', p: { tool: 'burst', colorLaw: 'angle', rayShape: 'mix', anisotropy: 0.35, dispersion: 0.6, decay: 0.06, bloom: 0.55, sparks: 1.4, scan: 0.2, rayLen: 1.2 } },
@@ -807,15 +844,54 @@ function makeLightPaint(opt) {
     { name: 'Storm Glass', p: { tool: 'bolt', colorLaw: 'path', decay: 0.07, bloom: 0.65, scan: 0.4, dispersion: 0.8, sparks: 1, jag: 0.55, branch: 0.7 } },
     { name: 'Oscilloscope', p: { tool: 'lissa', colorLaw: 'laser', hue: 135, decay: 0.035, bloom: 0.6, scan: 0.85, dispersion: 0.25, sparks: 0.3, rayWidth: 0.8, lissaRatio: 'auto' } },
     { name: 'Pendulum', p: { tool: 'harmo', colorLaw: 'path', spectral: 0.35, decay: 0.008, bloom: 0.4, scan: 0.3, dispersion: 0.5, sparks: 0.3, rayWidth: 0.6, lissaSpeed: 0.6, harmDamp: 0.13, harmDrift: 0.4 } },
-    { name: 'Pendulum Ink', p: { medium: 'ink', tool: 'harmo', colorLaw: 'ink', decay: 0, dispersion: 0, sparks: 0, gravity: 0, bloom: 0, scan: 0, flicker: false, rayWidth: 0.6, harmDamp: 0.16, harmDrift: 0.3, lissaSpeed: 0.7 } }
+    { name: 'Pendulum Ink', p: { medium: 'ink', tool: 'harmo', colorLaw: 'ink', decay: 0, dispersion: 0, sparks: 0, gravity: 0, bloom: 0, scan: 0, flicker: false, rayWidth: 0.6, harmDamp: 0.16, harmDrift: 0.3, lissaSpeed: 0.7 } },
+    { name: 'Dichroic Sheet', p: { medium: 'film', tool: 'streak', colorLaw: 'path', spectral: 0.6, decay: 0.035, bloom: 0.3, scan: 0.15, flicker: false, sparks: 0.8, filmTiles: 0.6 } },
+    { name: 'Glyph Exposure', p: { medium: 'glyph', tool: 'comet', colorLaw: 'path', decay: 0.045, bloom: 0.35, scan: 0.25, flicker: false, sparks: 0.8, rayWidth: 1.4, glyphSet: 'sigil' } },
+    { name: 'Mirror Vault', p: { medium: 'vault', tool: 'lissa', colorLaw: 'path', spectral: 0.9, decay: 0.06, bloom: 0.3, scan: 0.2, flicker: false, sparks: 0.5, vaultPalette: 'violet' } },
+    { name: 'Tide Pool', p: { tool: 'tide', colorLaw: 'speed', decay: 0.05, bloom: 0.45, scan: 0.2, flicker: false, sparks: 1.2, dispersion: 0.6 } },
+    { name: 'Light Garden', p: { tool: 'bloom', colorLaw: 'path', spectral: 0.5, decay: 0.02, bloom: 0.45, scan: 0.15, flicker: false, rayWidth: 1.1 } },
+    { name: 'Mycelial Night', p: { tool: 'myco', colorLaw: 'path', spectral: 0.4, decay: 0.025, bloom: 0.4, scan: 0.2, flicker: false, mycoBranch: 0.5 } },
+    { name: 'Gravity Lens', p: { tool: 'warp', colorLaw: 'path', decay: 0.035, bloom: 0.5, scan: 0.3, flicker: false, dispersion: 0.4, wellMass: 1 } },
+    { name: 'Holo Foil', p: { medium: 'foil', tool: 'coil', colorLaw: 'path', spectral: 0.7, decay: 0.035, bloom: 0.3, scan: 0.1, flicker: false, sparks: 0.8 } },
+    { name: 'Membrane Press', p: { medium: 'membrane', tool: 'burst', colorLaw: 'angle', rayShape: 'mix', decay: 0.03, bloom: 0.3, scan: 0.1, flicker: false, sparks: 1 } },
+    { name: 'Fog Memory', p: { medium: 'smoke', tool: 'comet', colorLaw: 'path', spectral: 0.6, decay: 0.09, bloom: 0.35, scan: 0.2, flicker: false, sparks: 0.8 } },
+    { name: 'Gooae Rosette', p: rosette() },
+    { name: 'Rosette · Hexafoil', p: rosette({ filmTiles: 0.85, mirror: true }) },
+    { name: 'Rosette · Lace', p: rosette({ decay: 0.025, lissaSpeed: 1.1, rayWidth: 1.3, sparks: 0.6, bloom: 0.35, dispersion: 1.2 }) },
+    { name: 'Rosette · Pendulums', p: rosette({ tool: 'harmo', decay: 0.03, lissaSpeed: 1.2, rayWidth: 2, sparks: 1.2 }) },
+    { name: 'Rosette · Pentafoil', p: rosette({ symmetry: 5, lissaRatio: '3:5', rayWidth: 2.2 }) },
+    { name: 'Rosette · Serpents', p: rosette({ tool: 'coil', decay: 0.06, rayWidth: 2.2, sparks: 1.5, rayLen: 1.4 }) },
+    { name: 'Rosette · Tide', p: rosette({ tool: 'tide', decay: 0.07, rayWidth: 1.2, sparks: 1.2 }) }
   ];
-  var TOOLS = [['streak', 'Streak'], ['burst', 'Burst'], ['halo', 'Halo'], ['coil', 'Coil'], ['comet', 'Comet'], ['lissa', 'Lissajous'], ['harmo', 'Harmonograph'], ['bolt', 'Lightning'], ['holo', 'Holo']];
+  var TOOLS = [['streak', 'Streak'], ['burst', 'Burst'], ['halo', 'Halo'], ['coil', 'Coil'], ['comet', 'Comet'], ['lissa', 'Lissajous'], ['harmo', 'Harmonograph'], ['bolt', 'Lightning'], ['holo', 'Holo'], ['tide', 'Tide'], ['bloom', 'Bloom'], ['myco', 'Mycelium'], ['warp', 'Light Well']];
   var SCHEMA = [
-    { g: 'Light', k: 'medium', label: 'Medium', type: 'select', options: [['light', 'Light on void'], ['ink', 'Ink on paper']] },
+    { g: 'Light', k: 'medium', label: 'Medium', type: 'select', options: [['light', 'Light on void'], ['ink', 'Ink on paper'], ['film', 'Through dichroic film'], ['foil', 'On holo foil'], ['membrane', 'Pressed through a membrane'], ['smoke', 'As fog memory'], ['glyph', 'As a glyph field'], ['vault', 'Down a mirror vault']] },
+    { g: 'New tools', k: 'tideCurrent', label: 'Tide current', min: 0, max: 2, step: 0.05 },
+    { g: 'New tools', k: 'mycoBranch', label: 'Mycelium branching', min: 0, max: 1, step: 0.05 },
+    { g: 'New tools', k: 'wellMass', label: 'Light well mass', min: 0.3, max: 2.5, step: 0.05 },
+    { g: 'Skins and fog', k: 'foilGlitter', label: 'Foil glitter', min: 0, max: 1, step: 0.05 },
+    { g: 'Skins and fog', k: 'membraneHeight', label: 'Membrane relief', min: 0.2, max: 2, step: 0.05 },
+    { g: 'Skins and fog', k: 'smokeRise', label: 'Fog rise', min: -1, max: 2, step: 0.05 },
+    { g: 'Skins and fog', k: 'smokeSwirl', label: 'Fog swirl', min: 0, max: 2, step: 0.05 },
+    { g: 'Skins and fog', k: 'smokeMemory', label: 'Fog memory', min: 0.9, max: 0.995, step: 0.005 },
     { g: 'Light', k: 'decay', label: 'Afterglow fade', min: 0, max: 0.25, step: 0.005 },
     { g: 'Light', k: 'bloom', label: 'Bloom', min: 0, max: 1, step: 0.05 },
     { g: 'Light', k: 'scan', label: 'Scanlines', min: 0, max: 1, step: 0.05 },
     { g: 'Light', k: 'flicker', label: 'Holo flicker', type: 'toggle' },
+    { g: 'Dichroic film', k: 'filmTiles', label: 'Three-film mosaic (0 = one sheet)', min: 0, max: 1, step: 0.05 },
+    { g: 'Dichroic film', k: 'filmNm', label: 'One sheet reflects (nm)', min: 420, max: 680, step: 5 },
+    { g: 'Dichroic film', k: 'filmTilt', label: 'Finger tilts the sheet', min: 0, max: 1.5, step: 0.05 },
+    { g: 'Dichroic film', k: 'filmRipple', label: 'Undulation', min: 0, max: 1.5, step: 0.05 },
+    { g: 'Dichroic film', k: 'filmN', label: 'Effective index n', min: 1.2, max: 2.4, step: 0.05 },
+    { g: 'Glyph field', k: 'glyphSet', label: 'Glyphs', type: 'select', options: [['sigil', 'Sigils'], ['alpha', 'Letters'], ['math', 'Math'], ['blocks', 'Blocks'], ['binary', 'Binary']] },
+    { g: 'Glyph field', k: 'glyphPx', label: 'Glyph size (px)', min: 6, max: 20, step: 1 },
+    { g: 'Glyph field', k: 'glyphFlow', label: 'Stream (rows per second; negative rises)', min: -20, max: 20, step: 1 },
+    { g: 'Glyph field', k: 'glyphFlicker', label: 'Churn (Hz)', min: 0, max: 20, step: 1 },
+    { g: 'Mirror vault', k: 'vaultDepth', label: 'Mirror reflectivity', min: 0.5, max: 0.95, step: 0.01 },
+    { g: 'Mirror vault', k: 'vaultZoom', label: 'Generation scale', min: 0.6, max: 0.92, step: 0.01 },
+    { g: 'Mirror vault', k: 'vaultSpiral', label: 'Spiral twist', min: -3, max: 3, step: 0.1 },
+    { g: 'Mirror vault', k: 'vaultLines', label: 'Wall lines', min: 0, max: 2, step: 0.05 },
+    { g: 'Mirror vault', k: 'vaultPalette', label: 'Line palette', type: 'select', options: [['violet', 'Violet'], ['blue', 'Blue'], ['emerald', 'Emerald'], ['gold', 'Gold'], ['melt', 'Melt'], ['spectral', 'Spectral']] },
     { g: 'Colour', k: 'colorLaw', label: 'Colour law', type: 'select', options: [['path', 'Spectrum by path'], ['angle', 'Spectrum by angle'], ['speed', 'Spectrum by speed'], ['gooae', 'GOOAE palette'], ['laser', 'Laser, one hue'], ['holo', 'Hologram cyan and magenta'], ['thermal', 'Thermal'], ['ink', 'Ballpoint ink']] },
     { g: 'Colour', k: 'hue', label: 'Laser hue', min: 0, max: 360, step: 1 },
     { g: 'Colour', k: 'spectral', label: 'Spectral rate', min: 0, max: 2, step: 0.05 },
@@ -844,7 +920,7 @@ function makeLightPaint(opt) {
   function say(s) { live.textContent = s; }
 
   // ---- sizing ----
-  function resize() { var r = stage.getBoundingClientRect(); LP.resize(r.width, r.height, Math.min(window.devicePixelRatio || 1, 2)); }
+  function resize() { var r = stage.getBoundingClientRect(), d = Math.min(window.devicePixelRatio || 1, 2); LP.resize(r.width, r.height, d); MV.resize(r.width, r.height, d); XP.resize(r.width, r.height, d); }
   if (window.ResizeObserver) new ResizeObserver(resize).observe(stage); else window.addEventListener('resize', resize);
   resize();
 
@@ -887,6 +963,20 @@ function makeLightPaint(opt) {
     worldIx = -1; LP.set(next); sync(); LP.clear(); startGhost(); say('Mutant');
   }
 
+  // ---- nudge: explore around the current recipe; evolve: nudge gently every 6 s ----
+  var evolveOn = false, evolveT = 0;
+  function nudge(k, quiet) {
+    k = k || 1; var next = {};
+    SCHEMA.forEach(function (s) {
+      if (s.k === 'medium' || s.k === 'autopilot' || s.k === 'flicker' || s.k === 'holoKind') return;
+      if (s.type === 'select') { if (Math.random() < 0.06 * k) next[s.k] = s.options[Math.floor(Math.random() * s.options.length)][0]; }
+      else if (s.type === 'toggle') { if (Math.random() < 0.04 * k) next[s.k] = !P[s.k]; }
+      else { var v = clampN(P[s.k] + rand(-1, 1) * (s.max - s.min) * 0.07 * k, s.min, s.max); v = Math.round(v / s.step) * s.step; next[s.k] = s.step >= 1 ? Math.round(v) : +v.toFixed(4); }
+    });
+    worldIx = -1; LP.set(next); sync(); if (!quiet) say('Nudged');
+  }
+  function clampN(v, a, b) { return Math.max(a, Math.min(b, v)); }
+
   // ---- bench ----
   function buildBench() {
     var wl = document.getElementById('worlds');
@@ -906,6 +996,8 @@ function makeLightPaint(opt) {
       row.appendChild(el); groups[s.g].appendChild(row);
     });
     document.getElementById('mutate').onclick = mutate;
+    document.getElementById('nudge').onclick = function () { nudge(1); };
+    document.getElementById('evolve').onclick = function () { evolveOn = !evolveOn; evolveT = 0; this.setAttribute('aria-pressed', String(evolveOn)); this.textContent = evolveOn ? 'Evolving' : 'Evolve'; say(evolveOn ? 'Evolving: the recipe drifts every 6 seconds' : 'Evolve off'); };
     document.getElementById('clear').onclick = function () { LP.clear(); say('Cleared'); };
     document.getElementById('cast').onclick = function () { var s = LP.size(); LP.cast(s[0] / 2, s[1] / 2); idle = 0; };
     document.getElementById('copy').onclick = function () {
@@ -955,7 +1047,7 @@ function makeLightPaint(opt) {
   function startGhost() {
     var s = LP.size(), W = s[0], H = s[1], tool = P.tool;
     ghost.on = true; ghost.t = 0; ghost.i = 0; ghost.downed = false;
-    if (tool === 'burst' || tool === 'holo') { ghost.kind = 'taps'; ghost.pts = [0, 1, 2].map(function () { return [rand(0.25, 0.75) * W, rand(0.25, 0.7) * H]; }); ghost.dur = 2.4; }
+    if (tool === 'burst' || tool === 'holo' || tool === 'bloom' || tool === 'warp') { ghost.kind = 'taps'; ghost.pts = [0, 1, 2].map(function () { return [rand(0.25, 0.75) * W, rand(0.25, 0.7) * H]; }); ghost.dur = 2.4; }
     else if (tool === 'lissa') { ghost.kind = 'hold'; ghost.c = [rand(0.35, 0.65) * W, rand(0.35, 0.6) * H]; ghost.dur = 3.2; }
     else if (tool === 'harmo') { ghost.kind = 'pull'; ghost.c = [rand(0.35, 0.65) * W, rand(0.35, 0.6) * H]; ghost.r = Math.min(W, H) * rand(0.18, 0.28); ghost.a = rand(0, 6.28); ghost.dur = 1.1; }
     else if (tool === 'bolt') { ghost.kind = 'arc'; ghost.a = [rand(0.15, 0.4) * W, rand(0.25, 0.45) * H]; ghost.b = [rand(0.6, 0.85) * W, rand(0.5, 0.75) * H]; ghost.tap = [rand(0.3, 0.7) * W, rand(0.55, 0.8) * H]; ghost.dur = 2.0; ghost.tapped = false; }
@@ -1000,7 +1092,8 @@ function makeLightPaint(opt) {
     if (!busy) idle += dt;
     if (P.autopilot && !still && !ghost.on && !busy && idle > 5) startGhost();
     stepGhost(dt);
-    LP.step(dt); LP.drawUi();
+    if (evolveOn && !still) { evolveT += dt; if (evolveT > 6) { evolveT = 0; nudge(0.6, true); } }
+    LP.step(dt); XP.step(dt); MV.render(dt, P, LP.pointers()); LP.drawUi();
     hudT += dt;
     if (hudT > 0.4 && root.getAttribute('data-mode') === 'dev') {
       hudT = 0; var c = LP.counts();
