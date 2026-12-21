@@ -12,6 +12,8 @@ page is only a stub) and prints one line per toy:
     select     page text can't be highlighted (unless the toy is a text page)
     bar        DEV / ▲ / HOME toolbar in the header (the gooae shell)
     tutorial   how-to-play tutorial animation (games only)
+    webgl      a WebGL piece loads the gooae shell, whose guard shows the
+               can't-start glitch screen or "tap to restart" instead of a blank page
 
 This is a static read of the source. It can't hear a phone or watch the
 tutorial play, so finish with the by-hand checks in PRELAUNCH.md.
@@ -118,6 +120,19 @@ def check_tutorial(src, toy):
     return 'fail', ', '.join(hint) or 'none'
 
 
+def check_gl(src):
+    uses = re.search(r"getContext\(\s*['\"](webgl2|webgl|experimental-webgl)['\"]", src) or \
+        re.search(r"THREE\.WebGL|WebGLRenderer|from\s+['\"][^'\"]*three", src)
+    if not uses:
+        return 'n/a', 'no WebGL'
+    m = re.search(r'<script[^>]+gooae-shell\.js[^>]*>', src)
+    if not m:
+        return 'fail', 'WebGL without the gooae shell: a lost or refused context leaves a blank page'
+    if re.search(r'data-gl=["\']off', m.group(0)):
+        return 'fail', 'shell loaded with data-gl="off"'
+    return 'pass', 'shell WebGL guard'
+
+
 def main(argv):
     reg = json.load(open(os.path.join(GOOAE, 'toys.json'), encoding='utf-8'))
     toys = reg['toys']
@@ -133,7 +148,8 @@ def main(argv):
         if src is None:
             print('%-24s page not found' % t['slug']); bad += 1; continue
         res = [('sound', check_sound(src)), ('select', check_select(src, t)),
-               ('bar', check_bar(src, t['slug'])), ('tutorial', check_tutorial(src, t))]
+               ('bar', check_bar(src, t['slug'])), ('tutorial', check_tutorial(src, t)),
+               ('webgl', check_gl(src))]
         bad += any(r[0] == 'fail' for _, r in res)
         cells = '  '.join('%s %s' % (mark[r[0]], k) for k, r in res)
         notes = '; '.join('%s: %s' % (k, r[1]) for k, r in res if r[1] and r[0] != 'n/a')

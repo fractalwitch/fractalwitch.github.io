@@ -1,8 +1,9 @@
 # GOOAE · pre-launch Blossom checklist
 
 Every piece goes through this before it gets a bubble on the Blossom
-(osstessela.com/gooae). Games get all four items; every other toy gets
-the first three.
+(osstessela.com/gooae). Games get items 1 to 4; every other toy gets
+items 1 to 3. Every WebGL piece also gets item 5, and every piece gets the
+real-phone run in item 6.
 
 Run the static check from the repo root:
 
@@ -155,10 +156,49 @@ if (!savedRun) tut.play();
 readable over the art, one tap starts round 1 with full lives, and **?**
 brings the demo back.
 
+## 5 · WebGL guard · WebGL pieces
+
+**Why:** phones refuse or drop WebGL more often than you'd think. Chrome
+switches WebGL off for a whole site after one of its pages makes the
+graphics chip reset (heavy shaders plus many open tabs), and a phone can
+reset the graphics mid-play. Without a guard the page turns blank or
+freezes and looks broken. (Dec 21: Dichroic Cast, Harmonic Bells and
+Mycelial Storm all went blank on a Galaxy until Chrome was restarted.)
+
+**Pass:** the piece loads the gooae shell (item 3) without `data-gl="off"`.
+The shell watches every `getContext()` call:
+- **can't start:** a WebGL request failed and nothing else drew (no WebGL
+  or WebGPU context, no 2D canvas over a quarter of the screen) → the
+  GOOAE glitch screen with **Reload ✧** and a tip to restart the browser.
+- **reset mid-play:** a big WebGL canvas loses its context and the piece
+  has no `webglcontextlost` handler of its own → "tap to restart".
+
+Only **Home ✕** stays on the bar while either screen shows. A piece that
+handles context loss itself keeps doing so. A piece can raise the screen
+from its own failure path with `GooShell.glFail()`.
+
+**By hand:** open the live page with `?nogl=1` (the shell refuses WebGL):
+the glitch screen shows, Reload works, Home ✕ goes back to the Blossom.
+On a device with WebGL, `?gllost=1` drops the context after 3 s: "tap to
+restart" shows and a tap reloads.
+
+---
+
+## 6 · Real phone run · every piece
+
+**Why:** the checker reads source. It can't see a shader fail on a phone
+GPU, and a bubble with a drawn stand-in poster means nobody has watched
+the piece run yet.
+
+**By hand:** before the bubble goes live, open the piece at its live
+address (`osstessela.com/gooae/toys/<slug>/`) on a real phone and watch it
+draw, play and open Dev. If nobody can, launch it and say plainly that it
+hasn't been seen running.
+
 ---
 
 ## Adding a piece
 
-1. Run the four items above. Fix every ✗ before the bubble goes up.
+1. Run the items above. Fix every ✗ before the bubble goes up.
 2. Give it an `experience` id in `toys.json` (games → `games`).
 3. Rerun `prelaunch_check.py <slug>` and note anything checked only by hand.

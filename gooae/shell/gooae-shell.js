@@ -66,6 +66,109 @@
     try { navigator.vibrate = function () { return false; }; } catch (e) {}
   }
 
+  /* ── WebGL guard: never a blank page ─────────────────────────────
+     Watches every canvas.getContext() call the toy makes.
+     · Can't start: a WebGL request failed and nothing else drew
+       (no working WebGL/WebGPU context, no big 2D canvas) → the GOOAE
+       glitch screen with Reload and a restart-your-browser tip.
+     · Reset mid-play: a big WebGL canvas loses its context and the toy
+       has no webglcontextlost handler of its own → "tap to restart".
+     Only Home stays on the bar while either screen shows.
+     Test hooks: ?nogl=1 refuses WebGL; ?gllost=1 drops the first
+     WebGL context 3 s after it starts. Opt out: data-gl="off" on
+     the shell tag. A toy can also call GooShell.glFail() itself. */
+  var GL = { failed: 0, ok: 0, big2d: [], shown: false, checked: false, timer: 0 };
+  var glOff = D.gl === 'off';
+  var glForceFail = qs.has('nogl');
+  var glForceLost = qs.has('gllost');
+  function isGLType(t) { return t === 'webgl2' || t === 'webgl' || t === 'experimental-webgl'; }
+  function bigEnough(c) {
+    try {
+      if (!c || !c.isConnected) return false;
+      var r = c.getBoundingClientRect(), vw = innerWidth || 1, vh = innerHeight || 1;
+      return r.width * r.height >= 0.25 * vw * vh;
+    } catch (e) { return false; }
+  }
+  var ET = window.EventTarget && EventTarget.prototype;
+  var HC = window.HTMLCanvasElement && HTMLCanvasElement.prototype;
+  if (HC && ET && !glOff) {
+    try {
+      var origGet = HC.getContext;
+      HC.getContext = function (type, attrs) {
+        var t = String(type || '').toLowerCase();
+        if (glForceFail && isGLType(t)) { GL.failed++; glSchedule(); return null; }
+        var ctx = origGet.apply(this, arguments);
+        if (isGLType(t)) {
+          if (ctx) { GL.ok++; glWatchLoss(this, ctx); } else { GL.failed++; glSchedule(); }
+        } else if (t === 'webgpu' && ctx) { GL.ok++; }
+        else if (t === '2d' && ctx && GL.big2d.indexOf(this) < 0) { GL.big2d.push(this); }
+        return ctx;
+      };
+      // a toy that handles context loss itself keeps doing so: we stay out of its way
+      var origAdd = ET.addEventListener;
+      HC.addEventListener = function (type) {
+        if (type === 'webglcontextlost') this.__gsOwnLoss = true;
+        return origAdd.apply(this, arguments);
+      };
+    } catch (e) { console.warn('[gooae-shell] WebGL guard off', e); }
+  }
+  function glSchedule() {
+    if (GL.timer || GL.checked) return;
+    var go = function () { GL.timer = setTimeout(glCheck, 900); };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go);
+    else go();
+  }
+  function glCheck() {
+    GL.checked = true;
+    if (GL.ok > 0 || isPreview) return;
+    for (var i = 0; i < GL.big2d.length; i++) if (bigEnough(GL.big2d[i])) return;   // the toy fell back to 2D
+    glShow('fail');
+  }
+  function glWatchLoss(canvas, ctx) {
+    if (canvas.__gsWatched) return;
+    canvas.__gsWatched = true;
+    try {
+      ET.addEventListener.call(canvas, 'webglcontextlost', function () {
+        setTimeout(function () {
+          if (canvas.__gsOwnLoss || typeof canvas.onwebglcontextlost === 'function') return;
+          if (isPreview || !bigEnough(canvas)) return;
+          glShow('lost');
+        }, 0);
+      });
+    } catch (e) {}
+    if (glForceLost && !GL.lostTest) {
+      GL.lostTest = true;
+      setTimeout(function () { try { var x = ctx.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); } catch (e) {} }, 3000);
+    }
+  }
+  function glShow(kind) {
+    if (GL.shown || !document.body) return;
+    GL.shown = kind;
+    html.setAttribute('data-gs-glfail', kind);
+    html.classList.remove('gs-tucked', 'gs-collapsed');
+    var reload = function () { location.reload(); };
+    var glitch = el('div', { class: 'gs-gf-logo', 'data-text': 'GOOAE', 'aria-hidden': 'true', text: 'GOOAE' });
+    var blob = el('div', { class: 'gs-gf-blob', 'aria-hidden': 'true' },
+      [el('span', { class: 'gs-gf-eye' }), el('span', { class: 'gs-gf-eye gs-gf-wink' }), el('span', { class: 'gs-gf-mouth' })]);
+    var box;
+    if (kind === 'lost') {
+      box = el('button', { type: 'button', class: 'gs-glfail gs-gl-lost', onclick: reload, 'aria-label': 'The graphics reset. Tap to restart this scene.' }, [
+        el('div', { class: 'gs-gf-card' }, [glitch, blob,
+          el('p', { class: 'gs-gf-title', text: 'the goo blinked ✧' }),
+          el('p', { class: 'gs-gf-msg', text: 'Your device reset its graphics, so the scene paused.' }),
+          el('span', { class: 'gs-gf-btn', text: 'Tap to restart ✧' })])]);
+    } else {
+      box = el('div', { class: 'gs-glfail', role: 'alertdialog', 'aria-labelledby': 'gs-gf-t', 'aria-describedby': 'gs-gf-m' }, [
+        el('div', { class: 'gs-gf-card' }, [glitch, blob,
+          el('p', { class: 'gs-gf-title', id: 'gs-gf-t', text: 'oops, the goo glitched ✧' }),
+          el('p', { class: 'gs-gf-msg', id: 'gs-gf-m', text: 'This scene couldn\u2019t start here. It needs 3D graphics (WebGL2), and your browser isn\u2019t giving them right now.' }),
+          el('button', { type: 'button', class: 'gs-gf-btn', onclick: reload, text: 'Reload ✧' }),
+          el('p', { class: 'gs-gf-tip', text: 'Still glitchy? Close your browser completely and open it again. That usually switches the graphics back on.' })])]);
+    }
+    document.body.appendChild(box);
+    try { (box.querySelector('button') || box).focus({ preventScroll: true }); } catch (e) {}
+  }
+
   /* ── fonts for the bar (once) ────────────────────────────────── */
   if (!document.querySelector('link[data-gs-fonts]')) {
     var lf = document.createElement('link');
@@ -107,6 +210,8 @@
     home: function () { goHome(); },
     toggleDev: function () { toggleDev(); }
   };
+  api.glFail = function () { glShow('fail'); };                        // a toy may call it on its own failure path
+  Object.defineProperty(api, 'gl', { get: function () { return { ok: GL.ok, failed: GL.failed, shown: GL.shown }; } });
   window.GooShell = api;
 
   /* ── state ───────────────────────────────────────────────────── */
