@@ -1,0 +1,633 @@
+<!DOCTYPE html>
+<html lang="en" data-mode="toy">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="/gooae/shell/gooae-shell.css">
+<script src="/gooae/shell/gooae-shell.js" data-toy="dichroic-cast" data-dev="#devBtn" data-bar="#bar" data-panel=".dev" data-frame="full"></script>
+<title>Dichroic Cast — Study 18</title>
+<meta name="claude:search" content="A full-screen light toy: a bare bulb swings on its cord in front of a wall panel of thin dichroic film fins, casting complementary colour shadows that stretch into rays as it nears the wall. Drag the bulb to swing it, tap to nudge it, double-tap for other worlds. A developer mode shows the optics controls and a recipe. Also known as a dichroic shadow lamp or colour-shadow lattice.">
+<style>
+:root{--ink:#ece6dc;--dim:#9c958a;--line:rgba(255,255,255,.12);--bg:#0c0b0a;--acc:#ffd28a}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+#stage{position:fixed;inset:0;overflow:hidden;touch-action:none;background:#000}
+#gl{position:absolute;inset:0;width:100%;height:100%;display:block}
+.dev{display:none}
+html[data-mode=dev] .dev{display:block}
+html[data-mode=dev] body{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+html[data-mode=dev] #stage{position:relative;inset:auto;height:min(78vh,780px);border-radius:14px;flex:1 1 560px;min-width:300px}
+header.dev{padding:18px 20px 6px;max-width:1400px;margin:0 auto}
+header h1{margin:0 0 4px;font-size:20px;letter-spacing:.02em}
+header p{margin:0;color:var(--dim);max-width:820px}
+#main{max-width:1400px;margin:0 auto}
+html[data-mode=dev] #main{display:flex;gap:16px;flex-wrap:wrap;padding:12px 20px}
+#bench{flex:0 1 380px;max-height:min(78vh,780px);overflow:auto;border:1px solid var(--line);border-radius:14px;padding:10px 12px;background:#141210}
+#bench h3{margin:12px 0 6px;font-size:12px;text-transform:uppercase;letter-spacing:.12em;color:var(--acc)}
+.row{display:grid;grid-template-columns:1fr 54px;gap:2px 8px;align-items:center;margin:3px 0}
+.row label{font-size:12px;color:#cfc8bc}
+.row input[type=range]{grid-column:1/3;width:100%;accent-color:#e9b65e}
+.row output{font:11px ui-monospace,monospace;color:var(--dim);text-align:right}
+.tog{display:flex;align-items:center;gap:8px;font-size:12px;margin:5px 0}
+.btns{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+button{font:12px ui-sans-serif,system-ui;color:var(--ink);background:#25211d;border:1px solid var(--line);border-radius:999px;padding:6px 11px;cursor:pointer}
+button.on{background:#e9b65e;color:#1a1408}
+select{background:#25211d;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:4px}
+#hud{position:absolute;left:10px;top:10px;font:11px/1.5 ui-monospace,monospace;color:#f4ecd8;background:rgba(0,0,0,.42);padding:6px 9px;border-radius:8px;pointer-events:none;white-space:pre}
+#hint{position:absolute;right:10px;top:10px;max-width:46%;white-space:normal!important;text-align:right;font-size:12px;color:#f4ecd8;background:rgba(0,0,0,.42);padding:5px 10px;border-radius:999px;pointer-events:none;white-space:nowrap}
+section.dev{max-width:1400px;margin:0 auto;padding:6px 20px 20px}
+section h2{font-size:15px;margin:14px 0 6px}
+section li{margin:3px 0;color:#d7d0c4}
+textarea{width:100%;height:170px;background:#141210;color:#d8d1c4;border:1px solid var(--line);border-radius:10px;font:11px ui-monospace,monospace;padding:8px}
+#bar{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:20;display:flex;gap:6px;padding:5px;border-radius:999px;background:rgba(12,10,8,.55);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.14)}
+#bar button{background:transparent;border:0;letter-spacing:.14em;font-size:11px;padding:7px 14px;color:#f1e9da}
+#bar button[aria-pressed=true]{background:#e9b65e;color:#1a1408}
+
+/* GOOAE pre-launch: no text highlighting (dev panels stay selectable) */
+html,body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+html[data-mode=dev] [data-shell-panel],textarea,input{-webkit-user-select:text;user-select:text}
+</style>
+</head>
+<body>
+<header class="dev">
+  <h1>Dichroic Cast <span style="color:var(--dim);font-weight:400">· modality study 18</span></h1>
+  <p>A bare bulb swings on its cord in front of a wall panel of thin dichroic film fins. Each fin passes one colour and bounces its complement, so every fin casts a pair of colour patches. Their length follows the projection law r·h/(D−h): when the bulb is far the patches are short and pale, and when it swings close the field opens into long saturated rays. The colour also slides with the angle of the light. Everything is ray-traced analytically from the light's real position. Drag the bulb to swing it (up pushes it toward the wall), tap to nudge it, and double-tap to change worlds.</p>
+</header>
+<div id="main">
+  <div id="stage">
+    <canvas id="gl"></canvas>
+    <div id="hud" class="dev"></div>
+    <div id="hint" class="dev">drag the bulb · up = toward the wall · tap to nudge · double-tap for the next world</div>
+  </div>
+  <aside id="bench" class="dev"></aside>
+</div>
+<section class="dev" id="notes">
+  <h2>Anatomy</h2>
+  <ul>
+    <li><b>Fins, not print.</b> Film tabs stand out from the wall at depth h along lattice lines (orthogonal and diagonal arms, or a triangular lattice). Seen head-on they are hairlines, and all the colour is cast light.</li>
+    <li><b>Complementary pairs.</b> Light that crosses a fin carries the transmitted colour T = 1 − R(λ) onto the far side. Light that bounces off it lands on the near side as if it came from the bulb's mirror image, carrying R(λ). The result is two patches per fin, e.g. yellow beside blue.</li>
+    <li><b>Projection law.</b> A fin a distance r from the bulb's foot casts a patch of length about r·h/(D−h). The centre stays clean, the rim stretches, and a close pass opens the field into rays.</li>
+    <li><b>Angle-shifted band.</b> Each film reflects a band centred at λ₀·√(1 − sin²θ / n²). The incidence angle changes with position and with the bulb, so the hues grade across the panel and slide as it swings.</li>
+    <li><b>Inverse-square cosine light.</b> E = I·D / d³ from one small filament. A close pass makes the centre burn white while the rim stays saturated.</li>
+    <li><b>Pendulum clock.</b> A spherical pendulum (Verlet with a cord constraint and a wall stop) is the only time source. The ghost hand pumps it when you leave it alone.</li>
+  </ul>
+  <h2>Recipe</h2>
+  <textarea id="json" spellcheck="false"></textarea>
+  <div class="btns"><button id="copy">Copy recipe</button><button id="applyJson">Apply pasted recipe</button></div>
+  <p style="color:var(--dim)">Source: a screen recording of a gallery piece shared by Ælara (artist unknown). Observed: the fin lattice, the colour pairs, radial growth as the bulb nears, the hot centre, and a hand pushing the bulb. Inferred: fins perpendicular to the wall, three film types, the exact tab pattern, the depth ratio h ≈ 0.42 cell, and every number here.</p>
+</section>
+<div id="bar"><button id="devBtn" aria-pressed="false">DEV MODE</button></div>
+
+<script id="fs" type="x-shader/x-fragment">#version 300 es
+precision highp float;
+out vec4 fragColor;
+uniform vec2 uRes;
+uniform vec3 uView;      // view centre xy, world units per pixel
+uniform vec3 uCam;       // camera xy, distance C from the wall
+uniform int uNL;
+uniform vec3 uLp[3];     // bulb (filament) positions, z = distance from wall
+uniform vec4 uLs[9];     // light spectra, 3 vec4 (12 samples) per light
+uniform vec4 uLglass[3]; // glass rgb + bulb radius
+uniform vec3 uAnc[3];    // cord anchors
+uniform int uNF;
+uniform vec4 uF[4];      // family: normal.xy, line spacing, along-line shift per line
+uniform vec2 uF2[4];     // family: segment length, symmetry group
+uniform vec4 uPat;       // density, centre void, rings, ring depth
+uniform vec4 uPat2;      // trim, gap, split, seed
+uniform vec4 uPanel;     // half-size W, shape (0 square,1 hex), symmetry order, fin depth h
+uniform float uQ;        // key quantum
+uniform vec4 uFilm;      // band centres A,B,C (nm), band width
+uniform vec4 uFilm2;     // n_eff, peak reflectance, transmission keep, jitter nm
+uniform vec3 uFilmMix;   // cumulative film weights
+uniform vec4 uCr[3]; uniform vec4 uCg[3]; uniform vec4 uCb[3];
+uniform vec3 uAlb;
+uniform vec4 uWall;      // ambient, seams, floorY, exposure
+uniform vec4 uMisc;      // root line, sliver, glare, time
+uniform int uMaxL;
+uniform vec2 uSoft;      // light radius, samples
+uniform vec2 uPost;      // saturation, -
+uniform vec4 uAmb[3];    // room-fill spectrum
+
+const float TAU = 6.2831853;
+const vec4 LAM[3] = vec4[3](vec4(395.,420.,445.,470.), vec4(495.,520.,545.,570.), vec4(595.,620.,645.,670.));
+
+float hash4(vec4 p){
+  p = fract(p*vec4(.1031,.1030,.0973,.1099));
+  p += dot(p, p.wzxy + 33.33);
+  return fract((p.x + p.y)*(p.z + p.w));
+}
+float panelDist(vec2 c){
+  float W = uPanel.x;
+  if(uPanel.y < .5) return max(abs(c.x), abs(c.y)) - W;
+  vec2 a = abs(c);
+  return max(a.y, a.x*.8660254 + a.y*.5) - W*.8660254;
+}
+// tab on family f, line k, along-line coordinate u -> (film type, jitter hash) or (-1)
+vec2 tabAt(int f, float k, float u){
+  vec4 F = uF[f]; vec2 F2 = uF2[f];
+  vec2 n = F.xy, t = vec2(-n.y, n.x);
+  float seg = F2.x, sh = k*F.w;
+  float a = (u - sh)/seg, m = floor(a), v = a - m, tc;
+  if(uPat2.z > .5){
+    float hf = step(.5, v), vv = v*2. - hf;
+    float lo = mix(uPat2.x, uPat2.y, hf), hi = 1. - mix(uPat2.y, uPat2.x, hf);
+    if(vv < lo || vv > hi) return vec2(-1.);
+    tc = m + .25 + .5*hf;
+  } else {
+    if(v < uPat2.x || v > 1. - uPat2.x) return vec2(-1.);
+    tc = m + .5;
+  }
+  vec2 cen = n*(k*F.z) + t*(tc*seg + sh);
+  if(panelDist(cen) > 0.) return vec2(-1.);
+  float r = length(cen);
+  float wedge = TAU/uPanel.z;
+  float ang = mod(atan(cen.y, cen.x), wedge);
+  ang = min(ang, wedge - ang);                 // fold into the fundamental wedge: D4 / D6 symmetric
+  vec2 key = floor(r*vec2(cos(ang), sin(ang))/uQ + .5);
+  float R = r/uPanel.x;
+  float dens = uPat.x*smoothstep(uPat.y, uPat.y + .06, R)*(1. - uPat.w*(.5 + .5*cos(TAU*R*uPat.z)));
+  if(hash4(vec4(key, F2.y, uPat2.w)) > dens) return vec2(-1.);
+  float hf2 = hash4(vec4(key.yx + 17.31, F2.y + 5., uPat2.w + 3.));
+  float ty = hf2 < uFilmMix.x ? 0. : (hf2 < uFilmMix.y ? 1. : 2.);
+  return vec2(ty, hash4(vec4(key + 3.7, F2.y + 9., uPat2.w + 11.)));
+}
+// dichroic reflectance; band blue-shifts with incidence: lc = l0 * sqrt(1 - sin^2/n^2)
+void filmR(vec2 tb, float cos2, out vec4 R[3]){
+  float l0 = tb.x < .5 ? uFilm.x : (tb.x < 1.5 ? uFilm.y : uFilm.z);
+  l0 += (tb.y - .5)*2.*uFilm2.w;
+  float lc = l0*sqrt(max(1. - (1. - cos2)/(uFilm2.x*uFilm2.x), 0.));
+  for(int i = 0; i < 3; i++){ vec4 x = (LAM[i] - lc)/uFilm.w; x *= x; R[i] = uFilm2.y*exp(-x*x); }
+}
+// light from source S reaching wall point q: transmission product T and (optionally) reflected irradiance A
+void through(vec2 q, vec3 S, inout vec4 T[3], inout vec4 A[3], bool refl){
+  float hD = uPanel.w/S.z;
+  vec2 Sp = S.xy;
+  for(int f = 0; f < 4; f++){
+    if(f >= uNF) break;
+    vec2 n = uF[f].xy, tt = vec2(-n.y, n.x);
+    float sp = uF[f].z;
+    float pn = dot(q, n), ln = dot(Sp, n), dn = ln - pn;
+    float up = dot(q, tt), tl = dot(Sp, tt) - up;
+    float reach = refl ? hD*abs(dn)/max(1. - 2.*hD, .08) : hD*abs(dn);
+    reach = min(reach + 1e-4, sp*float(uMaxL));
+    float k0 = ceil((pn - reach)/sp), k1 = floor((pn + reach)/sp);
+    for(int i = 0; i < 25; i++){
+      float k = k0 + float(i);
+      if(k > k1) break;
+      float c = k*sp, dP = pn - c, dL = ln - c;
+      bool tr = dP*dL < 0.;
+      if(!tr && !refl) continue;
+      float adP = abs(dP), nn = adP + abs(dL);
+      float t = adP/max(nn, 1e-6);
+      if(t > hD) continue;                       // ray already above the fin top here
+      vec2 tb = tabAt(f, k, up + t*tl);
+      if(tb.x < 0.) continue;
+      float d2 = nn*nn + tl*tl + S.z*S.z;
+      vec4 R[3]; filmR(tb, nn*nn/d2, R);
+      if(tr){ for(int j = 0; j < 3; j++) T[j] *= (1. - R[j])*uFilm2.z; }
+      else { float E = S.z/(d2*sqrt(d2)); for(int j = 0; j < 3; j++) A[j] += R[j]*E; }
+    }
+  }
+}
+vec3 toRGB(vec4 E[3]){
+  return vec3(dot(E[0],uCr[0]) + dot(E[1],uCr[1]) + dot(E[2],uCr[2]),
+              dot(E[0],uCg[0]) + dot(E[1],uCg[1]) + dot(E[2],uCg[2]),
+              dot(E[0],uCb[0]) + dot(E[1],uCb[1]) + dot(E[2],uCb[2]));
+}
+vec3 aces(vec3 x){ return clamp((x*(2.51*x + .03))/(x*(2.43*x + .59) + .14), 0., 1.); }
+
+void main(){
+  vec2 q = uView.xy + (gl_FragCoord.xy - .5*uRes)*uView.z;
+  float px = uView.z;
+  float pd = panelDist(q);
+  bool near = pd < uF[0].z*float(uMaxL);
+  vec4 E[3]; E[0] = E[1] = E[2] = vec4(0.);
+  for(int l = 0; l < 3; l++){
+    if(l >= uNL) break;
+    int ns = int(uSoft.y);
+    float rot = TAU*fract(sin(dot(gl_FragCoord.xy, vec2(41.3, 289.1)))*15731.7);
+    vec4 S[3]; S[0] = S[1] = S[2] = vec4(0.);
+    for(int s = 0; s < 4; s++){
+      if(s >= ns) break;
+      float a = rot + TAU*float(s)/float(ns);
+      vec3 L = uLp[l] + (ns > 1 ? vec3(cos(a), sin(a), 0.)*uSoft.x*sqrt((float(s) + .5)/float(ns)) : vec3(0.));
+      vec4 T[3]; T[0] = T[1] = T[2] = vec4(1.);
+      vec4 A[3]; A[0] = A[1] = A[2] = vec4(0.);
+      if(near) through(q, L, T, A, true);
+      vec3 d = L - vec3(q, 0.);
+      float d2 = dot(d, d), Ed = L.z/(d2*sqrt(d2));
+      for(int j = 0; j < 3; j++) S[j] += T[j]*Ed + A[j];
+    }
+    for(int j = 0; j < 3; j++) E[j] += uLs[l*3 + j]*S[j]/float(ns);
+  }
+  for(int j = 0; j < 3; j++) E[j] += uAmb[j]*uWall.x;   // room fill (white-balanced to grey)
+  // the camera looks through the edge-on film slivers
+  if(pd < .05){
+    vec4 Tc[3]; Tc[0] = Tc[1] = Tc[2] = vec4(1.);
+    vec4 Ac[3]; Ac[0] = Ac[1] = Ac[2] = vec4(0.);
+    through(q, uCam, Tc, Ac, false);
+    for(int j = 0; j < 3; j++) E[j] *= mix(vec4(1.), Tc[j] + (1. - Tc[j])*.35, uMisc.y);
+  }
+  vec3 col = max(toRGB(E), 0.)*uAlb;
+  // fin root hairlines
+  if(pd < .02 && uMisc.x > 0.){
+    float line = 0.;
+    for(int f = 0; f < 4; f++){
+      if(f >= uNF) break;
+      vec2 n = uF[f].xy; float sp = uF[f].z;
+      float pn = dot(q, n), k = floor(pn/sp + .5), dP = abs(pn - k*sp);
+      if(dP < 1.6*px){
+        vec2 tb = tabAt(f, k, dot(q, vec2(-n.y, n.x)));
+        if(tb.x >= 0.) line = max(line, 1. - smoothstep(.25*px, 1.25*px, dP));
+      }
+    }
+    col *= 1. - uMisc.x*line;
+  }
+  // room: wall seams and floor
+  float W = uPanel.x;
+  if(uWall.y > .5){
+    for(int s = 0; s < 2; s++){
+      float ys = (s == 0 ? 1.34 : -1.33)*W;
+      float dy = q.y - ys;
+      col *= 1. - .55*exp(-dy*dy/(0.0006*W*W)) ;
+      col *= 1. + .12*exp(-(dy + .03*W)*(dy + .03*W)/(0.0008*W*W));
+    }
+  }
+  col *= mix(.08, 1., smoothstep(uWall.z*W - .015, uWall.z*W + .015, q.y));
+  // bulbs, sockets and cords, far to near
+  for(int l = 0; l < 3; l++){
+    if(l >= uNL) break;
+    vec3 B = uLp[l]; float C = uCam.z;
+    float sc = C/(C - B.z);
+    vec2 Bs = uCam.xy + (B.xy - uCam.xy)*sc;
+    vec3 An = uAnc[l];
+    vec2 As = uCam.xy + (An.xy - uCam.xy)*(C/(C - An.z));
+    float r = uLglass[l].w*sc;
+    vec2 upv = normalize(As - Bs), rt = vec2(upv.y, -upv.x);
+    vec2 p = q - Bs;
+    vec2 lp = vec2(dot(p, rt), dot(p, upv))/r;
+    float pr = px/r;
+    vec3 g = uLglass[l].rgb;
+    float dd = dot(p, p)/(r*r);
+    col += g*uMisc.z*(.55/(1. + dd*1.2) + .05/(1. + dd*.02));
+    // glass teardrop
+    float w = mix(.78, .34, smoothstep(-.1, .85, lp.y));
+    float dE = (length(vec2(lp.x/.78, lp.y/.76)) - 1.)*.76;
+    float dT = max(abs(lp.x) - w, max(-lp.y, lp.y - .86));
+    float dg = min(dE, dT);
+    float ag = clamp(.5 - dg/pr, 0., 1.);
+    float core = exp(-(lp.x*lp.x*10. + (lp.y + .05)*(lp.y + .05)*4.));
+    float fil = exp(-pow(abs(abs(lp.x) - .16), 2.)*400.)*smoothstep(-.45, -.1, lp.y)*smoothstep(.55, .2, lp.y);
+    vec3 gc = g*vec3(.55,.3,.12)*(.6 + 7.*core) + vec3(1., .75, .4)*fil*9.*g.r;
+    col = mix(col, gc, ag);
+    // socket with flanges
+    float dS = max(abs(lp.x) - .3, max(.78 - lp.y, lp.y - 2.5));
+    dS = min(dS, max(abs(lp.x) - .52, abs(lp.y - 1.15) - .1) - .03);
+    dS = min(dS, max(abs(lp.x) - .56, abs(lp.y - 1.6) - .11) - .03);
+    dS = min(dS, max(abs(lp.x) - .45, abs(lp.y - 2.05) - .09) - .03);
+    float as = clamp(.5 - dS/pr, 0., 1.);
+    vec3 scol = vec3(.022, .018, .015) + g*.5*exp(-max(lp.y - .8, 0.)*3.5)*smoothstep(.1, .55, abs(lp.x));
+    col = mix(col, scol, as);
+    float dC = lp.y > 2.4 ? abs(lp.x) - .26 : 1e3;
+    col = mix(col, vec3(.03, .028, .026), clamp(.5 - dC/pr, 0., 1.));
+  }
+  col *= uWall.w;
+  float Y = dot(col, vec3(.2126, .7152, .0722));
+  col = max(mix(vec3(Y), col, uPost.x), 0.);  // saturation
+  Y = dot(col, vec3(.2126, .7152, .0722));
+  col *= pow(1. + Y, uMisc.w - 1.);           // highlight-only compression, hue kept
+  col = aces(col);
+  col = pow(col, vec3(1./2.2));
+  col += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233)))*43758.5453) - .5)/255.;
+  fragColor = vec4(col, 1.);
+}
+</script>
+<script>
+"use strict";
+/* ---------- recipes ---------- */
+const FAITHFUL = {
+  world: "Dichroic Lattice",
+  light: {count:1, anchorD:.62, rope:2.6, spread:.5, bulbR:.052, lightR:.02, samples:2, mode:"bulb", tempK:2500, power:1, damping:.0004, autopilot:1, timeScale:1},
+  lattice: {shape:"square", cells:14, finH:.04, ortho:true, diag:true, split:true, trim:.16, gap:.1, density:.9, void:.03, rings:2.6, ringDepth:.3, seed:18},
+  film: {lamA:505, lamB:585, lamC:680, width:46, neff:1.8, peak:.88, keep:.97, jitter:9, mixA:.42, mixB:.2, mixC:.38},
+  wall: {albedo:"#cfcbc6", whiteBalance:.95, tone:.55, sat:1.35, ambient:.05, exposure:1.0, autoExpose:.5, seams:true, camC:3.4, camX:-.25, rootLine:.3, sliver:.8, glare:.55, maxLines:7}
+};
+const clone = o => JSON.parse(JSON.stringify(o));
+const WORLDS = [
+  FAITHFUL,
+  (()=>{const r=clone(FAITHFUL); r.world="Hex Bloom";
+    Object.assign(r.lattice,{shape:"hex",cells:12,finH:.07,density:.8,void:.16,rings:3.2,ringDepth:.5,seed:333,trim:.06,gap:.04});
+    Object.assign(r.film,{lamA:470,lamB:585,lamC:640,width:44,mixA:.45,mixB:.35,mixC:.2});
+    Object.assign(r.light,{tempK:2200,anchorD:.6}); r.wall.albedo="#ddd3c6"; return r})(),
+  (()=>{const r=clone(FAITHFUL); r.world="Three Moons";
+    Object.assign(r.light,{count:3,mode:"rgb",spread:.2,power:.75,anchorD:.6});
+    Object.assign(r.film,{peak:.55,width:70});
+    Object.assign(r.lattice,{diag:true,ortho:false,density:.85,void:.05,rings:1.5,ringDepth:.3,seed:5,finH:.08});
+    r.wall.albedo="#e6e1da"; r.wall.exposure=1.05; return r})(),
+  (()=>{const r=clone(FAITHFUL); r.world="Voidbloom Chapel";
+    Object.assign(r.light,{tempK:3400,anchorD:.5,rope:3.4,power:1.25});
+    Object.assign(r.lattice,{cells:18,finH:.11,density:.62,void:.24,rings:4.5,ringDepth:.65,seed:999,trim:.04,gap:.02});
+    Object.assign(r.film,{lamA:430,lamB:520,lamC:600,width:36,neff:1.35,peak:.95,jitter:14,mixA:.5,mixB:.15,mixC:.35});
+    Object.assign(r.wall,{albedo:"#b7a9c6",ambient:.012,exposure:1.6,glare:.8,camX:.1}); return r})()
+];
+let R = clone(FAITHFUL);
+let worldIx = 0;
+
+/* ---------- spectral tables (12 samples, 395..670 nm) ---------- */
+const LAMS = Array.from({length:12},(_,i)=>395+25*i);
+function g3(l,mu,s1,s2){const s=l<mu?s1:s2;const t=(l-mu)/s;return Math.exp(-.5*t*t)}
+function cmf(l){return [1.056*g3(l,599.8,37.9,31)+.362*g3(l,442,16,26.7)-.065*g3(l,501.1,20.4,26.2),
+  .821*g3(l,568.8,46.9,40.5)+.286*g3(l,530.9,16.3,31.1), 1.217*g3(l,437,11.8,36)+.681*g3(l,459,26,13.8)]}
+const M=[[3.2406,-1.5372,-.4986],[-.9689,1.8758,.0415],[.0557,-.204,1.057]];
+const W_RGB=[[],[],[]], W_Y=[];
+(function(){const sums=[0,0,0];let ys=0;
+  LAMS.forEach((l,i)=>{const x=cmf(l);for(let c=0;c<3;c++){const v=M[c][0]*x[0]+M[c][1]*x[1]+M[c][2]*x[2];W_RGB[c][i]=v;sums[c]+=v}W_Y[i]=x[1];ys+=x[1]});
+  for(let c=0;c<3;c++)for(let i=0;i<12;i++)W_RGB[c][i]/=sums[c];
+  for(let i=0;i<12;i++)W_Y[i]/=ys;})();
+function planck(T){return LAMS.map(l=>{const L=l*1e-9;return 1/(Math.pow(L,5)*(Math.exp(1.4388e-2/(L*T))-1))})}
+function band(mu,w){return LAMS.map(l=>Math.exp(-Math.pow((l-mu)/w,2))+.02)}
+function normY(s){const y=s.reduce((a,v,i)=>a+v*W_Y[i],0);return s.map(v=>v/y)}
+function specRGB(s){return [0,1,2].map(c=>s.reduce((a,v,i)=>a+v*W_RGB[c][i],0))}
+
+/* ---------- GL ---------- */
+const cv=document.getElementById('gl');
+const gl=cv.getContext('webgl2',{antialias:false,preserveDrawingBuffer:/snap/.test(location.search)});
+const VS=`#version 300 es
+in vec2 p;void main(){gl_Position=vec4(p,0.,1.);}`;
+function sh(t,s){const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(o));return o}
+const prog=gl.createProgram();
+gl.attachShader(prog,sh(gl.VERTEX_SHADER,VS));gl.attachShader(prog,sh(gl.FRAGMENT_SHADER,document.getElementById('fs').textContent));
+gl.linkProgram(prog);if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(prog));
+gl.useProgram(prog);
+const vb=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,vb);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
+const pl=gl.getAttribLocation(prog,'p');gl.enableVertexAttribArray(pl);gl.vertexAttribPointer(pl,2,gl.FLOAT,false,0,0);
+const U={};['uRes','uView','uCam','uNL','uLp','uLs','uLglass','uAnc','uNF','uF','uF2','uPat','uPat2','uPanel','uQ','uFilm','uFilm2','uFilmMix','uCr','uCg','uCb','uAlb','uWall','uMisc','uMaxL','uSoft','uPost','uAmb'].forEach(n=>U[n]=gl.getUniformLocation(prog,n));
+
+/* ---------- derived state ---------- */
+const PANEL_W=1, G=19.6;
+let D={};  // derived
+function hex2lin(h){const n=parseInt(h.slice(1),16);return [(n>>16)&255,(n>>8)&255,n&255].map(v=>Math.pow(v/255,2.2))}
+function derive(){
+  const L=R.lattice, s=2*PANEL_W/L.cells, r2=Math.SQRT2;
+  const fam=[];
+  if(L.shape==="hex"){
+    const sp=s*Math.sqrt(3)/2;
+    [90,210,330].forEach(a=>{const t=a*Math.PI/180;fam.push([Math.cos(t),Math.sin(t),sp,s/2,s,0])});
+  } else {
+    if(L.ortho){fam.push([0,1,s,0,s,0]);fam.push([1,0,s,0,s,0])}
+    if(L.diag){fam.push([1/r2,1/r2,s/r2,s/r2,s*r2,1]);fam.push([-1/r2,1/r2,s/r2,s/r2,s*r2,1])}
+    if(!fam.length)fam.push([1/r2,1/r2,s/r2,s/r2,s*r2,1]);
+  }
+  D.s=s;D.fam=fam;
+  const F=new Float32Array(16),F2=new Float32Array(8);
+  fam.forEach((f,i)=>{F.set(f.slice(0,4),i*4);F2.set([f[4],f[5]],i*2)});
+  D.F=F;D.F2=F2;
+  const fm=R.film, tot=fm.mixA+fm.mixB+fm.mixC||1;
+  D.mix=[fm.mixA/tot,(fm.mixA+fm.mixB)/tot,1];
+  // lights
+  const Lc=R.light, n=Lc.count;
+  D.spec=[];D.glass=[];
+  for(let i=0;i<n;i++){
+    let sp;
+    if(Lc.mode==="rgb") sp=band([615,535,455][i%3],38); else sp=planck(Lc.tempK*(1+(i-1)*.08*(n>1)));
+    if(Lc.mode==="rgb"){const c=specRGB(sp);const t=c[0]+c[1]+c[2];sp=sp.map(v=>v/t*3*Lc.power/n*1.4)}else sp=normY(sp).map(v=>v*Lc.power);
+    D.spec.push(sp);
+    const c=specRGB(sp);const mx=Math.max(...c,1e-6);D.glass.push(c.map(v=>Math.max(v,0)/mx));
+  }
+  const wb0=specRGB(normY(Lc.mode==="rgb"?LAMS.map(()=>1):planck(Lc.tempK)));const wbm=(wb0[0]+wb0[1]+wb0[2])/3;
+  D.amb=new Float32Array(12);D.spec.forEach(sp=>sp.forEach((v,i)=>D.amb[i]+=v/D.spec.length*(Lc.mode==="rgb"?n:1)));
+  D.alb=hex2lin(R.wall.albedo).map((v,c)=>v/.62*Math.pow(wbm/Math.max(wb0[c],.05),R.wall.whiteBalance??0));
+}
+
+/* ---------- pendulums ---------- */
+let P=[];
+function zMin(){return R.lattice.finH+R.light.bulbR+.006}
+function initLights(keep){
+  const Lc=R.light,n=Lc.count;const old=P;P=[];
+  for(let i=0;i<n;i++){
+    const ax=n===1?0:(i-(n-1)/2)*Lc.spread*1.2;
+    const rope=Lc.rope*(1+(n>1?(i-1)*.07:0));
+    const A=[ax,rope+.02,Lc.anchorD];
+    let B=[ax,.02,Lc.anchorD];
+    const ph=i*2.1;
+    const pend={A,rope,B:B.slice(),Bp:B.slice(),phase:ph};
+    if(keep&&old[i]){pend.B=old[i].B.slice();pend.Bp=old[i].Bp.slice();project(pend);pend.Bp=pend.B.slice()}
+    else{const v=[.25*Math.sin(ph)*.6,0,-.55];kick(pend,v)}
+    P.push(pend);
+  }
+}
+const DT=1/120;
+function kick(p,v){for(let k=0;k<3;k++)p.Bp[k]-=v[k]*DT}
+function project(p){const d=[0,1,2].map(k=>p.B[k]-p.A[k]);const l=Math.hypot(...d)||1;for(let k=0;k<3;k++)p.B[k]=p.A[k]+d[k]*p.rope/l}
+let idle=0, simT=0, frozen=false, grab=null;
+function step(){
+  simT+=DT;idle+=DT;
+  const Lc=R.light, zmin=zMin();
+  P.forEach((p,i)=>{
+    const v=[0,1,2].map(k=>(p.B[k]-p.Bp[k])*(1-Lc.damping));
+    const acc=[0,-G,0];
+    if(grab&&grab.i===i){
+      const tgt=grab.target;
+      for(let k=0;k<3;k++){p.B[k]+= (tgt[k]-p.B[k])*.22;}
+      // keep velocity from the motion of the hand
+    } else if(idle>3.5&&Lc.autopilot>0){
+      const w=Math.sqrt(G/p.rope);
+      const dx=p.B[0]-p.A[0], dz=p.B[2]-p.A[2];
+      const vx=v[0]/DT, vz=v[2]/DT;
+      const az=Math.sqrt(dz*dz+vz*vz/(w*w)), ax=Math.sqrt(dx*dx+vx*vx/(w*w));
+      const tz=Lc.autopilot*(Lc.anchorD-zmin)*(.6+.45*Math.sin(.11*simT+p.phase));   // breathes: far passes, then a close one
+      const tx=tz*(.3+.25*Math.sin(.07*simT+p.phase*1.7));
+      const sz=Math.abs(vz)<.02?-1:Math.sign(vz), sx=Math.abs(vx)<.02?1:Math.sign(vx);
+      acc[2]+=sz*Math.max(-3,Math.min(3,4*(tz-az)));
+      acc[0]+=sx*Math.max(-2,Math.min(2,3*(tx-ax)));
+    }
+    const nb=[0,1,2].map(k=>p.B[k]+(grab&&grab.i===i?0:v[k])+acc[k]*DT*DT);
+    p.Bp=p.B.slice();
+    if(!(grab&&grab.i===i))p.B=nb;
+    project(p);
+    if(p.B[2]<zmin){const vz=p.B[2]-p.Bp[2];p.B[2]=zmin;p.Bp[2]=zmin+vz*.35;}
+    const zmax=R.wall.camC-.6;if(p.B[2]>zmax){p.B[2]=zmax;p.Bp[2]=zmax}
+    // cap speed
+    const sv=[0,1,2].map(k=>p.B[k]-p.Bp[k]);const sl=Math.hypot(...sv),cap=6*DT;
+    if(sl>cap)for(let k=0;k<3;k++)p.Bp[k]=p.B[k]-sv[k]*cap/sl;
+  });
+}
+
+/* ---------- view ---------- */
+let view={cx:0,cy:-.12,wpp:.004}, scale=1, W=1,H=1;
+function resize(){
+  const r=cv.getBoundingClientRect(), dpr=Math.min(devicePixelRatio||1,2)*scale;
+  W=Math.max(2,Math.round(r.width*dpr));H=Math.max(2,Math.round(r.height*dpr));
+  if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H}
+  view.wpp=Math.max(2.4*PANEL_W/W,3.2*PANEL_W/H);
+  view.cy=(H*view.wpp>4.2*PANEL_W)?-.15:-.06;
+}
+function screenOf(B){const C=R.wall.camC,sc=C/(C-B[2]);const cam=[R.wall.camX,.25];
+  const x=cam[0]+(B[0]-cam[0])*sc,y=cam[1]+(B[1]-cam[1])*sc;
+  const r=cv.getBoundingClientRect();
+  return [(x-view.cx)/view.wpp/(W/r.width)+r.width/2, r.height/2-(y-view.cy)/view.wpp/(H/r.height), sc]}
+
+let expo=1,snapExpo=true;
+function render(){
+  resize();gl.viewport(0,0,W,H);
+  const Lc=R.light, wl=R.wall, la=R.lattice, fm=R.film;
+  gl.uniform2f(U.uRes,W,H);gl.uniform3f(U.uView,view.cx,view.cy,view.wpp);
+  gl.uniform3f(U.uCam,wl.camX,.25,wl.camC);
+  const order=P.map((p,i)=>i).sort((a,b)=>P[a].B[2]-P[b].B[2]);
+  const Lp=new Float32Array(9),Ls=new Float32Array(36),Lg=new Float32Array(12),An=new Float32Array(9);
+  order.forEach((i,j)=>{Lp.set(P[i].B,j*3);Ls.set(D.spec[i],j*12);Lg.set([...D.glass[i],Lc.bulbR],j*4);An.set(P[i].A,j*3)});
+  gl.uniform1i(U.uNL,P.length);gl.uniform3fv(U.uLp,Lp);gl.uniform4fv(U.uLs,Ls);gl.uniform4fv(U.uLglass,Lg);gl.uniform3fv(U.uAnc,An);
+  gl.uniform1i(U.uNF,D.fam.length);gl.uniform4fv(U.uF,D.F);gl.uniform2fv(U.uF2,D.F2);
+  gl.uniform4f(U.uPat,la.density,la.void,la.rings,la.ringDepth);
+  gl.uniform4f(U.uPat2,la.trim,la.gap,la.split?1:0,la.seed);
+  gl.uniform4f(U.uPanel,PANEL_W,la.shape==="hex"?1:0,la.shape==="hex"?6:4,la.finH);
+  gl.uniform1f(U.uQ,D.s/16);
+  gl.uniform4f(U.uFilm,fm.lamA,fm.lamB,fm.lamC,fm.width);gl.uniform4f(U.uFilm2,fm.neff,fm.peak,fm.keep,fm.jitter);
+  gl.uniform3fv(U.uFilmMix,D.mix);
+  for(const [n,c] of [['uCr',0],['uCg',1],['uCb',2]])gl.uniform4fv(U[n],new Float32Array(W_RGB[c]));
+  gl.uniform3fv(U.uAlb,D.alb);
+  const dmin=Math.min(...P.map(p=>p.B[2]));
+  const target=wl.exposure*Math.pow(Math.min(dmin/Lc.anchorD,1.4),wl.autoExpose)*Math.pow(.55,2)*1.9/(Lc.mode==="rgb"?1:1);
+  if(snapExpo){expo=target;snapExpo=false}else expo+=(target-expo)*.12;
+  gl.uniform4f(U.uWall,wl.ambient,wl.seams?1:0,-2.35,expo);
+  gl.uniform4f(U.uMisc,wl.rootLine,wl.sliver,wl.glare,wl.tone);
+  gl.uniform1i(U.uMaxL,wl.maxLines);gl.uniform2f(U.uSoft,Lc.lightR,Math.round(Lc.samples));gl.uniform2f(U.uPost,wl.sat??1,0);gl.uniform4fv(U.uAmb,D.amb);
+  if(window.__strips){gl.enable(gl.SCISSOR_TEST);for(let y=0;y<H;y+=24){gl.scissor(0,y,W,24);gl.drawArrays(gl.TRIANGLES,0,3);gl.finish()}gl.disable(gl.SCISSOR_TEST)}
+  else gl.drawArrays(gl.TRIANGLES,0,3);
+}
+
+/* ---------- loop + governor ---------- */
+let last=performance.now(),acc=0,ft=16,fps=60;
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function frame(now){
+  const dt=Math.min(.1,(now-last)/1000);last=now;
+  ft=ft*.92+dt*1000*.08;
+  if(!frozen){acc+=dt*R.light.timeScale;let n=0;while(acc>=DT&&n<8){step();acc-=DT;n++}if(n===8)acc=0}
+  if(ft>24&&scale>.4)scale=Math.max(.4,scale*.94);else if(ft<15&&scale<1)scale=Math.min(1,scale*1.03);
+  render();hud();
+  requestAnimationFrame(frame);
+}
+function hud(){
+  if(document.documentElement.dataset.mode!=='dev')return;
+  const h=R.lattice.finH,p=P[0];const Dz=p.B[2];
+  document.getElementById('hud').textContent=
+`${R.world}
+bulb D      ${Dz.toFixed(3)}   x ${p.B[0].toFixed(2)}
+h / D       ${(h/Dz).toFixed(3)}
+stretch     r·h/(D−h) = ${(h/(Dz-h)).toFixed(2)}·r
+fin depth   ${h.toFixed(3)}  (${(h/D.s).toFixed(2)} cell)
+frame       ${ft.toFixed(1)} ms   scale ${scale.toFixed(2)}`;
+}
+
+/* ---------- interaction ---------- */
+let down=null,lastTap={t:0,x:0,y:0};
+const stage=document.getElementById('stage');
+stage.addEventListener('pointerdown',e=>{
+  idle=0;const r=cv.getBoundingClientRect();const x=e.clientX-r.left,y=e.clientY-r.top;
+  let bi=0,bd=1e9;P.forEach((p,i)=>{const s=screenOf(p.B);const d=Math.hypot(s[0]-x,s[1]-y);if(d<bd){bd=d;bi=i}});
+  down={x,y,t:performance.now(),i:bi,B0:P[bi].B.slice(),moved:false};
+  try{stage.setPointerCapture(e.pointerId)}catch(_){}
+});
+stage.addEventListener('pointermove',e=>{
+  if(!down)return;idle=0;const r=cv.getBoundingClientRect();const x=e.clientX-r.left,y=e.clientY-r.top;
+  const dx=x-down.x,dy=y-down.y;
+  if(!down.moved&&Math.hypot(dx,dy)>7)down.moved=true;
+  if(down.moved){
+    const C=R.wall.camC,B0=down.B0,k=view.wpp*(W/r.width)*(C-B0[2])/C;
+    const tx=B0[0]+dx*k, tz=Math.max(zMin(),Math.min(C-.7,B0[2]+dy*k*.9));
+    const p=P[down.i];const ddx=tx-p.A[0],ddz=tz-p.A[2];const hor=Math.min(Math.hypot(ddx,ddz),p.rope*.95);
+    const ang=Math.atan2(ddz,ddx);const yy=p.A[1]-Math.sqrt(p.rope*p.rope-hor*hor);
+    grab={i:down.i,target:[p.A[0]+Math.cos(ang)*hor,yy,p.A[2]+Math.sin(ang)*hor]};
+  }
+});
+function up(e){
+  if(!down)return;idle=0;const r=cv.getBoundingClientRect();const x=e.clientX-r.left,y=e.clientY-r.top;
+  if(!down.moved&&performance.now()-down.t<320){
+    const now=performance.now();
+    if(now-lastTap.t<330&&Math.hypot(x-lastTap.x,y-lastTap.y)<50){nextWorld();lastTap.t=0}
+    else{lastTap={t:now,x,y};nudge(down.i,x)}
+  }
+  grab=null;down=null;
+}
+stage.addEventListener('pointerup',up);stage.addEventListener('pointercancel',up);
+function nudge(i,sx){const p=P[i];const s=screenOf(p.B);const side=Math.max(-1,Math.min(1,(sx-s[0])/150));kick(p,[side*.55,0,-1.1])}
+function nextWorld(){worldIx=(worldIx+1)%WORLDS.length;setRecipe(clone(WORLDS[worldIx]),false)}
+
+/* ---------- dev bench ---------- */
+const SCHEMA=[
+ ['Light',[['light.anchorD','Hang distance from wall',.2,1.2,.01],['light.rope','Cord length',1,4.5,.05],['light.bulbR','Bulb size',.015,.07,.001],['light.lightR','Filament size (soft shadows)',0,.06,.001],['light.samples','Soft-shadow samples',1,4,1],['light.tempK','Filament temperature K',1600,6500,50],['light.power','Power',.2,3,.01],['light.damping','Air damping',0,.01,.0001],['light.autopilot','Ghost hand',0,1,.01],['light.timeScale','Time',.2,2,.01],['light.count','Bulbs',1,3,1],['light.spread','Bulb spacing',0,1,.01],['light.mode','Light spectrum',['bulb','rgb']]]],
+ ['Lattice',[['lattice.shape','Lattice',['square','hex']],['lattice.cells','Cells across',6,24,2],['lattice.finH','Fin depth h',.015,.16,.001],['lattice.ortho','Orthogonal fins'],['lattice.diag','Diagonal fins'],['lattice.split','Split arms (chevrons)'],['lattice.trim','End trim',0,.35,.005],['lattice.gap','Centre gap',0,.35,.005],['lattice.density','Density',.1,1,.01],['lattice.void','Centre void',0,.6,.01],['lattice.rings','Rings',0,6,.05],['lattice.ringDepth','Ring depth',0,1,.01],['lattice.seed','Seed',0,999,1]]],
+ ['Film',[['film.lamA','Film A reflects (nm)',380,720,1],['film.lamB','Film B reflects (nm)',380,720,1],['film.lamC','Film C reflects (nm)',380,720,1],['film.width','Band width',15,120,1],['film.neff','Effective index n',1.1,2.4,.01],['film.peak','Peak reflectance',.2,1,.01],['film.keep','Transmission keep',.7,1,.005],['film.jitter','Per-tab jitter nm',0,40,1],['film.mixA','Mix A',0,1,.01],['film.mixB','Mix B',0,1,.01],['film.mixC','Mix C',0,1,.01]]],
+ ['Wall & camera',[['wall.albedo','Wall colour','color'],['wall.whiteBalance','Camera white balance',0,1,.01],['wall.ambient','Ambient',0,.2,.001],['wall.tone','Highlight compression (γ)',.3,1,.01],['wall.sat','Saturation',0,2.5,.01],['wall.exposure','Exposure',.2,4,.01],['wall.autoExpose','Auto exposure',0,1.5,.01],['wall.seams','Wall seams'],['wall.camC','Camera distance',2,8,.05],['wall.camX','Camera offset',-1,1,.01],['wall.rootLine','Fin hairlines',0,1,.01],['wall.sliver','Film slivers',0,1,.01],['wall.glare','Bulb glare',0,2,.01],['wall.maxLines','Ray reach (lines)',2,12,1]]]
+];
+const get=(path)=>path.split('.').reduce((o,k)=>o[k],R);
+const set=(path,v)=>{const ks=path.split('.');ks.slice(0,-1).reduce((o,k)=>o[k],R)[ks.at(-1)]=v};
+const bench=document.getElementById('bench');
+function buildBench(){
+  bench.innerHTML='';
+  const wb=document.createElement('div');wb.className='btns';
+  WORLDS.forEach((w,i)=>{const b=document.createElement('button');b.textContent=w.world;if(R.world===w.world)b.className='on';b.onclick=()=>{worldIx=i;setRecipe(clone(w),false)};wb.appendChild(b)});
+  const h=document.createElement('h3');h.textContent='Worlds';bench.append(h,wb);
+  const ab=document.createElement('div');ab.className='btns';
+  [['Mutate',mutate],['Nudge',()=>{idle=0;nudge(0,innerWidth/2)}],['Freeze',function(){frozen=!frozen;this.classList.toggle('on',frozen)}],['Reset swing',()=>initLights(false)]].forEach(([t,f])=>{const b=document.createElement('button');b.textContent=t;b.onclick=f;ab.appendChild(b)});
+  bench.appendChild(ab);
+  // probe sliders (move bulb 0 by hand, freezes the swing)
+  const ph=document.createElement('h3');ph.textContent='Probe (freezes the swing)';bench.appendChild(ph);
+  [['D','Bulb distance',.08,1.2],['X','Bulb sideways',-1,1]].forEach(([k,lab,mn,mx])=>{
+    const row=document.createElement('div');row.className='row';
+    const l=document.createElement('label');l.textContent=lab;const o=document.createElement('output');
+    const inp=document.createElement('input');inp.type='range';inp.min=mn;inp.max=mx;inp.step=.005;
+    inp.value=k==='D'?P[0].B[2]:P[0].B[0];o.textContent=(+inp.value).toFixed(3);
+    inp.oninput=()=>{frozen=true;const p=P[0];const v=+inp.value;o.textContent=v.toFixed(3);
+      if(k==='D')p.B[2]=Math.max(zMin(),v);else p.B[0]=v;p.B[1]=p.A[1]-Math.sqrt(Math.max(p.rope**2-(p.B[0]-p.A[0])**2-(p.B[2]-p.A[2])**2,0));p.Bp=p.B.slice()};
+    row.append(l,o,inp);bench.appendChild(row)});
+  SCHEMA.forEach(([g,items])=>{
+    const h=document.createElement('h3');h.textContent=g;bench.appendChild(h);
+    items.forEach(([path,label,a,b,st])=>{
+      const v=get(path);
+      if(typeof v==='boolean'){const lab=document.createElement('label');lab.className='tog';const c=document.createElement('input');c.type='checkbox';c.checked=v;c.onchange=()=>{set(path,c.checked);apply(path)};lab.append(c,label);bench.appendChild(lab);return}
+      const row=document.createElement('div');row.className='row';const l=document.createElement('label');l.textContent=label;const o=document.createElement('output');
+      let inp;
+      if(Array.isArray(a)){inp=document.createElement('select');a.forEach(x=>{const op=document.createElement('option');op.textContent=x;inp.appendChild(op)});inp.value=v;inp.onchange=()=>{set(path,inp.value);apply(path)};inp.style.gridColumn='1/3'}
+      else if(a==='color'){inp=document.createElement('input');inp.type='color';inp.value=v;inp.oninput=()=>{set(path,inp.value);apply(path)}}
+      else{inp=document.createElement('input');inp.type='range';inp.min=a;inp.max=b;inp.step=st;inp.value=v;o.textContent=fmt(v);inp.oninput=()=>{const x=+inp.value;set(path,x);o.textContent=fmt(x);apply(path)}}
+      row.append(l,o,inp);bench.appendChild(row)});
+  });
+}
+const fmt=v=>Math.abs(v)>=100?v.toFixed(0):Math.abs(v)>=10?v.toFixed(1):v.toFixed(3);
+function apply(path){derive();if(/light\.(count|rope|anchorD|spread)/.test(path||''))initLights(path!=='light.count');writeJson()}
+function writeJson(){document.getElementById('json').value=JSON.stringify(R,null,1)}
+function setRecipe(r,keep){R=r;derive();initLights(keep);buildBench();writeJson()}
+function mutate(){
+  const r=clone(R);r.world="Mutant";
+  SCHEMA.forEach(([g,items])=>items.forEach(([path,label,a,b,st])=>{
+    if(/count|timeScale|camC|camX|maxLines|exposure|seams|albedo|damping|autopilot|mode/.test(path))return;
+    const ks=path.split('.');const o=r[ks[0]];const v=o[ks[1]];
+    if(typeof v==='boolean'){if(path!=='lattice.ortho')o[ks[1]]=Math.random()<.75;return}
+    if(Array.isArray(a)){o[ks[1]]=a[Math.random()*a.length|0];return}
+    if(typeof a!=='number')return;
+    let x=a+Math.random()*(b-a);if(st>=1)x=Math.round(x);if(path==='lattice.cells')x=2*Math.round(x/2);o[ks[1]]=x}));
+  if(!r.lattice.ortho&&!r.lattice.diag)r.lattice.diag=true;
+  r.lattice.finH=Math.min(r.lattice.finH,.42*2/r.lattice.cells*1.6);
+  setRecipe(r,true);
+}
+document.getElementById('copy').onclick=()=>{navigator.clipboard&&navigator.clipboard.writeText(document.getElementById('json').value)};
+document.getElementById('applyJson').onclick=()=>{try{setRecipe(JSON.parse(document.getElementById('json').value),true)}catch(e){alert('Recipe JSON did not parse: '+e.message)}};
+
+/* ---------- mode ---------- */
+const devBtn=document.getElementById('devBtn');
+function setMode(m){document.documentElement.dataset.mode=m;devBtn.setAttribute('aria-pressed',m==='dev');devBtn.textContent=m==='dev'?'DEV MODE · ON':'DEV MODE';if(m==='dev')buildBench()}
+devBtn.onclick=()=>setMode(document.documentElement.dataset.mode==='dev'?'toy':'dev');
+
+/* ---------- boot ---------- */
+const qs=new URLSearchParams(location.search);
+if(qs.get('world')){const i=WORLDS.findIndex(w=>w.world.toLowerCase().startsWith(qs.get('world').toLowerCase()));if(i>=0){worldIx=i;R=clone(WORLDS[i])}}
+if(reduce){R.light.autopilot=.25;R.light.damping=.004}
+derive();initLights(false);writeJson();
+if(location.hash==='#dev')setMode('dev');
+if(qs.get('D')){frozen=true;P.forEach((p,i)=>{p.B[2]=Math.max(zMin(),+qs.get('D'));p.B[0]=p.A[0]+(+qs.get('x')||0);p.B[1]=p.A[1]-Math.sqrt(p.rope**2-(p.B[0]-p.A[0])**2-(p.B[2]-p.A[2])**2);p.Bp=p.B.slice()});snapExpo=true}
+window.__lab={P,step:n=>{for(let i=0;i<n;i++)step()},render,setRecipe,get R(){return R},freeze:b=>frozen=b,set expo(v){expo=v}};
+if(qs.has('still')){scale=1;window.__strips=true;P.forEach(()=>{});render();hud();window.__still=true}else requestAnimationFrame(frame);
+</script>
+</body>
+</html>

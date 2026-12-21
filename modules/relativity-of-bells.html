@@ -1,0 +1,828 @@
+<!DOCTYPE html>
+<html lang="en" data-mode="toy">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="/gooae/shell/gooae-shell.css">
+<script src="/gooae/shell/gooae-shell.js" data-toy="relativity-of-bells" data-dev="#devBtn" data-bar="#bar" data-panel=".dev" data-frame="full"></script>
+<script src="/gooae/shell/gooae-sound.js"></script>
+<title>Relativity of Bells</title>
+<meta name="claude:search" content="A five-minute cinematic first-person flight through an impossible Escher-like hall where every face is a floor: staircases climb the floor, walls and ceiling, the camera turns with each gravity, and an endless lattice of engraved halls surrounds it. Sacred geometry medallions of dichroic film ring like drums when light orbs graze them, showing Chladni patterns and echoing rings across the engraved stone. Developer mode has a timeline, layers and engraving and film controls.">
+<style>
+:root{--ink:#efe8dc;--dim:#9a9389;--line:rgba(255,255,255,.12);--acc:#f3c77a}
+*{box-sizing:border-box}
+html,body{margin:0;background:#000;color:var(--ink);font:14px/1.45 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+#stage{position:fixed;inset:0;overflow:hidden;touch-action:none;background:#000}
+#gl{position:absolute;inset:0;width:100%;height:100%;display:block}
+.dev{display:none}
+html[data-mode=dev] .dev{display:block}
+html[data-mode=dev] body{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+html[data-mode=dev] #stage{position:relative;inset:auto;height:min(72vh,760px);border-radius:14px;flex:1 1 560px;min-width:300px}
+header.dev{padding:18px 20px 6px;max-width:1400px;margin:0 auto}
+header h1{margin:0 0 4px;font-size:20px}
+header p{margin:0;color:var(--dim);max-width:860px}
+#main{max-width:1400px;margin:0 auto}
+html[data-mode=dev] #main{display:flex;gap:16px;flex-wrap:wrap;padding:12px 20px}
+#bench{flex:0 1 380px;max-height:min(72vh,760px);overflow:auto;border:1px solid var(--line);border-radius:14px;padding:10px 12px;background:#121014}
+#bench h3{margin:12px 0 6px;font-size:12px;text-transform:uppercase;letter-spacing:.12em;color:var(--acc)}
+.row{display:grid;grid-template-columns:1fr 58px;gap:2px 8px;align-items:center;margin:3px 0}
+.row label{font-size:12px;color:#d6cfc4}
+.row input[type=range]{grid-column:1/3;width:100%;accent-color:#e9b65e}
+.row output{font:11px ui-monospace,monospace;color:var(--dim);text-align:right}
+.tog{display:flex;align-items:center;gap:8px;font-size:12px;margin:5px 0}
+.btns{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+button{font:12px ui-sans-serif,system-ui;color:var(--ink);background:#26222a;border:1px solid var(--line);border-radius:999px;padding:6px 11px;cursor:pointer}
+button.on{background:#e9b65e;color:#1a1408}
+#hud{position:absolute;left:10px;top:10px;font:11px/1.5 ui-monospace,monospace;color:#f4ecd8;background:rgba(0,0,0,.45);padding:6px 9px;border-radius:8px;pointer-events:none;white-space:pre}
+section.dev{max-width:1400px;margin:0 auto;padding:6px 20px 20px}
+section h2{font-size:15px;margin:14px 0 6px}
+section li{margin:3px 0;color:#d7d0c4}
+textarea{width:100%;height:150px;background:#121014;color:#d8d1c4;border:1px solid var(--line);border-radius:10px;font:11px ui-monospace,monospace;padding:8px}
+#bar{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:20;display:flex;gap:4px;padding:5px;border-radius:999px;background:rgba(10,8,12,.5);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.14)}
+#bar button{background:transparent;border:0;letter-spacing:.14em;font-size:11px;padding:7px 13px;color:#f1e9da}
+#bar button[aria-pressed=true]{background:#e9b65e;color:#1a1408}
+
+/* GOOAE pre-launch: no text highlighting (dev panels stay selectable) */
+html,body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+html[data-mode=dev] [data-shell-panel],textarea,input{-webkit-user-select:text;user-select:text}
+</style>
+</head>
+<body>
+<header class="dev">
+  <h1>Relativity of Bells</h1>
+  <p>An impossible hall in the spirit of Escher's Relativity, where every face is a floor. Floating staircases climb the floor, the walls and the ceiling, each with its own gravity, and faceless walkers climb them. You climb one staircase, step from its landing onto the wall, walk the wall up to the ceiling and cross it, then float through an armillary of dichroic rings around a mirror-vault lens bell. Then you leave through a dichroic-glazed arch into an endless lattice of identical halls, each turned to its own gravity and drawn in engraved ink. Each face of the hall carries one sacred-geometry medallion of dichroic ribbon. When a light orb grazes a medallion, it rings like a drum: a Chladni pattern blooms on it and reverberation rings ripple across the stone. Orbs passing through the armillary rings chime glass bells, and when the lens bell tolls, every medallion rings in sympathy.</p>
+</header>
+<div id="main">
+  <div id="stage"><canvas id="gl"></canvas><div id="hud" class="dev"></div></div>
+  <aside id="bench" class="dev"></aside>
+</div>
+<section class="dev">
+  <h2>Anatomy</h2>
+  <ul>
+    <li><b>Many gravities.</b> Six staircases, each defined by an origin, a run direction R, an up direction U (its gravity) and a step size. A staircase is the union of the three step boxes nearest the sample point, each a zig-zag block reaching 0.55 below its tread, with one rail and a landing. The camera walks each one at eye height along its own U, and turns 90° on the landings where two gravities meet.</li>
+    <li><b>Infinite halls.</b> Space repeats every 40 units. Each cell's hall is rotated by a hashed permutation of the axes with sign flips, so every neighbour has its own gravity. Ray steps are clamped to the gap between halls. Only the home hall is lit by the orbs; the rest are engraved by one moonlight.</li>
+    <li><b>Engraving.</b> Stone tone becomes hatch coverage: lines at 45° in the plane of the dominant normal, with crosshatch below half tone. Lines are antialiased with fwidth and fade to flat tone where they would alias. Coloured light still tints the paper.</li>
+    <li><b>Dichroic sacred geometry, not a full fill.</b> One medallion per face (Flower of Life, Metatron's Cube, Sri Yantra, 12-fold star, Seed of Life, golden spiral), drawn as distance-field ribbons. Each ribbon is a domed film whose colour comes from each orb's incidence angle through the reflectance table.</li>
+    <li><b>Sound made visible.</b> A medallion struck in mode (n, m) shows the nodal lines of cos(nθ)·cos(πmr/R) as glowing sand. Reverberation rings expand from it in 3D, with echoes every 0.45 s each at 0.65× the last.</li>
+    <li><b>Emergent bells.</b> Six orbs move on incommensurate 3D Lissajous paths. An orb within 1.4 of a medallion strikes it (a plate bell with circular-plate partials). An orb passing through an armillary ring's disc chimes glass. Passing through the lens bell tolls the deep bell, which sets every medallion ringing in sympathy. Breaching an arch film sounds a bowl.</li>
+  </ul>
+  <h2>Recipe</h2>
+  <textarea id="json" spellcheck="false"></textarea>
+  <div class="btns"><button id="copy">Copy recipe</button><button id="applyJson">Apply pasted recipe</button></div>
+</section>
+<div id="bar"><button id="sndBtn" aria-pressed="false">SOUND</button><button id="devBtn" aria-pressed="false">DEV MODE</button></div>
+
+<script id="fsScene" type="x-shader/x-fragment">#version 300 es
+precision highp float;
+out vec4 fragColor;
+uniform vec2 uRes;
+uniform float uTime;
+uniform vec3 uCam, uFw, uRt, uUp;
+uniform float uFov;
+uniform vec4 uL[6];      // orb xyz, intensity
+uniform vec4 uLS[12];    // orb spectra
+uniform vec4 uLC[6];     // orb rgb, radius
+uniform vec3 uRingN[3];  // armillary ring normals
+uniform vec3 uRingA[3];  // a tangent per ring (for ribbon tilt)
+uniform vec4 uStrike[8]; // medallion id, age, n, m
+uniform vec4 uStrikeC[8];// rgb, amp
+uniform vec4 uBellF;
+uniform vec4 uFig[3];    // feet xyz, stair index
+uniform vec4 uFigP[3];   // stride phase, -, -, -
+uniform sampler2D uLUT;
+uniform vec4 uCr[2]; uniform vec4 uCg[2]; uniform vec4 uCb[2];
+uniform vec4 uLook;      // hatch on, hatch density, ambient, fog
+uniform vec4 uLay;       // lattice, medallions, vault, arch films
+uniform vec4 uFilmL;     // lamA, lamB, lamC, neff
+uniform vec4 uPaper;     // paper rgb, ink strength
+
+const float TAU = 6.2831853, PI = 3.14159265, CELL = 52.;
+const vec3 SO[6] = vec3[6](vec3(0.,-12.,-6.), vec3(0.,-2.,12.), vec3(1.,12.,1.), vec3(-12.,-8.,-2.), vec3(12.,2.,-8.), vec3(-6.,-12.,8.));
+const vec3 SR[6] = vec3[6](vec3(0.,0.,1.), vec3(0.,1.,0.), vec3(-1.,0.,0.), vec3(0.,0.,-1.), vec3(0.,-1.,0.), vec3(1.,0.,0.));
+const vec3 SU[6] = vec3[6](vec3(0.,1.,0.), vec3(0.,0.,-1.), vec3(0.,-1.,0.), vec3(1.,0.,0.), vec3(-1.,0.,0.), vec3(0.,1.,0.));
+const vec4 SP[6] = vec4[6](vec4(14.,1.,.57,3.), vec4(14.,.8,.43,3.), vec4(10.,1.,.57,3.), vec4(8.,1.,.6,3.), vec4(12.,1.,.6,3.), vec4(10.,1.,.57,3.));
+const float BELLR = 2.2, RINGR = 5.;
+
+float hash1(vec3 p){ p = fract(p*vec3(.1031, .1030, .0973)); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y)*p.z); }
+vec3 hueRGB(float h){ return .5 + .5*cos(TAU*(vec3(0., .33, .67) + h)); }
+float sdBox(vec3 p, vec3 b){ vec3 q = abs(p) - b; return length(max(q, 0.)) + min(max(q.x, max(q.y, q.z)), 0.); }
+float sdCap(vec3 p, vec3 a, vec3 b, float r){ vec3 pa = p - a, ba = b - a; float h = clamp(dot(pa, ba)/dot(ba, ba), 0., 1.); return length(pa - ba*h) - r; }
+float cap2(vec2 p, vec2 a, vec2 b, float r){ vec2 pa = p - a, ba = b - a; float h = clamp(dot(pa, ba)/dot(ba, ba), 0., 1.); return length(pa - ba*h) - r; }
+vec3 toRGB(vec4 E0, vec4 E1){ return vec3(dot(E0,uCr[0]) + dot(E1,uCr[1]), dot(E0,uCg[0]) + dot(E1,uCg[1]), dot(E0,uCb[0]) + dot(E1,uCb[1])); }
+void filmR(float l0, float cos2, out vec4 R0, out vec4 R1){
+  float lc = l0*sqrt(max(1. - (1. - cos2)/(uFilmL.w*uFilmL.w), 0.));
+  float u = clamp((lc - 300.)/460., 0., 1.)*(255./256.) + .5/256.;
+  R0 = texture(uLUT, vec2(u, .25)); R1 = texture(uLUT, vec2(u, .75));
+}
+
+/* ---------- cells: every hall turned to its own gravity ---------- */
+vec3 orient(vec3 q, vec3 c){
+  if(dot(c, c) < .5) return q;
+  float h = hash1(c + 7.1), s = hash1(c + 3.3);
+  int o = int(h*6.);
+  vec3 r = o == 0 ? q : (o == 1 ? q.yzx : (o == 2 ? q.zxy : (o == 3 ? q.xzy : (o == 4 ? q.zyx : q.yxz))));
+  if(s < .5) r.xy = -r.xy; else if(s < .75) r.yz = -r.yz;
+  return r;
+}
+vec3 orientInv(vec3 r, vec3 c){   // inverse, for normals and directions
+  if(dot(c, c) < .5) return r;
+  float h = hash1(c + 7.1), s = hash1(c + 3.3);
+  int o = int(h*6.);
+  if(s < .5) r.xy = -r.xy; else if(s < .75) r.yz = -r.yz;
+  return o == 0 ? r : (o == 1 ? r.zxy : (o == 2 ? r.yzx : (o == 3 ? r.xzy : (o == 4 ? r.zyx : r.yxz))));
+}
+
+/* ---------- one hall ---------- */
+float stairs(vec3 p, int k, out float rail){
+  vec3 R = SR[k], U = SU[k], W = cross(R, U); vec4 P = SP[k];
+  vec3 q = p - SO[k]; vec3 l = vec3(dot(q, R), dot(q, U), dot(q, W));
+  float bound = sdBox(l - vec3(P.x*P.y*.5 + 1.4, P.x*P.z*.5, 0.), vec3(P.x*P.y*.5 + 3.2, P.x*P.z*.5 + 2.2, P.w*.5 + .6));
+  rail = 1e9;
+  if(bound > .8) return bound;
+  float i0 = clamp(floor(l.x/P.y), 0., P.x - 1.), d = 1e9;
+  for(int j = -1; j <= 1; j++){
+    float i = clamp(i0 + float(j), 0., P.x - 1.);
+    d = min(d, sdBox(l - vec3((i + .5)*P.y, (i + 1.)*P.z - (P.z + .55)*.5, 0.), vec3(P.y*.5, (P.z + .55)*.5, P.w*.5)));
+  }
+  d = min(d, sdBox(l - vec3(P.x*P.y + 1.4, P.x*P.z - .25, 0.), vec3(1.4, .25, P.w*.5 + .2)));
+  vec3 a = vec3(0., P.z + 1., P.w*.5 - .1), b = vec3(P.x*P.y, P.x*P.z + 1., P.w*.5 - .1);
+  rail = sdCap(l, a, b, .05);
+  float post = 1e9; float pi = clamp(floor(l.x/(P.y*3.) + .5), 0., floor(P.x/3.))*3.;
+  post = sdCap(l, vec3((pi + .5)*P.y, (pi + 1.)*P.z, P.w*.5 - .1), vec3((pi + .5)*P.y, (pi + 1.)*P.z + 1., P.w*.5 - .1), .04);
+  rail = min(rail, post);
+  return d;
+}
+// returns distance, material: 1 wall, 2 stairs, 3 rail, 4 bell, 5 walker, 6 armillary
+vec2 hall(vec3 p, bool home){
+  float w = max(sdBox(p, vec3(13.)), -sdBox(p, vec3(12.)));
+  // arches: one capsule hole per axis pair of faces at a = 6
+  w = max(w, -cap2(vec2(p.z, p.y), vec2(6., -3.), vec2(6., 3.), 2.));
+  w = max(w, -cap2(vec2(p.x, p.z), vec2(6., -3.), vec2(6., 3.), 2.));
+  w = max(w, -cap2(vec2(p.x, p.y), vec2(6., -3.), vec2(6., 3.), 2.));
+  vec2 res = vec2(w, 1.);
+  for(int k = 0; k < 6; k++){
+    float rl; float s = stairs(p, k, rl);
+    if(s < res.x) res = vec2(s, 2.);
+    if(rl < res.x) res = vec2(rl, 3.);
+  }
+  float b = length(p) - BELLR; if(b < res.x) res = vec2(b, 4.);
+  if(home){
+    for(int i = 0; i < 3; i++){
+      vec3 n = uRingN[i]; float h = dot(p, n); vec3 pp = p - n*h;
+      float tr = length(vec2(length(pp) - RINGR, h)) - .09;
+      if(tr < res.x) res = vec2(tr, 6.);
+    }
+    for(int f = 0; f < 3; f++){
+      vec3 F = uFig[f].xyz; int k = int(uFig[f].w + .5); vec3 U = SU[k], R = SR[k];
+      if(length(p - F - U) > 2.2) continue;
+      float ph = uFigP[f].x;
+      float bd = sdCap(p, F + U*.95, F + U*1.4, .2);
+      bd = min(bd, length(p - F - U*1.68) - .18);
+      bd = min(bd, sdCap(p, F + U*.95, F + R*sin(ph)*.22 + U*.05, .08));
+      bd = min(bd, sdCap(p, F + U*.95, F - R*sin(ph)*.22 + U*.05, .08));
+      bd = min(bd, sdCap(p, F + U*1.35, F + U*.9 + R*sin(ph + PI)*.2, .06));
+      if(bd < res.x) res = vec2(bd, 5.);
+    }
+  }
+  return res;
+}
+vec2 mapC(vec3 p, out vec3 cid, out vec3 q){
+  cid = floor(p/CELL + .5);
+  if(uLay.x < .5) cid = vec3(0.);
+  vec3 lp = p - cid*CELL;
+  q = orient(lp, cid);
+  vec2 h = hall(q, dot(cid, cid) < .5);
+  if(uLay.x > .5){ float gap = CELL - 13. - max(abs(lp.x), max(abs(lp.y), abs(lp.z))); h.x = min(h.x, max(gap, .3)); }
+  return h;
+}
+float mapD(vec3 p){ vec3 c, q; return mapC(p, c, q).x; }
+vec3 nrm(vec3 p, float e){
+  const vec2 k = vec2(1., -1.);
+  return normalize(k.xyy*mapD(p + k.xyy*e) + k.yyx*mapD(p + k.yyx*e) + k.yxy*mapD(p + k.yxy*e) + k.xxx*mapD(p + k.xxx*e));
+}
+float ao(vec3 p, vec3 n){ float o = 0., s = 1.; for(int i = 1; i <= 4; i++){ float h = .15*float(i); o += (h - mapD(p + n*h))*s; s *= .6; } return clamp(1. - 1.4*o, 0., 1.); }
+
+/* ---------- sacred geometry (face-local, radius R) ---------- */
+float segD(vec2 p, vec2 a, vec2 b){ vec2 pa = p - a, ba = b - a; float h = clamp(dot(pa, ba)/dot(ba, ba), 0., 1.); return length(pa - ba*h); }
+float ringD(vec2 p, vec2 c, float r){ return abs(length(p - c) - r); }
+vec2 dir(float a){ return vec2(cos(a), sin(a)); }
+float pattern(int id, vec2 p, float R){
+  float d = ringD(p, vec2(0.), R), r = length(p);
+  if(id == 0){ // flower of life
+    float r0 = R/3.;
+    if(r < R + .1){ d = min(d, ringD(p, vec2(0.), r0));
+      for(int i = 0; i < 6; i++){ float a = float(i)*TAU/6.; d = min(d, ringD(p, r0*dir(a), r0)); d = min(d, ringD(p, 2.*r0*dir(a), r0)); d = min(d, ringD(p, r0*(dir(a) + dir(a + TAU/6.)), r0)); } }
+  } else if(id == 1){ // metatron's cube
+    float r0 = R*.42;
+    for(int i = 0; i < 6; i++){ float a = float(i)*TAU/6. + PI/6.; vec2 o = 2.*r0*dir(a)*.98, n = r0*dir(a);
+      d = min(d, segD(p, o, 2.*r0*.98*dir(a + TAU/6.))); d = min(d, segD(p, o, 2.*r0*.98*dir(a + TAU/3.)));
+      d = min(d, segD(p, n, r0*dir(a + TAU/3.))); d = min(d, segD(p, vec2(0.), o)); d = min(d, segD(p, o, r0*dir(a + PI)));
+      d = min(d, ringD(p, o, r0*.45)); d = min(d, ringD(p, n, r0*.45)); }
+    d = min(d, ringD(p, vec2(0.), r0*.45));
+  } else if(id == 2){ // sri yantra-like interlocking triangles
+    for(int i = 0; i < 9; i++){ float s = R*(.9 - .085*float(i)); float up = mod(float(i), 2.) < .5 ? 1. : -1.; vec2 o = vec2(0., up*s*.08*float(i - 4));
+      vec2 a = o + s*vec2(0., up), b = o + s*vec2(.866, -.5*up), c = o + s*vec2(-.866, -.5*up);
+      d = min(d, min(segD(p, a, b), min(segD(p, b, c), segD(p, c, a)))); }
+    d = min(d, ringD(p, vec2(0.), R*.95));
+  } else if(id == 3){ // 12-fold star rosette
+    float a = atan(p.y, p.x), w = TAU/12.; float af = abs(mod(a, w) - w*.5); vec2 q = r*dir(af);
+    d = min(d, segD(q, R*.42*dir(w*.5), R*.95*vec2(1., 0.)));
+    d = min(d, segD(q, R*.42*dir(w*.5), R*.42*dir(-w*.5)));
+    d = min(d, ringD(p, vec2(0.), R*.42)); d = min(d, ringD(p, vec2(0.), R*.2));
+    d = min(d, segD(q, R*.2*dir(w*.5), R*.42*vec2(1., 0.)));
+  } else if(id == 4){ // seed of life with rings
+    float r0 = R*.5;
+    d = min(d, ringD(p, vec2(0.), r0));
+    for(int i = 0; i < 6; i++) d = min(d, ringD(p, r0*dir(float(i)*TAU/6.), r0));
+    d = min(d, ringD(p, vec2(0.), R*.78));
+  } else { // golden spiral with circles
+    float b = .3063489, a = atan(p.y, p.x);
+    float k = floor((log(max(r, .01)/(R*.06))/b - a)/TAU + .5);
+    float rs = R*.06*exp(b*(a + TAU*k)); d = min(d, abs(r - rs)*.9);
+    float k2 = floor((log(max(r, .01)/(R*.06))/b - (a + PI))/TAU + .5);
+    float rs2 = R*.06*exp(b*(a + PI + TAU*k2)); d = min(d, abs(r - rs2)*.9);
+    d = min(d, ringD(p, vec2(0.), R*.618)); d = min(d, ringD(p, vec2(0.), R*.382));
+    if(r > R) d = ringD(p, vec2(0.), R);
+  }
+  return d;
+}
+// which inner face a local point sits on, its medallion id and face coordinates
+int faceOf(vec3 q, vec3 n, out vec2 ab, out vec3 T1, out vec3 T2){
+  vec3 an = abs(n);
+  if(an.x > .9 && abs(abs(q.x) - 12.) < .05){ ab = vec2(q.z, q.y); T1 = vec3(0., 0., 1.); T2 = vec3(0., 1., 0.); return q.x > 0. ? 0 : 1; }
+  if(an.y > .9 && abs(abs(q.y) - 12.) < .05){ ab = vec2(q.x, q.z); T1 = vec3(1., 0., 0.); T2 = vec3(0., 0., 1.); return q.y > 0. ? 2 : 3; }
+  if(an.z > .9 && abs(abs(q.z) - 12.) < .05){ ab = vec2(q.x, q.y); T1 = vec3(1., 0., 0.); T2 = vec3(0., 1., 0.); return q.z > 0. ? 4 : 5; }
+  return -1;
+}
+vec3 medCenter(int f){
+  return f == 0 ? vec3(12., 0., -4.) : (f == 1 ? vec3(-12., 0., -4.) : (f == 2 ? vec3(-4., 12., 0.) : (f == 3 ? vec3(-4., -12., 0.) : (f == 4 ? vec3(-4., 0., 12.) : vec3(-4., 0., -12.)))));
+}
+
+/* ---------- lighting ---------- */
+vec3 orbLight(vec3 P, vec3 N){
+  vec3 c = vec3(0.);
+  for(int k = 0; k < 6; k++){ vec3 d = uL[k].xyz - P; float d2 = dot(d, d); c += uLC[k].rgb*uL[k].w*max(dot(N, d*inversesqrt(d2)), 0.)/(1. + d2*.035); }
+  if(uBellF.w > .01){ vec3 d = -P; float d2 = dot(d, d); c += uBellF.rgb*uBellF.w*3.*max(dot(N, d*inversesqrt(d2)), 0.)/(1. + d2*.03); }
+  return c;
+}
+vec3 orbSpec(vec3 P, vec3 R, float pw){
+  vec3 c = vec3(0.);
+  for(int k = 0; k < 6; k++){ vec3 d = uL[k].xyz - P; float d2 = dot(d, d); c += uLC[k].rgb*uL[k].w*pow(max(dot(R, d*inversesqrt(d2)), 0.), pw)*4./(1. + d2*.03); }
+  return c;
+}
+// spectral dichroic response of a film patch with normal n seen along rd
+vec3 dichroic(vec3 P, vec3 n, vec3 rd, float l0){
+  vec4 S0 = vec4(0.), S1 = vec4(0.), R0, R1; vec3 Rv = reflect(rd, n);
+  for(int k = 0; k < 6; k++){
+    vec3 d = uL[k].xyz - P; float d2 = dot(d, d); vec3 l = d*inversesqrt(d2);
+    float ci = dot(l, n); filmR(l0, ci*ci, R0, R1);
+    float E = uL[k].w/(1. + d2*.035);
+    float w = E*(max(ci, 0.)*.9 + pow(max(dot(Rv, l), 0.), 40.)*5. + .05);
+    S0 += uLS[2*k]*R0*w; S1 += uLS[2*k + 1]*R1*w;
+  }
+  return max(toRGB(S0, S1), 0.);
+}
+float hatch(vec2 uv, float dark){
+  float dens = uLook.y;
+  vec2 a = uv*dens;
+  float l1 = a.x + a.y, l2 = a.x - a.y;
+  float fw1 = fwidth(l1);
+  float c = 0.;
+  float w1 = clamp(dark*1.2, 0., 1.)*.5;
+  float m1 = smoothstep(w1 + fw1, w1 - fw1, abs(fract(l1) - .5));
+  float w2 = clamp(dark*1.6 - .7, 0., 1.)*.5;
+  float m2 = smoothstep(w2 + fw1, w2 - fw1, abs(fract(l2) - .5));
+  c = max(m1, m2);
+  float flat_ = clamp(dark*1.1, 0., 1.);
+  return mix(c, flat_, smoothstep(.25, .6, fw1));
+}
+vec3 voidCol(vec3 rd){
+  vec3 c = mix(vec3(.012, .012, .03), vec3(.03, .025, .06), .5 + .5*rd.y);
+  vec3 p = rd*160.; vec3 id = floor(p); float s = hash1(id);
+  if(s > .996) c += vec3(.75, .8, 1.)*smoothstep(.45, 0., length(fract(p) - .5))*(s - .996)*80.;
+  return c;
+}
+vec3 vault(vec3 p, vec3 d, float flash, vec3 fcol){
+  const float a = 1.3; vec3 col = vec3(0.); float w = 1.;
+  for(int i = 0; i < 5; i++){
+    vec3 tt = (sign(d)*a - p)/d; float t = min(tt.x, min(tt.y, tt.z)); p += d*t;
+    vec3 m = step(tt, vec3(t + 1e-5)); vec3 inf = abs(p)/a*(1. - m);
+    float hi = max(max(inf.x, inf.y), inf.z), lo = dot(inf, vec3(1.)) - hi, ed = min(1. - hi, lo);
+    vec3 hue = hueRGB(float(i)*.14 + uTime*.025);
+    col += w*((exp(-ed*ed*700.) + .3*exp(-ed*16.))*hue*(.8 + 3.5*flash) + hue*.04 + fcol*flash*.1);
+    d = reflect(d, -m*sign(p)); float an = .38; vec3 ax = normalize(m);
+    d = d*cos(an) + cross(ax, d)*sin(an) + ax*dot(ax, d)*(1. - cos(an)); w *= .76;
+  }
+  return col;
+}
+
+vec3 shade(vec3 P, vec3 rd, float t, vec2 hm, vec3 cid, vec3 q){
+  bool home = dot(cid, cid) < .5;
+  vec3 nW = nrm(P, .002 + .0008*t);
+  vec3 nL = orient(nW, cid);           // normal in hall frame
+  float mat = hm.y;
+  float occ = ao(P, nW);
+  float ee = length(nrm(P, max(.012, t*.0045)) - nW);
+  float edge = smoothstep(.12, .45, ee);
+  vec3 moon = normalize(vec3(.4, .8, .3));
+  vec3 paper = uPaper.rgb;
+  if(mat > 3.5 && mat < 4.5){
+    vec3 c = home ? vec3(0.) : q*0.; // bell
+    vec3 n = nL, rdl = orient(rd, cid);
+    float ci = max(dot(-rdl, n), 0.), Fr = .04 + .96*pow(1. - ci, 5.);
+    vec3 inner = uLay.z > .5 ? vault(q/BELLR, refract(rdl, n, 1./1.5), home ? uBellF.w : 0., uBellF.rgb) : vec3(.02);
+    vec3 refl = home ? orbSpec(q, reflect(rdl, n), 80.) : vec3(0.);
+    return mix(inner*(home ? 1. : .35), refl + voidCol(reflect(rd, nW))*.5, Fr);
+  }
+  if(mat > 5.5){ // armillary ribbon
+    return dichroic(q, nL, orient(rd, cid), uFilmL.y) + orbSpec(q, reflect(orient(rd, cid), nL), 60.)*.2;
+  }
+  vec3 light = home ? orbLight(q, nL) : vec3(0.);
+  float amb = uLook.z*(.6 + .4*nL.y) + (home ? 0. : .22);
+  vec3 lit = light + vec3(amb) + vec3(.35)*max(dot(orient(nW, vec3(0.)), moon), 0.)*(home ? .25 : 1.9);
+  lit *= occ;
+  if(mat > 4.5 && mat < 5.5){ // walker: a silhouette with a rim
+    float rim = pow(1. - max(dot(-rd, nW), 0.), 3.);
+    return vec3(.03, .028, .035) + rim*(lit*.4 + .05);
+  }
+  if(mat > 2.5 && mat < 3.5) return vec3(.04, .035, .045) + lit*.15;
+  // stone: engraved paper in coloured light
+  float Y = dot(lit, vec3(.2126, .7152, .0722));
+  vec3 tint = lit/max(Y, 1e-3);
+  float tone = clamp(Y*1.15, 0., 1.);
+  vec3 an = abs(nL);
+  vec2 uv = an.x > an.y && an.x > an.z ? q.zy : (an.y > an.z ? q.xz : q.xy);
+  float ink = uLook.x > .5 ? hatch(uv, 1. - tone) : 1. - tone;
+  vec3 col = paper*mix(vec3(1.), tint, home ? .55 : 0.)*mix(1., .05, ink*uPaper.w)*(home ? max(tone, .25) + .2 : .9);
+  if(!home) col *= .7 + .3*tone;
+  col *= 1. - .85*edge*uPaper.w;
+  // dichroic sacred geometry medallions on the inner faces
+  vec2 ab; vec3 T1, T2;
+  int f = mat < 1.5 ? faceOf(q, nL, ab, T1, T2) : -1;
+  vec3 C = f >= 0 ? medCenter(f) : vec3(0.);
+  if(f >= 0 && uLay.y > .5){
+    vec2 mc = f < 2 ? vec2(-4., 0.) : vec2(-4., 0.);
+    vec2 mp = ab - mc; float R = 5.5;
+    if(length(mp) < R + .3){
+      float px = t*1.6/uRes.y;
+      float pd = pattern(f, mp, R), wd = .07 + .5*px;
+      float m = smoothstep(wd + px, wd - px, pd);
+      if(home){
+        vec3 tilt = normalize(nL + (T1*mp.x + T2*mp.y)/R*.65 + nL*(pd - wd)*.0);
+        vec3 dc = dichroic(q, tilt, orient(rd, cid), f < 2 ? uFilmL.x : (f < 4 ? uFilmL.y : uFilmL.z));
+        col = mix(col, dc + vec3(.02), m);
+        // Chladni sand on struck medallions
+        for(int s = 0; s < 8; s++){
+          vec4 S = uStrike[s]; if(int(S.x + .5) != f || uStrikeC[s].w <= 0.) continue;
+          float r = length(mp)/R, th = atan(mp.y, mp.x);
+          float cf = cos(S.z*th + uTime*.2)*cos(PI*S.w*r + .3);
+          float sand = exp(-cf*cf*140.)*smoothstep(1.02, .96, r);
+          col += uStrikeC[s].rgb*sand*uStrikeC[s].w*exp(-S.y*.45)*2.2;
+        }
+      } else col = mix(col, paper*.08, m*.8);
+    }
+  }
+  // reverberation: rings echoing out from struck medallions, over every surface
+  if(home){
+    for(int s = 0; s < 8; s++){
+      vec4 S = uStrike[s]; if(uStrikeC[s].w <= 0.) continue;
+      float dd = length(q - medCenter(int(S.x + .5)));
+      float g = 0.;
+      for(int k = 0; k < 5; k++){ float age = S.y - .45*float(k); if(age < 0.) break; float rr = 5.5*age; g += exp(-pow((dd - rr)*2.4, 2.))*pow(.65, float(k)); }
+      col += uStrikeC[s].rgb*g*uStrikeC[s].w*exp(-S.y*.5)*.9;
+    }
+  }
+  return col;
+}
+
+void main(){
+  vec2 uv = (gl_FragCoord.xy - .5*uRes)/uRes.y;
+  vec3 rd = normalize(uFw*uFov + uRt*uv.x + uUp*uv.y);
+  vec3 ro = uCam;
+  float t = .02; vec2 hm = vec2(1e9, 0.); vec3 cid, q; bool hit = false;
+  for(int i = 0; i < 140; i++){
+    vec3 p = ro + rd*t;
+    hm = mapC(p, cid, q);
+    if(hm.x < .0015*t + .001){ hit = true; break; }
+    t += hm.x*.92;
+    if(t > 240.) break;
+  }
+  vec3 col;
+  if(hit){ vec3 P = ro + rd*t; mapC(P, cid, q); col = shade(P, rd, t, hm, cid, q); }
+  else { col = voidCol(rd); t = 240.; }
+  // arch films in the home hall
+  if(uLay.w > .5){
+    for(int a = 0; a < 6; a++){
+      int ax = a/2; float sg = mod(float(a), 2.) < .5 ? 1. : -1.;
+      float o = ax == 0 ? ro.x : (ax == 1 ? ro.y : ro.z), dd = ax == 0 ? rd.x : (ax == 1 ? rd.y : rd.z);
+      if(abs(dd) < 1e-5) continue;
+      float ta = (12.5*sg - o)/dd; if(ta < .01 || ta > t) continue;
+      vec3 P = ro + rd*ta;
+      vec2 ab = ax == 0 ? P.zy : (ax == 1 ? P.xz : P.xy);
+      if(cap2(ab, vec2(6., -3.), vec2(6., 3.), 2.) > 0.) continue;
+      vec3 n = ax == 0 ? vec3(1., 0., 0.) : (ax == 1 ? vec3(0., 1., 0.) : vec3(0., 0., 1.));
+      if(dot(n, rd) > 0.) n = -n;
+      vec4 R0, R1; float c = abs(dot(rd, n)); filmR(uFilmL.z - 40., c*c, R0, R1);
+      vec3 tr = max(toRGB(1. - R0*.85, 1. - R1*.85), 0.);
+      col = col*tr + dichroic(P, n, rd, uFilmL.z - 40.)*.6 + hueRGB(ab.y*.05 + uTime*.03)*exp(-pow(cap2(ab, vec2(6., -3.), vec2(6., 3.), 2.)*12., 2.))*.4;
+    }
+  }
+  // light orbs and their glow
+  for(int k = 0; k < 6; k++){
+    vec3 L = uL[k].xyz - ro; float b = dot(L, rd), h2 = max(dot(L, L) - b*b, 0.);
+    if(b > 0. && b < t + 1.){ float r = uLC[k].w; if(h2 < r*r) col = uLC[k].rgb*uL[k].w*3.; }
+    float h = sqrt(h2 + .04), T = min(t, 240.);
+    col += uLC[k].rgb*uL[k].w*(atan((T - b)/h) + atan(b/h))/h*uLook.w;
+  }
+  if(uBellF.w > .01){ float b = dot(-ro, rd), h = sqrt(max(dot(ro, ro) - b*b, 0.) + .5); col += uBellF.rgb*uBellF.w*(atan((t - b)/h) + atan(b/h))/h*uLook.w*4.; }
+  col = mix(voidCol(rd), col, exp(-max(t - 60., 0.)*.006));
+  fragColor = vec4(col, 1.);
+}
+</script>
+<script id="fsFilm" type="x-shader/x-fragment">#version 300 es
+precision highp float;
+out vec4 o; uniform sampler2D uScene, uPrev; uniform vec2 uRes; uniform float uDecay, uThr;
+void main(){ vec2 uv = gl_FragCoord.xy/uRes;
+  o = vec4(max(texture(uPrev, uv).rgb*uDecay, max(texture(uScene, uv).rgb - uThr, 0.)), 1.); }
+</script>
+<script id="fsComp" type="x-shader/x-fragment">#version 300 es
+precision highp float;
+out vec4 o; uniform sampler2D uScene, uFilm; uniform vec2 uRes; uniform vec4 uPost; uniform float uBloom;
+vec3 aces(vec3 x){ return clamp((x*(2.51*x + .03))/(x*(2.43*x + .59) + .14), 0., 1.); }
+void main(){ vec2 uv = gl_FragCoord.xy/uRes;
+  vec3 c = texture(uScene, uv).rgb + texture(uFilm, uv).rgb*uPost.y;
+  vec3 b = vec3(0.); vec2 px = 1./uRes;
+  for(int i = 0; i < 8; i++){ float a = float(i)*.785398; vec2 d = vec2(cos(a), sin(a));
+    b += max(texture(uScene, uv + d*px*5.).rgb - .8, 0.) + max(texture(uScene, uv + d*px*13.).rgb - .8, 0.)*.6; }
+  c += b*uBloom/8.;
+  c *= uPost.x;
+  float Y = dot(c, vec3(.2126, .7152, .0722)); c *= pow(1. + Y, -.35);
+  c = aces(c); c = pow(c, vec3(1./2.2));
+  vec2 q = uv - .5; c *= 1. - dot(q, q)*.55;
+  c = mix(c*uPost.z, vec3(1., .97, .92), uPost.w);
+  c += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233)))*43758.5453) - .5)/255.;
+  o = vec4(c, 1.);
+}
+</script>
+<script>
+"use strict";
+{
+/* ================= recipe ================= */
+const DEFAULT = {
+  film:{lamA:470, lamB:545, lamC:630, width:44, neff:1.75, peak:.92},
+  orbs:{power:2.2, size:.22, tint:.6},
+  look:{hatch:true, density:5, ambient:.06, glow:.004, paper:'#ece6d8', ink:.9},
+  post:{exposure:1.05, trailDecay:.85, trailGain:.45, trailThr:.95, bloom:.55},
+  bells:{root:65.41, volume:.75, reverb:.6},
+  layers:{lattice:true, medallions:true, vault:true, archFilms:true}
+};
+const clone=o=>JSON.parse(JSON.stringify(o));
+let R=clone(DEFAULT);
+const DUR=314, TAU=Math.PI*2;
+const smooth=(a,b,x)=>{const t=Math.min(Math.max((x-a)/(b-a),0),1);return t*t*(3-2*t)};
+const sub=(a,b)=>a.map((v,i)=>v-b[i]),add=(a,b)=>a.map((v,i)=>v+b[i]),mul=(a,s)=>a.map(v=>v*s),norm=a=>{const l=Math.hypot(...a)||1;return a.map(v=>v/l)},cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],mix3=(a,b,w)=>a.map((v,i)=>v+(b[i]-v)*w),len=a=>Math.hypot(...a);
+
+/* ================= the hall (mirrors the shader) ================= */
+const SO=[[0,-12,-6],[0,-2,12],[1,12,1],[-12,-8,-2],[12,2,-8],[-6,-12,8]];
+const SR=[[0,0,1],[0,1,0],[-1,0,0],[0,0,-1],[0,-1,0],[1,0,0]];
+const SU=[[0,1,0],[0,0,-1],[0,-1,0],[1,0,0],[-1,0,0],[0,1,0]];
+const SP=[[14,1,.57,3],[14,.8,.43,3],[10,1,.57,3],[8,1,.6,3],[12,1,.6,3],[10,1,.57,3]];
+const BELLR=2.2, RINGR=5;
+const sdBox=(p,b)=>{const q=p.map((v,i)=>Math.abs(v)-b[i]);return Math.hypot(...q.map(v=>Math.max(v,0)))+Math.min(Math.max(...q),0)};
+const cap2=(p,a,b,r)=>{const pa=[p[0]-a[0],p[1]-a[1]],ba=[b[0]-a[0],b[1]-a[1]];const h=Math.min(Math.max((pa[0]*ba[0]+pa[1]*ba[1])/(ba[0]*ba[0]+ba[1]*ba[1]),0),1);return Math.hypot(pa[0]-ba[0]*h,pa[1]-ba[1]*h)-r};
+function stairD(p,k){const Rr=SR[k],U=SU[k],W=cross(Rr,U),P=SP[k];const q=sub(p,SO[k]);const l=[dot(q,Rr),dot(q,U),dot(q,W)];
+  let d=1e9;for(let i=0;i<P[0];i++)d=Math.min(d,sdBox(sub(l,[(i+.5)*P[1],(i+1)*P[2]-(P[2]+.55)*.5,0]),[P[1]*.5,(P[2]+.55)*.5,P[3]*.5]));
+  d=Math.min(d,sdBox(sub(l,[P[0]*P[1]+1.4,P[0]*P[2]-.25,0]),[1.4,.25,P[3]*.5+.2]));return d}
+function hallD(p){
+  let w=Math.max(sdBox(p,[13,13,13]),-sdBox(p,[12,12,12]));
+  w=Math.max(w,-cap2([p[2],p[1]],[6,-3],[6,3],2));w=Math.max(w,-cap2([p[0],p[2]],[6,-3],[6,3],2));w=Math.max(w,-cap2([p[0],p[1]],[6,-3],[6,3],2));
+  let d=w;for(let k=0;k<6;k++)d=Math.min(d,stairD(p,k));d=Math.min(d,len(p)-BELLR);return d;
+}
+const stairEye=(k,u)=>{const P=SP[k];return add(add(SO[k],mul(SR[k],u)),mul(SU[k],(u/P[1]+.5)*P[2]+1.6))};
+
+/* ================= the six medallions ================= */
+const MED=[{c:[12,0,-4],n:[-1,0,0],fold:6,part:8},{c:[-12,0,-4],n:[1,0,0],fold:6,part:9},{c:[-4,12,0],n:[0,-1,0],fold:9,part:10},{c:[-4,-12,0],n:[0,1,0],fold:12,part:12},{c:[-4,0,12],n:[0,0,-1],fold:7,part:7},{c:[-4,0,-12],n:[0,0,1],fold:5,part:6}];
+
+/* ================= armillary and orbs ================= */
+function ringN(i,t){const a=t*[.05,-.037,.029][i]+i*1.1;const b=t*[.023,.041,-.031][i]+i*.7;
+  const base=[[1,0,0],[0,1,0],[0,0,1]][i];
+  // rotate base by a about y then b about x
+  let v=[base[0]*Math.cos(a)+base[2]*Math.sin(a),base[1],-base[0]*Math.sin(a)+base[2]*Math.cos(a)];
+  v=[v[0],v[1]*Math.cos(b)-v[2]*Math.sin(b),v[1]*Math.sin(b)+v[2]*Math.cos(b)];return norm(v)}
+const fin=t=>1-.95*smooth(284,299,t);
+const OW=[[.131,.173,.109],[.157,.121,.191],[.113,.199,.143],[.187,.137,.127],[.149,.167,.211],[.203,.113,.157]];
+function orbPos(k,t){const w=OW[k],f=fin(t),A=11.7*f*(.64+.36*Math.sin(.047*t+k*1.7));return [A*Math.sin(w[0]*t+k*1.3),A*Math.sin(w[1]*t+k*2.1+1),A*Math.sin(w[2]*t+k*.7+2)]}
+const orbLam=(k,t)=>550+140*Math.sin(t*.06+k*1.05);
+let taps=[];
+const flare=(k,t)=>taps.reduce((a,tp)=>a+(tp.k===k&&t>tp.t?1.5*Math.exp(-(t-tp.t)/1.5):0),0);
+
+/* ================= spectra ================= */
+const LAMS=[400,440,480,520,560,600,640,680];
+function g3(l,mu,s1,s2){const s=l<mu?s1:s2;const t=(l-mu)/s;return Math.exp(-.5*t*t)}
+function cmf(l){return [1.056*g3(l,599.8,37.9,31)+.362*g3(l,442,16,26.7)-.065*g3(l,501.1,20.4,26.2),.821*g3(l,568.8,46.9,40.5)+.286*g3(l,530.9,16.3,31.1),1.217*g3(l,437,11.8,36)+.681*g3(l,459,26,13.8)]}
+const MX=[[3.2406,-1.5372,-.4986],[-.9689,1.8758,.0415],[.0557,-.204,1.057]];
+const W_RGB=[[],[],[]];
+(function(){const sums=[0,0,0];LAMS.forEach((l,i)=>{const x=cmf(l);for(let c=0;c<3;c++){const v=MX[c][0]*x[0]+MX[c][1]*x[1]+MX[c][2]*x[2];W_RGB[c][i]=v;sums[c]+=v}});for(let c=0;c<3;c++)for(let i=0;i<8;i++)W_RGB[c][i]/=sums[c]})();
+function planck(T){return LAMS.map(l=>{const L=l*1e-9;return 1/(Math.pow(L,5)*(Math.exp(1.4388e-2/(L*T))-1))})}
+const specRGB=s=>[0,1,2].map(c=>s.reduce((a,v,i)=>a+v*W_RGB[c][i],0));
+const normE=s=>{const c=specRGB(s);const y=Math.max(c[0],0)+Math.max(c[1],0)+Math.max(c[2],0);return s.map(v=>v*3/y)};
+const band=(mu,w)=>LAMS.map(x=>Math.exp(-Math.pow((x-mu)/w,2))+.02);
+const WHITE=normE(planck(5600));
+function orbSpectrum(k,t){const b=normE(band(orbLam(k,t),36));const m=R.orbs.tint;return WHITE.map((v,i)=>v*(1-m)+b[i]*m)}
+const hueRGB=h=>[0,.33,.67].map(o=>.5+.5*Math.cos(TAU*(o+h)));
+const lamRGB=l=>{const c=specRGB(band(l,30)).map(v=>Math.max(v,0));const m=Math.max(...c,1e-6);return c.map(v=>v/m)};
+
+/* ================= the walk: each gravity in turn ================= */
+const PATH=[];   // t, pos, target, up
+(function(){
+  const push=(t,p,tg,up)=>PATH.push({t,p,tg,up});
+  const seg=(t0,t1,fn)=>{const N=Math.ceil((t1-t0)*10);for(let i=0;i<=N;i++){const u=i/N;const r=fn(u);push(t0+u*(t1-t0),r[0],r[1],r[2])}};
+  const ease=u=>u*u*(3-2*u);
+  // 1. ascent of the floor stairs
+  seg(0,30,u=>{const s=.5+13*u;return [stairEye(0,s),add(stairEye(0,s+4),[0,.4,0]),[0,1,0]]});
+  // 2. the landing: the wall becomes the floor
+  const a0=stairEye(0,13.5),a1=[0,-2.4,9.4],a2=stairEye(1,.5);
+  seg(30,43,u=>{const e=ease(u);const p=u<.5?mix3(a0,a1,ease(u*2)):mix3(a1,a2,ease(u*2-1));return [p,mix3([0,-3,14],stairEye(1,4.5),e),norm(mix3([0,1,0],[0,0,-1],e))]});
+  // 3. up the wall
+  seg(43,75,u=>{const s=.5+10.5*u;return [stairEye(1,s),add(stairEye(1,s+4),[0,0,-.4]),[0,0,-1]]});
+  // 4. the ceiling becomes the floor
+  const b0=stairEye(1,11),b1=stairEye(2,.5);
+  seg(75,88,u=>{const e=ease(u);return [mix3(b0,b1,e),mix3([0,15,4],stairEye(2,4.5),e),norm(mix3([0,0,-1],[0,-1,0],e))]});
+  // 5. across the ceiling
+  seg(88,124,u=>{const s=.5+9*u;return [stairEye(2,s),add(stairEye(2,s+4),[0,-.4,0]),[0,-1,0]]});
+  // 6. float through the armillary, gravity turning as you go
+  const c0=stairEye(2,9.5);
+  seg(124,134,u=>{const e=ease(u);return [mix3(c0,[-6.2,2.2,4.8],e),mix3(stairEye(2,13),[0,0,0],e),norm(mix3([0,-1,0],[.3,-.2,1],e))]});
+  seg(134,198,u=>{const ph=Math.atan2(4.8,-6.2)+u*TAU*1.35;const tilt=u*1.4;
+    const n=norm([Math.sin(tilt)*.6,Math.cos(tilt),Math.sin(tilt*.7)*.4]);let e1=norm(cross(n,[0,0,1]));if(len(cross(n,[0,0,1]))<.2)e1=[1,0,0];const e2=cross(n,e1);
+    const r=7.9;const p=add(mul(e1,r*Math.cos(ph)),mul(e2,r*Math.sin(ph)));const p2=add(p,mul(n,1.2*Math.sin(u*9)));
+    return [p2,[0,0,0],norm(mix3(n,[.3,-.2,1],Math.max(0,1-u*6)))]});
+  // 7. out through the arch into the infinite halls
+  const d0=PATH[PATH.length-1].p;
+  seg(198,214,u=>{const e=ease(u);const p=u<.4?mix3(d0,[8,0,6],ease(u/.4)):mix3([8,0,6],[26,0,6],ease((u-.4)/.6));return [p,mix3([0,0,0],[40,4,6],e),norm(mix3(PATH[PATH.length-1].up,[0,1,0],ease(Math.min(u*2,1))))]});
+  const L=[[26,0,6],[26,13,18],[26,26,26],[13,32,26],[0,30,14],[6,26,2]];
+  seg(214,254,u=>{const x=u*(L.length-1);const i=Math.min(Math.floor(x),L.length-2),f=ease(x-i);const p=mix3(L[i],L[i+1],f);
+    const look=mix3(L[Math.min(i+1,L.length-1)],L[Math.min(i+2,L.length-1)],f);return [p,add(look,[Math.sin(u*7)*8,-4,Math.cos(u*5)*8]),norm([Math.sin(u*TAU*.7)*.5,1,Math.cos(u*TAU*.5)*.3])]});
+  // 8. back in through the ceiling arch, down to the bell
+  seg(254,272,u=>{const e=ease(u);return [mix3([6,26,2],[6,7.5,0],e),mix3([6,0,0],[0,0,0],e),norm(mix3([0,0,-1],[1,.3,0],e))]});
+  seg(272,DUR,u=>{const ph=u*1.2;const p=[6.4*Math.cos(ph)*.9+.4,7.5-3.5*ease(Math.min(u*2,1)),6.4*Math.sin(ph)];return [p,[0,0,0],norm([1-u*.7,.3+u,0])]});
+  // smooth
+  const raw=PATH.map(o=>({t:o.t,p:o.p.slice(),tg:o.tg.slice(),up:o.up.slice()}));
+  for(let i=0;i<PATH.length;i++){const acc={p:[0,0,0],tg:[0,0,0],up:[0,0,0]};let w=0;
+    for(let j=-12;j<=12;j++){const q=raw[Math.min(Math.max(i+j,0),raw.length-1)];const ww=1-Math.abs(j)/13;for(const k of ['p','tg','up'])acc[k]=add(acc[k],mul(q[k],ww));w+=ww}
+    PATH[i]={t:raw[i].t,p:mul(acc.p,1/w),tg:mul(acc.tg,1/w),up:norm(acc.up)}}
+})();
+function pathAt(t){t=Math.min(Math.max(t,0),DUR);let lo=0,hi=PATH.length-1;while(hi-lo>1){const m=(lo+hi)>>1;if(PATH[m].t<=t)lo=m;else hi=m}
+  const a=PATH[lo],b=PATH[hi];const u=b.t>a.t?(t-a.t)/(b.t-a.t):0;return {p:mix3(a.p,b.p,u),tg:mix3(a.tg,b.tg,u),up:norm(mix3(a.up,b.up,u))}}
+function camera(t){
+  const s=pathAt(t);const fw=norm(sub(s.tg,s.p));let rt=cross(fw,s.up);if(len(rt)<.05)rt=cross(fw,[.3,.9,.2]);rt=norm(rt);const up=cross(rt,fw);
+  const bob=.03*Math.sin(t*1.9);return {p:add(s.p,mul(up,bob)),fw,rt,up};
+}
+
+/* ================= events: where the bells come from ================= */
+const ARCHES=[];for(let ax=0;ax<3;ax++)for(const sg of [1,-1])ARCHES.push({ax,sg});
+const inArch=(ax,p)=>{const ab=ax===0?[p[2],p[1]]:(ax===1?[p[0],p[2]]:[p[0],p[1]]);return cap2(ab,[6,-3],[6,3],2)<0};
+const BREACH=[];
+(function(){for(const A of ARCHES){let prev=null;for(let t=0;t<=DUR;t+=.05){const p=camera(t).p;const s=p[A.ax]-12.5*A.sg;if(prev!==null&&Math.sign(s)!==Math.sign(prev)&&inArch(A.ax,p))BREACH.push({t,p});prev=s}}})();
+let medState=[], strikes=[];
+function crossings(k,t0,t1){
+  const out=[];const p0=orbPos(k,t0),p1=orbPos(k,t1);
+  MED.forEach((M,i)=>{const d1=dot(sub(p1,M.c),M.n),d0=dot(sub(p0,M.c),M.n);
+    const inPlane=sub(sub(p1,M.c),mul(M.n,d1));const near=d1<2.1&&len(inPlane)<6.3;const was=d0<2.1&&len(sub(sub(p0,M.c),mul(M.n,d0)))<6.3;
+    if(near&&!was)out.push({kind:'plate',med:i,pos:p1,n:M.fold,m:1+k%3,part:M.part,lam:orbLam(k,t1)})});
+  for(let i=0;i<3;i++){const n=ringN(i,t1);const s0=dot(p0,n),s1=dot(p1,n);if(s0*s1<0){const w=s0/(s0-s1);const x=mix3(p0,p1,w);if(len(x)<RINGR&&len(x)>BELLR)out.push({kind:'glass',pos:x,part:[9,10,12][i]*(1+k%2),lam:orbLam(k,t1)})}}
+  const b0=len(p0),b1=len(p1);if(b0>BELLR&&b1<=BELLR)out.push({kind:'big',pos:mix3(p0,p1,(BELLR-b0)/(b1-b0)),part:2,lam:520});
+  return out;
+}
+function addStrike(c,t){
+  if(c.kind==='plate'){strikes.push({med:c.med,t,n:c.n,m:c.m,rgb:lamRGB(c.lam),amp:1})}
+  if(c.kind==='big'&&t-bigT>5){MED.forEach((M,i)=>strikes.push({med:i,t:t+.15+i*.07,n:M.fold,m:1,rgb:hueRGB(t*.05+i*.16),amp:.55}));bigT=t}
+}
+let bigT=-99;
+function rebuild(t){strikes=[];bigT=-99;for(let s=Math.max(0,t-8);s<t;s+=1/30){const e=Math.min(s+1/30,t);for(let k=0;k<6;k++)for(const c of crossings(k,s,e))addStrike(c,e)}}
+
+/* ================= audio ================= */
+let AC=null,master,dry,wet,soundOn=false,voices=0;
+if(window.GooSound)GooSound.watch(()=>AC);
+function initAudio(){
+  if(AC)return;
+  AC=new (window.AudioContext||window.webkitAudioContext)();
+  const comp=AC.createDynamicsCompressor();comp.threshold.value=-18;comp.ratio.value=3;
+  master=AC.createGain();master.gain.value=0;master.connect(comp);comp.connect(AC.destination);
+  dry=AC.createGain();dry.connect(master);
+  const conv=AC.createConvolver();const len_=AC.sampleRate*7|0;const buf=AC.createBuffer(2,len_,AC.sampleRate);
+  for(let ch=0;ch<2;ch++){const d=buf.getChannelData(ch);let lp=0;for(let i=0;i<len_;i++){lp=lp*.55+(Math.random()*2-1)*.45;d[i]=lp*Math.pow(1-i/len_,2.2)}}
+  conv.buffer=buf;wet=AC.createGain();wet.connect(conv);conv.connect(master);setMix();
+}
+function setMix(){if(!AC)return;dry.gain.value=1-R.bells.reverb*.5;wet.gain.value=R.bells.reverb*1.5;master.gain.setTargetAtTime(soundOn?R.bells.volume:0,AC.currentTime,.3)}
+const BELLS={glass:[[1,1,3.4],[2,.4,2.1],[3,.2,1.4],[4.16,.11,.9],[5.43,.05,.6]],
+  plate:[[1,1,4.5],[1.59,.6,3.4],[2.14,.45,2.6],[2.3,.35,2.2],[2.65,.25,1.8],[2.92,.15,1.4]],
+  big:[[1,1,9],[2,.5,6],[3.01,.28,4],[4.2,.15,2.4],[5.4,.08,1.5]],
+  bowl:[[1,1,10],[2.02,.55,7],[2.98,.3,5],[4.1,.14,3],[.5,.35,9]]};
+function bell(freq,gain,pan,kind){
+  if(!AC||!soundOn||gain<.004||voices>44)return;
+  const t0=AC.currentTime+.015;const out=AC.createGain();out.gain.value=gain;
+  const p=AC.createStereoPanner();p.pan.value=Math.max(-1,Math.min(1,pan));out.connect(p);p.connect(dry);p.connect(wet);
+  let longest=0;voices++;
+  for(const [r,a,dec] of BELLS[kind]){if(freq*r>12000)continue;const o=AC.createOscillator();o.frequency.value=freq*r+(Math.random()-.5)*.6;
+    const g=AC.createGain();g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(a*.2,t0+.004);g.gain.exponentialRampToValueAtTime(.0001,t0+dec);
+    o.connect(g);g.connect(out);o.start(t0);o.stop(t0+dec+.05);longest=Math.max(longest,dec)}
+  setTimeout(()=>voices--,longest*1000+80);
+}
+
+/* ================= GL ================= */
+const cv=document.getElementById('gl');
+const gl=cv.getContext('webgl2',{antialias:false,preserveDrawingBuffer:/snap/.test(location.search)});
+const FLOAT=!!gl.getExtension('EXT_color_buffer_float');
+const VS=`#version 300 es
+in vec2 p;void main(){gl_Position=vec4(p,0.,1.);}`;
+function mk(id){const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))throw new Error(id+': '+gl.getShaderInfoLog(o));return o};
+  const p=gl.createProgram();gl.attachShader(p,sh(gl.VERTEX_SHADER,VS));gl.attachShader(p,sh(gl.FRAGMENT_SHADER,document.getElementById(id).textContent));gl.linkProgram(p);
+  if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(p));
+  const U={};const n=gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);for(let i=0;i<n;i++){const info=gl.getActiveUniform(p,i);U[info.name.replace(/\[0\]$/,'')]=gl.getUniformLocation(p,info.name)}
+  return {p,U}}
+const SC=mk('fsScene'),FI=mk('fsFilm'),CO=mk('fsComp');
+const vb=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,vb);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
+[SC,FI,CO].forEach(P=>{const l=gl.getAttribLocation(P.p,'p');gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,2,gl.FLOAT,false,0,0)});
+const lut=gl.createTexture();
+function buildLUT(){const d=new Uint8Array(256*2*4);for(let x=0;x<256;x++){const lc=300+460*x/255;for(let i=0;i<8;i++){const v=Math.pow((LAMS[i]-lc)/R.film.width,2);d[((i<4?0:1)*256+x)*4+(i%4)]=Math.round(255*R.film.peak*Math.exp(-v*v))}}
+  gl.bindTexture(gl.TEXTURE_2D,lut);gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,256,2,0,gl.RGBA,gl.UNSIGNED_BYTE,d);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)}
+buildLUT();
+function makeTarget(w,h){const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);
+  gl.texImage2D(gl.TEXTURE_2D,0,FLOAT?gl.RGBA16F:gl.RGBA8,w,h,0,gl.RGBA,FLOAT?gl.HALF_FLOAT:gl.UNSIGNED_BYTE,null);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+  const f=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,f);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,t,0);return {t,f,w,h}}
+let tgt=null,filmA=null,filmB=null;
+let scale=matchMedia('(pointer:coarse)').matches?.4:.6,W=2,H=2,RW=2,RH=2;
+function resize(){
+  const r=cv.getBoundingClientRect(),dpr=Math.min(devicePixelRatio||1,1.5);
+  W=Math.max(2,Math.round(r.width*dpr));H=Math.max(2,Math.round(r.height*dpr));
+  if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H}
+  const rw=Math.max(2,Math.round(W*scale)),rh=Math.max(2,Math.round(H*scale));
+  if(!tgt||tgt.w!==rw||tgt.h!==rh){[tgt,filmA,filmB].forEach(o=>{if(o){gl.deleteTexture(o.t);gl.deleteFramebuffer(o.f)}});
+    tgt=makeTarget(rw,rh);filmA=makeTarget(rw,rh);filmB=makeTarget(rw,rh);
+    [filmA,filmB].forEach(o=>{gl.bindFramebuffer(gl.FRAMEBUFFER,o.f);gl.clearColor(0,0,0,1);gl.clear(gl.COLOR_BUFFER_BIT)})}
+  RW=rw;RH=rh;
+}
+const hex2lin=h=>{const n=parseInt(h.slice(1),16);return [(n>>16)&255,(n>>8)&255,n&255].map(v=>Math.pow(v/255,2.2))};
+const FIGS=[{k:3,per:23,ph:0},{k:4,per:27,ph:2},{k:5,per:21,ph:4}];
+function figure(i,t){const F=FIGS[i],P=SP[F.k];const span=P[0]*P[1]-.6;const u=.3+span*(.5-.5*Math.cos(TAU*t/F.per+F.ph));
+  const step=Math.min(Math.floor(u/P[1]),P[0]-1);const feet=add(add(SO[F.k],mul(SR[F.k],u)),mul(SU[F.k],(step+1)*P[2]));return {feet,ph:u/P[1]*Math.PI}}
+function sceneUniforms(t,cam){
+  const U=SC.U;gl.useProgram(SC.p);
+  gl.uniform2f(U.uRes,RW,RH);gl.uniform1f(U.uTime,t);
+  gl.uniform3fv(U.uCam,cam.p);gl.uniform3fv(U.uFw,cam.fw);gl.uniform3fv(U.uRt,cam.rt);gl.uniform3fv(U.uUp,cam.up);
+  const asp=RW/RH;const vf=asp<1?Math.min(2*Math.atan(Math.tan(36*Math.PI/180)/asp),86*Math.PI/180):66*Math.PI/180;
+  gl.uniform1f(U.uFov,1/Math.tan(vf/2));
+  const L=new Float32Array(24),LS=new Float32Array(48),LC=new Float32Array(24);
+  for(let k=0;k<6;k++){L.set([...orbPos(k,t),R.orbs.power*(1+flare(k,t))*(.3+.7*smooth(0,6,t))],k*4);const s=orbSpectrum(k,t);LS.set(s,k*8);LC.set([...specRGB(s).map(v=>Math.max(v,0)),R.orbs.size*(1+.4*flare(k,t))],k*4)}
+  gl.uniform4fv(U.uL,L);gl.uniform4fv(U.uLS,LS);gl.uniform4fv(U.uLC,LC);
+  const rn=new Float32Array(9),ra=new Float32Array(9);for(let i=0;i<3;i++){const n=ringN(i,t);rn.set(n,i*3);ra.set(norm(cross(n,[.3,.8,.5])),i*3)}
+  gl.uniform3fv(U.uRingN,rn);gl.uniform3fv(U.uRingA,ra);
+  const st=new Float32Array(32),sc=new Float32Array(32);
+  strikes.filter(s=>t>=s.t).slice(-8).forEach((s,i)=>{st.set([s.med,t-s.t,s.n,s.m],i*4);sc.set([...s.rgb,s.amp],i*4)});
+  gl.uniform4fv(U.uStrike,st);gl.uniform4fv(U.uStrikeC,sc);
+  const ba=bigT>-50?1.6*Math.exp(-(t-bigT)*1.1):0;gl.uniform4f(U.uBellF,...hueRGB(t*.05),t>=bigT?ba:0);
+  const fg=new Float32Array(12),fp=new Float32Array(12);FIGS.forEach((F,i)=>{const f=figure(i,t);fg.set([...f.feet,F.k],i*4);fp.set([f.ph,0,0,0],i*4)});
+  gl.uniform4fv(U.uFig,fg);gl.uniform4fv(U.uFigP,fp);
+  gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,lut);gl.uniform1i(U.uLUT,2);
+  gl.uniform4fv(U.uCr,new Float32Array(W_RGB[0]));gl.uniform4fv(U.uCg,new Float32Array(W_RGB[1]));gl.uniform4fv(U.uCb,new Float32Array(W_RGB[2]));
+  const Lk=R.look;gl.uniform4f(U.uLook,Lk.hatch?1:0,Lk.density,Lk.ambient,Lk.glow);
+  const Ly=R.layers;gl.uniform4f(U.uLay,Ly.lattice?1:0,Ly.medallions?1:0,Ly.vault?1:0,Ly.archFilms?1:0);
+  gl.uniform4f(U.uFilmL,R.film.lamA,R.film.lamB,R.film.lamC,R.film.neff);
+  gl.uniform4f(U.uPaper,...hex2lin(Lk.paper),Lk.ink);
+}
+let strips=false;
+function drawScene(t){
+  const cam=camera(t);sceneUniforms(t,cam);
+  gl.bindFramebuffer(gl.FRAMEBUFFER,tgt.f);gl.viewport(0,0,RW,RH);
+  if(strips){gl.enable(gl.SCISSOR_TEST);for(let y=0;y<RH;y+=8){gl.scissor(0,y,RW,8);gl.drawArrays(gl.TRIANGLES,0,3);gl.finish()}gl.disable(gl.SCISSOR_TEST)}
+  else gl.drawArrays(gl.TRIANGLES,0,3);
+  gl.useProgram(FI.p);gl.bindFramebuffer(gl.FRAMEBUFFER,filmB.f);
+  gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,tgt.t);gl.uniform1i(FI.U.uScene,0);
+  gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,filmA.t);gl.uniform1i(FI.U.uPrev,1);
+  gl.uniform2f(FI.U.uRes,RW,RH);gl.uniform1f(FI.U.uDecay,R.post.trailDecay);gl.uniform1f(FI.U.uThr,R.post.trailThr);
+  gl.drawArrays(gl.TRIANGLES,0,3);[filmA,filmB]=[filmB,filmA];
+  return cam;
+}
+function composite(t){
+  gl.useProgram(CO.p);gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,W,H);
+  gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,tgt.t);gl.uniform1i(CO.U.uScene,0);
+  gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,filmA.t);gl.uniform1i(CO.U.uFilm,1);
+  gl.uniform2f(CO.U.uRes,W,H);
+  const fade=smooth(0,5,t)*(1-smooth(305,DUR,t)),white=.18*Math.exp(-Math.pow((t-299.5)/1.8,2));
+  gl.uniform4f(CO.U.uPost,R.post.exposure,FLOAT?R.post.trailGain:0,fade,white);gl.uniform1f(CO.U.uBloom,R.post.bloom);
+  gl.drawArrays(gl.TRIANGLES,0,3);
+}
+
+/* ================= clock and events ================= */
+let T=0,playing=true,speed=1,last=performance.now(),ft=20,strikeLog=[];
+let breachDone=new Set();
+function resetEvents(t){rebuild(t);breachDone=new Set(BREACH.filter(b=>b.t<=t));taps=[]}
+function events(t0,t1,cam){
+  if(t1<t0||t1-t0>.5){resetEvents(t1);return}
+  const n=Math.max(1,Math.ceil((t1-t0)*60));
+  for(let s=0;s<n;s++){const a=t0+(t1-t0)*s/n,b=t0+(t1-t0)*(s+1)/n;
+    for(let k=0;k<6;k++)for(const c of crossings(k,a,b)){
+      addStrike(c,b);strikeLog.push(b);
+      const d=sub(c.pos,cam.p);const sg=1/(1+dot(d,d)/90);const pan=dot(norm(d),cam.rt)*.85;
+      if(c.kind==='plate')bell(R.bells.root*c.part*(1+k%3*.5),sg*.9,pan,'plate');
+      else if(c.kind==='glass')bell(R.bells.root*c.part,sg*.6,pan,'glass');
+      else{const sym=b-bigT<.05;bell(R.bells.root*2,1.1,pan,'big');if(sym)MED.forEach((M,i)=>setTimeout(()=>{const dd=sub(M.c,camera(T).p);bell(R.bells.root*M.part,.35/(1+dot(dd,dd)/90),dot(norm(dd),camera(T).rt)*.8,'plate')},150+i*70))}
+    }}
+  BREACH.forEach(b=>{if(!breachDone.has(b)&&b.t>t0&&b.t<=t1){breachDone.add(b);bell(R.bells.root,1,0,'bowl');bell(R.bells.root*1.5,.45,.2,'bowl')}});
+  strikes=strikes.filter(s=>t1-s.t<10);strikeLog=strikeLog.filter(x=>x>t1-60);
+}
+function frame(now){
+  const dt=Math.min(.1,(now-last)/1000);last=now;ft=ft*.9+dt*1000*.1;
+  const t0=T;
+  if(playing){T+=dt*speed;if(T>=DUR){T=0;resetEvents(0)}}
+  resize();const cam=drawScene(T);composite(T);
+  if(playing)events(t0,T,cam);
+  if(ft>36&&scale>.24)scale=Math.max(.24,scale*.95);else if(ft<22&&scale<.85)scale=Math.min(.85,scale*1.02);
+  hud();requestAnimationFrame(frame);
+}
+const CHAP=[[0,'Ascent'],[30,'The wall becomes the floor'],[43,'Up the wall'],[75,'The ceiling becomes the floor'],[88,'Across the ceiling'],[124,'The armillary'],[198,'Through the arch'],[214,'The infinite halls'],[254,'Return'],[284,'Unison']];
+const chapterAt=t=>CHAP.filter(c=>c[0]<=t).pop()[1];
+function hud(){
+  if(document.documentElement.dataset.mode!=='dev')return;
+  document.getElementById('hud').textContent=
+`${chapterAt(T)}   ${Math.floor(T/60)}:${String(Math.floor(T%60)).padStart(2,'0')} / 5:14
+strikes/min ${strikeLog.length}   ringing medallions ${new Set(strikes.filter(s=>T-s.t<4&&T>=s.t).map(s=>s.med)).size}/6
+up ${camera(T).up.map(v=>v.toFixed(2)).join(' ')}
+frame ${ft.toFixed(1)} ms   scale ${scale.toFixed(2)}${FLOAT?'':'  (no float targets)'}`;
+  const sl=document.getElementById('tl');if(sl&&!sl.matches(':active'))sl.value=T;
+}
+
+/* ================= touch ================= */
+const stage=document.getElementById('stage');
+const sndBtn=document.getElementById('sndBtn'),devBtn=document.getElementById('devBtn');
+stage.addEventListener('pointerdown',()=>{
+  if(!AC){initAudio();soundOn=true;setMix();sndBtn.setAttribute('aria-pressed','true');sndBtn.textContent='SOUND · ON'}
+  else if(AC.state==='suspended')AC.resume();
+  const cam=camera(T);let best=-1,bd=1e9;
+  for(let k=0;k<6;k++){const d=sub(orbPos(k,T),cam.p);const dd=len(d);if(dot(norm(d),cam.fw)>.2&&dd<bd){bd=dd;best=k}}
+  if(best>=0){taps.push({k:best,t:T});const d=sub(orbPos(best,T),cam.p);bell(R.bells.root*[8,9,10,12,14,16][best],.5/(1+dot(d,d)/90),dot(norm(d),cam.rt)*.8,'glass')}
+});
+sndBtn.onclick=e=>{e.stopPropagation();initAudio();if(AC.state==='suspended')AC.resume();soundOn=!soundOn;setMix();sndBtn.setAttribute('aria-pressed',soundOn);sndBtn.textContent=soundOn?'SOUND · ON':'SOUND'};
+
+/* ================= dev bench ================= */
+const SCHEMA=[
+ ['Engraving',[['look.density','Hatch lines per unit',1,14,.1],['look.ink','Ink strength',0,1,.01],['look.ambient','Ambient',0,.4,.005]]],
+ ['Orbs',[['orbs.power','Power',.2,6,.05],['orbs.size','Size',.05,.6,.01],['orbs.tint','Spectral tint',0,.95,.01],['look.glow','Glow',0,.02,.0002]]],
+ ['Dichroic film',[['film.lamA','Film A reflects nm',380,720,1],['film.lamB','Film B reflects nm',380,720,1],['film.lamC','Film C reflects nm',380,720,1],['film.width','Band width',15,120,1],['film.neff','Effective index n',1.1,2.4,.01],['film.peak','Peak reflectance',.2,1,.01]]],
+ ['Exposure & trails',[['post.exposure','Exposure',.3,4,.01],['post.trailDecay','Trail decay',0,.97,.005],['post.trailGain','Trail gain',0,2,.01],['post.bloom','Bloom',0,2,.01]]],
+ ['Bells',[['bells.root','Root Hz',32,220,.01],['bells.volume','Volume',0,1.5,.01],['bells.reverb','Reverb',0,1,.01]]],
+];
+const getP=p=>p.split('.').reduce((o,k)=>o[k],R),setP=(p,v)=>{const k=p.split('.');k.slice(0,-1).reduce((o,x)=>o[x],R)[k.at(-1)]=v};
+const fmt=v=>Math.abs(v)>=100?v.toFixed(0):Math.abs(v)>=10?v.toFixed(1):v.toFixed(3);
+function buildBench(){
+  const b=document.getElementById('bench');b.innerHTML='';
+  const h=document.createElement('h3');h.textContent='Timeline';b.appendChild(h);
+  const row=document.createElement('div');row.className='row';
+  const tl=document.createElement('input');tl.type='range';tl.id='tl';tl.min=0;tl.max=DUR;tl.step=.1;tl.value=T;tl.style.gridColumn='1/3';
+  tl.oninput=()=>{T=+tl.value;resetEvents(T)};row.appendChild(tl);b.appendChild(row);
+  const bt=document.createElement('div');bt.className='btns';
+  const pb=document.createElement('button');pb.textContent=playing?'Pause':'Play';pb.onclick=()=>{playing=!playing;pb.textContent=playing?'Pause':'Play';last=performance.now()};bt.appendChild(pb);
+  [.5,1,2,4].forEach(s=>{const x=document.createElement('button');x.textContent=s+'×';if(s===speed)x.className='on';x.onclick=()=>{speed=s;buildBench()};bt.appendChild(x)});
+  b.appendChild(bt);
+  const cb=document.createElement('div');cb.className='btns';
+  CHAP.forEach(([t,n])=>{const x=document.createElement('button');x.textContent=n;x.onclick=()=>{T=t+.01;resetEvents(T)};cb.appendChild(x)});
+  b.appendChild(cb);
+  const lh=document.createElement('h3');lh.textContent='Layers';b.appendChild(lh);
+  [['look','hatch','engraving hatch']].concat(Object.keys(R.layers).map(k=>['layers',k,k])).forEach(([g,k,lab])=>{const l=document.createElement('label');l.className='tog';const c=document.createElement('input');c.type='checkbox';c.checked=R[g][k];c.onchange=()=>{R[g][k]=c.checked;writeJson()};l.append(c,lab);b.appendChild(l)});
+  const pr=document.createElement('div');pr.className='row';const pl=document.createElement('label');pl.textContent='Paper colour';const pi=document.createElement('input');pi.type='color';pi.value=R.look.paper;pi.oninput=()=>{R.look.paper=pi.value;writeJson()};pr.append(pl,document.createElement('output'),pi);b.appendChild(pr);
+  const ab=document.createElement('div');ab.className='btns';
+  const mu=document.createElement('button');mu.textContent='Mutate';mu.onclick=mutate;ab.appendChild(mu);
+  const rs=document.createElement('button');rs.textContent='Reset recipe';rs.onclick=()=>{R=clone(DEFAULT);buildLUT();buildBench();writeJson()};ab.appendChild(rs);
+  b.appendChild(ab);
+  SCHEMA.forEach(([g,items])=>{const h=document.createElement('h3');h.textContent=g;b.appendChild(h);
+    items.forEach(([p,lab,a,c,st])=>{const r=document.createElement('div');r.className='row';const l=document.createElement('label');l.textContent=lab;const o=document.createElement('output');
+      const i=document.createElement('input');i.type='range';i.min=a;i.max=c;i.step=st;i.value=getP(p);o.textContent=fmt(getP(p));
+      i.oninput=()=>{setP(p,+i.value);o.textContent=fmt(+i.value);if(p.startsWith('bells.'))setMix();if(/film\.(width|peak)/.test(p))buildLUT();writeJson()};r.append(l,o,i);b.appendChild(r)})});
+}
+function mutate(){SCHEMA.forEach(([g,items])=>items.forEach(([p,lab,a,c,st])=>{if(/volume|reverb|exposure|power|root|ink/.test(p))return;let x=a+Math.random()*(c-a);if(st>=1)x=Math.round(x);setP(p,x)}));buildLUT();buildBench();writeJson()}
+function writeJson(){document.getElementById('json').value=JSON.stringify(R,null,1)}
+document.getElementById('copy').onclick=()=>{try{navigator.clipboard.writeText(document.getElementById('json').value)}catch(_){}};
+document.getElementById('applyJson').onclick=()=>{try{R=Object.assign(clone(DEFAULT),JSON.parse(document.getElementById('json').value));buildLUT();buildBench()}catch(e){document.getElementById('json').value='/* did not parse: '+e.message+' */\n'+document.getElementById('json').value}};
+function setMode(m){document.documentElement.dataset.mode=m;devBtn.setAttribute('aria-pressed',m==='dev');devBtn.textContent=m==='dev'?'DEV MODE · ON':'DEV MODE';if(m==='dev')buildBench()}
+devBtn.onclick=e=>{e.stopPropagation();setMode(document.documentElement.dataset.mode==='dev'?'toy':'dev')};
+devBtn.addEventListener('pointerdown',e=>e.stopPropagation());sndBtn.addEventListener('pointerdown',e=>e.stopPropagation());
+
+/* ================= boot ================= */
+writeJson();
+const qs=new URLSearchParams(location.search);
+if(location.hash==='#dev')setMode('dev');
+window.__hb={camera,hallD,orbPos,crossings,BREACH,DUR,strikesAt:t=>{rebuild(t);return strikes.length}};
+if(qs.has('still')){
+  const t=+qs.get('t')||0;scale=+qs.get('scale')||.5;strips=true;resize();rebuild(t);
+  for(let i=3;i>=0;i--)drawScene(Math.max(t-i/30,0));
+  composite(t);T=t;hud();window.__still=true;
+} else {resetEvents(0);requestAnimationFrame(frame)}
+}
+</script>
+</body>
+</html>
