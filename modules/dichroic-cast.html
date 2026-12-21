@@ -454,9 +454,11 @@ function step(){
 }
 
 /* ---------- view ---------- */
-let view={cx:0,cy:-.12,wpp:.004}, scale=1, W=1,H=1;
+/* phones start soft and sharpen once frames run smoothly (GOOAE pre-launch: light start) */
+const PHONE=matchMedia('(pointer:coarse)').matches, S_MIN=PHONE?.3:.4, S_MAX=PHONE?.85:1, DPR_MAX=PHONE?1.5:2;
+let view={cx:0,cy:-.12,wpp:.004}, scale=PHONE?.45:1, W=1,H=1;
 function resize(){
-  const r=cv.getBoundingClientRect(), dpr=Math.min(devicePixelRatio||1,2)*scale;
+  const r=cv.getBoundingClientRect(), dpr=Math.min(devicePixelRatio||1,DPR_MAX)*scale;
   W=Math.max(2,Math.round(r.width*dpr));H=Math.max(2,Math.round(r.height*dpr));
   if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H}
   view.wpp=Math.max(2.4*PANEL_W/W,3.2*PANEL_W/H);
@@ -503,7 +505,7 @@ function frame(now){
   const dt=Math.min(.1,(now-last)/1000);last=now;
   ft=ft*.92+dt*1000*.08;
   if(!frozen){acc+=dt*R.light.timeScale;let n=0;while(acc>=DT&&n<8){step();acc-=DT;n++}if(n===8)acc=0}
-  if(ft>24&&scale>.4)scale=Math.max(.4,scale*.94);else if(ft<15&&scale<1)scale=Math.min(1,scale*1.03);
+  if(ft>24&&scale>S_MIN)scale=Math.max(S_MIN,scale*.94);else if(ft<15&&scale<S_MAX)scale=Math.min(S_MAX,scale*1.03);
   render();hud();
   requestAnimationFrame(frame);
 }

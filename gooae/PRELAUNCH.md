@@ -177,6 +177,15 @@ Only **Home ✕** stays on the bar while either screen shows. A piece that
 handles context loss itself keeps doing so. A piece can raise the screen
 from its own failure path with `GooShell.glFail()`.
 
+**Light start (checker column `phone`):** a WebGL piece starts soft on
+phones and sharpens only once frames run smoothly: a `pointer:coarse`
+branch that starts the render scale low (about 0.3 to 0.45) with a ceiling
+below 1, or a pixel-ratio cap of 1.5 or less. One slow first frame at full
+sharpness can reset a phone's graphics, and Chrome then blocks WebGL for
+the whole site until it restarts. (Dec 21: Dichroic Cast started at full
+sharpness; Harmonic Bells passed this check but its shader is heavy, which
+only a phone run shows.)
+
 **By hand:** open the live page with `?nogl=1` (the shell refuses WebGL):
 the glitch screen shows, Reload works, Home ✕ goes back to the Blossom.
 On a device with WebGL, `?gllost=1` drops the context after 3 s: "tap to
@@ -192,8 +201,11 @@ the piece run yet.
 
 **By hand:** before the bubble goes live, open the piece at its live
 address (`osstessela.com/gooae/toys/<slug>/`) on a real phone and watch it
-draw, play and open Dev. If nobody can, launch it and say plainly that it
-hasn't been seen running.
+draw, play and open Dev for a minute. Then open one other WebGL piece. If
+that one shows the glitch screen, the new piece reset the phone's graphics
+and Chrome blocked the site: lighten its start or its shader, restart
+Chrome, and test again. If nobody can do this run, launch it and say
+plainly that it hasn't been seen running.
 
 ---
 

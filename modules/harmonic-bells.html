@@ -623,7 +623,9 @@ function makeTarget(w,h){const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D
   const f=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,f);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,t,0);
   return {t,f,w,h}}
 let tgt=null,filmA=null,filmB=null;
-let scale=matchMedia('(pointer:coarse)').matches?.45:.6, W=2,H=2,RW=2,RH=2;
+/* phones start soft and sharpen once frames run smoothly (GOOAE pre-launch: light start) */
+const PHONE=matchMedia('(pointer:coarse)').matches, S_MIN=PHONE?.22:.3, S_MAX=PHONE?.7:.85;
+let scale=PHONE?.3:.6, W=2,H=2,RW=2,RH=2;
 function resize(){
   const r=cv.getBoundingClientRect(),dpr=Math.min(devicePixelRatio||1,1.5);
   W=Math.max(2,Math.round(r.width*dpr));H=Math.max(2,Math.round(r.height*dpr));
@@ -736,7 +738,7 @@ function frame(now){
   resize();
   const cam=drawScene(T);composite(T);
   if(playing)events(t0,T,cam);
-  if(ft>36&&scale>.3)scale=Math.max(.3,scale*.95);else if(ft<22&&scale<.85)scale=Math.min(.85,scale*1.02);
+  if(ft>36&&scale>S_MIN)scale=Math.max(S_MIN,scale*.95);else if(ft<22&&scale<S_MAX)scale=Math.min(S_MAX,scale*1.02);
   hud();
   requestAnimationFrame(frame);
 }

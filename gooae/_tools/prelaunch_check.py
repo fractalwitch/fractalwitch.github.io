@@ -14,6 +14,8 @@ page is only a stub) and prints one line per toy:
     tutorial   how-to-play tutorial animation (games only)
     webgl      a WebGL piece loads the gooae shell, whose guard shows the
                can't-start glitch screen or "tap to restart" instead of a blank page
+    phone      a WebGL piece starts light on phones (pointer:coarse branch, or a
+               pixel-ratio cap of 1.5 or less) so its first frames can't reset the GPU
 
 This is a static read of the source. It can't hear a phone or watch the
 tutorial play, so finish with the by-hand checks in PRELAUNCH.md.
@@ -133,6 +135,19 @@ def check_gl(src):
     return 'pass', 'shell WebGL guard'
 
 
+def check_phone(src):
+    if check_gl(src)[0] == 'n/a':
+        return 'n/a', 'no WebGL'
+    if re.search(r'pointer\s*:\s*coarse', src):
+        return 'pass', 'phone start'
+    caps = [float(x) for x in re.findall(r'devicePixelRatio\s*\|\|\s*1\s*\)?\s*,\s*([0-9.]+)\s*\)', src)]
+    if 'devicePixelRatio' not in src:
+        return 'pass', 'no pixel-ratio scaling'
+    if caps and max(caps) <= 1.5:
+        return 'pass', 'pixel ratio capped at %g' % max(caps)
+    return 'fail', 'starts at full sharpness on phones: add a pointer:coarse start or cap the pixel ratio at 1.5'
+
+
 def main(argv):
     reg = json.load(open(os.path.join(GOOAE, 'toys.json'), encoding='utf-8'))
     toys = reg['toys']
@@ -149,7 +164,7 @@ def main(argv):
             print('%-24s page not found' % t['slug']); bad += 1; continue
         res = [('sound', check_sound(src)), ('select', check_select(src, t)),
                ('bar', check_bar(src, t['slug'])), ('tutorial', check_tutorial(src, t)),
-               ('webgl', check_gl(src))]
+               ('webgl', check_gl(src)), ('phone', check_phone(src))]
         bad += any(r[0] == 'fail' for _, r in res)
         cells = '  '.join('%s %s' % (mark[r[0]], k) for k, r in res)
         notes = '; '.join('%s: %s' % (k, r[1]) for k, r in res if r[1] and r[0] != 'n/a')
