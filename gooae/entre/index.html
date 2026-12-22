@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The Long Melt</title>
+<meta name="claude:search" content="The Long Melt is a scrolling, touchable art piece: a jeweled gate with living curtains, a dive through a galaxy into the glowing heart of a tentacled goddess, a winding spiral, a honey goddess, a fall of molten gold onto a rainbow dreamer, a carnival queen, an interactive ∆ oracle whose three spheres change the goo, light and membrane of the whole page, a mirror runway, a garden of eyes, galaxy wings, a tentacle vortex, a rainbow breath, a kiss, a horned devourer who eats every swipe, and a crowned eye. Swipes leave ripples, dripping goo and light. Optional live sound.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,600&family=Cormorant:wght@500;600&display=swap">
+<style>
+/* Palette from the texture study: void silk, deep plum, amethyst, hot magenta, rose goo, blush pearl, rose gold, molten gold, starlight */
+:root{color-scheme:dark;--void:#0a0410;--plum:#2b0a35;--amethyst:#7a2bbf;--rose:#ff2e9a;--pearl:#ffc3d8;--gold:#f5b061;--star:#fff3ff}
+*{box-sizing:border-box;min-width:0}
+html{background:var(--void);scrollbar-width:none}::-webkit-scrollbar{display:none;width:0;height:0}
+body{margin:0;background:var(--void);color:var(--star);font:600 17px/1.4 Cormorant,Georgia,serif;overflow-x:clip;touch-action:pan-y;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+#gl{position:fixed;inset:0;width:100%;height:100%;display:block}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="gl" role="img" aria-label="A jeweled gate with galaxy curtains, a violet goddess with tentacle hair and a burning heart, a spiral of eyes, a goddess eating a golden heart, a sleeping dreamer in rainbow goo, a three-eyed carnival queen, an oracle holding a triangle of three glowing spheres, a runway of dripping gowns, a tree of eyes, galaxy wings, a tentacle star around a vortex, a figure breathing rainbow, two faces kissing, a horned figure with an open mouth, and a giant crowned eye. Touching the surface leaves ripples, goo and light."></canvas>
+<main id="track"><h1 class="vh">The Long Melt</h1></main>
+
+<style>
+#load{position:fixed;inset:0;display:grid;place-items:center;background:var(--void);transition:opacity 1.1s;z-index:3}
+#load i{width:3px;height:34vh;border-radius:3px;background:linear-gradient(var(--amethyst),var(--rose),var(--gold));transform-origin:top;transform:scaleY(var(--p,.04));transition:transform .4s;position:relative}
+#load.off{opacity:0;pointer-events:none}
+#stop{display:none;position:relative;z-index:2;padding:0 0 60px}#stop img{width:100%;display:block}#stop p{padding:20px;text-align:center}
+</style>
+<div id="load" role="status" aria-label="Loading the art"><i></i></div>
+<div id="stop"><p>This browser can't run the live version, so here is the art on its own.</p></div>
+
+<style>
+#dev{position:fixed;left:0;right:0;bottom:0;z-index:2;display:flex;flex-direction:column;align-items:center;pointer-events:none;padding:0 12px 14px}
+#dev>*{pointer-events:auto}
+button{font:inherit;color:var(--star);cursor:pointer;min-height:44px;border-radius:22px;border:1px solid #ffc3d83d;background:#1a082652;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.bar{display:flex;gap:8px}#tog{padding:0 20px;font-size:15px}#ear{width:44px;padding:0;display:grid;place-items:center}
+.bar button{opacity:.62;transition:opacity .3s}.bar button:hover,#tog[aria-expanded=true],#ear[aria-pressed=true]{opacity:1}
+#ear .wave,#ear[aria-pressed=true] .mute{display:none}#ear[aria-pressed=true] .wave{display:inline}
+#panel{width:min(460px,100%);max-height:46vh;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;margin-bottom:10px;padding:18px 18px 14px;border-radius:26px;background:#14061ed9;border:1px solid #f5b06155;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+#panel[hidden]{display:none}
+#panel h2{font:600 30px/1.05 "Bodoni Moda",Didot,serif;margin:0 0 6px;color:var(--pearl)}
+#panel p{margin:0 0 14px}
+#panel h3{font:600 18px/1.2 "Bodoni Moda",Didot,serif;margin:18px 0 6px;color:var(--gold)}
+.row{display:flex;flex-wrap:wrap;gap:8px}.row button{padding:0 16px;font-size:16px}
+.row button[aria-pressed=true]{background:#c01a80;border-color:#ff8fc4}
+#knobs label{display:grid;grid-template-columns:9.5em minmax(0,1fr);align-items:center;min-height:40px;gap:10px}
+input[type=range]{width:100%;accent-color:var(--rose);height:28px;margin:0}
+</style>
+<div id="dev">
+  <section id="panel" hidden aria-label="Dev mode">
+    <h2>The Long Melt</h2>
+    <p>Scroll to fall. Swipe, tap or hold to press the surface. Hold a moment before you move and you can paint in any direction.</p>
+    <div class="row" id="jumps"></div>
+    <h3>Layers</h3><div class="row" id="layers"></div>
+    <h3>∆ Goo</h3><div class="row" id="mats"></div>
+    <h3>∆ Light</h3><div class="row" id="lights"></div>
+    <h3>∆ Membrane</h3><div class="row" id="skins"></div>
+    <h3>∆ Relations</h3><p>At the oracle, tap a sphere to change its state. Drag from one sphere to another to relate them.</p><div class="row" id="rels"></div>
+    <h3>Physics</h3><div id="knobs"></div>
+    <div class="row" style="margin-top:12px"><button id="reset">Reset</button><button id="wipe">Clear the surface</button></div>
+  </section>
+  <div class="bar">
+    <button id="tog" aria-expanded="false" aria-controls="panel">DEV MODE</button>
+    <button id="ear" aria-pressed="false" aria-label="Sound"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" fill="currentColor"/><path class="wave" d="M15.5 9a4.2 4.2 0 0 1 0 6M18.3 6.4a8 8 0 0 1 0 11.2"/><path class="mute" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button>
+  </div>
+</div>
+
+<script src="art-meta.js"></script>
+<script src="shaders.js"></script>
+<script src="sound.js"></script>
+<script src="melt.js"></script>
+</body>
+</html>
