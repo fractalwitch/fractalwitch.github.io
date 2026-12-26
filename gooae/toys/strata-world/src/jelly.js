@@ -6,7 +6,7 @@ import * as THREE from 'three/webgpu';
 import {Fn,If,Loop,float,int,ivec2,vec2,vec3,vec4,uniform,textureLoad,positionLocal,positionWorld,cameraPosition,cameraNear,cameraFar,cameraViewMatrix,instanceIndex,varying,
  normalize,length,dot,cross,max,min,abs,clamp,exp,pow,mix,smoothstep,step,select,saturate,oneMinus,sin,cos,atan,fwidth,sqrt,reflect,viewZToPerspectiveDepth,Discard,hash,floor,pmremTexture} from 'three/tsl';
 import {U,pulseSum} from './materials.js';
-import {norm,vsub,vadd,vscl,vdot,clamp as cl,mix as mx,hexLin} from './core.js';
+import {norm,vsub,vadd,vscl,vdot,clamp as cl,mix as mx,hexLin,geoSphere} from './core.js';
 
 export const M=46,ROOTS=[1,2,3];
 const kids=i=>i>=1?[2*i+2,2*i+3].filter(k=>k<M):[];
@@ -77,19 +77,13 @@ export function makeJelly(world,P,seedJ,seedOrb){
  return {B,step,upload,feedGoo,dataTex,count,spawnChild,genOf,get time(){return time}};
 }
 
-// ---- raymarched smooth-min union on instanced proxy spheres (one per active blob)
-export function jellyMesh(J,envTex){
- const g=new THREE.IcosahedronGeometry(1,2);const ig=new THREE.InstancedBufferGeometry();ig.index=g.index;ig.setAttribute('position',g.attributes.position);ig.setAttribute('normal',g.attributes.normal);ig.instanceCount=M;
- const m=new THREE.MeshBasicNodeMaterial({side:THREE.BackSide,depthWrite:true,transparent:false});
- const D=J.dataTex,cnt=J.count,row=(i,c)=>textureLoad(D,ivec2(int(c),int(i)));
- const ii=instanceIndex,p0=row(ii,0),s0=row(ii,1),alive=step(float(ii).add(.5),float(cnt));
- const cen=p0.xyz.add(s0.xyz.mul(.5)),rad=p0.w.mul(1.75).add(length(s0.xyz)).add(.15).mul(alive);
- m.positionNode=positionLocal.mul(rad).add(cen);
- const vC=varying(cen,'vJc'),vR=varying(rad,'vJr');
+// the blobs as one field: distance, nearest blob, blended colour. row(i,c) reads texel c of blob i
+// whole: the flat page's capsule jumps to half its width across the middle of a blob that is not stretched at all; from a hand's breadth that is a cut
+function field(row,cnt,whole){
  const smin=(a,b,k)=>{const h=max(k.sub(abs(a.sub(b))),0).div(k);return min(a,b).sub(h.mul(h).mul(k).mul(.25))};
  const sdBlob=(p,i)=>{const P=row(i,0),S=row(i,1),C=row(i,4),r=P.w,st=S.xyz,sq=S.w;
   const q0=p.sub(P.xyz),q=vec3(q0.x.mul(oneMinus(sq.mul(.3))),q0.y.div(oneMinus(sq.mul(.5)).max(.4)),q0.z.mul(oneMinus(sq.mul(.3))));
-  const hh=clamp(dot(q,st).div(max(dot(st,st),1e-4)),0,1),dq=q.sub(st.mul(hh)),rr=r.mul(mix(1,.5,hh));
+  const hh=clamp(dot(q,st).div(max(dot(st,st),1e-4)),0,1),dq=q.sub(st.mul(hh)),rr=r.mul(mix(1,whole?mix(float(1),float(.5),smoothstep(.05,.8,length(st).div(r))):.5,hh));
   const wob=sin(U.t.mul(5.2).add(float(i).mul(1.7)).add(dot(q,vec3(1.3,2.1,1.7)).mul(float(4).div(r)))).mul(r).mul(.035).mul(min(C.w.sub(floor(C.w.div(10)).mul(10)).add(.25),1.5));
   return length(dq).sub(rr).add(wob)};
  const map=Fn(([p])=>{const d=float(1e3).toVar();Loop({start:int(0),end:int(cnt),type:'int'},({i})=>{const r=row(i,0).w;d.assign(smin(d,sdBlob(p,i),r.mul(.55).add(.08)))});return d});
@@ -98,19 +92,11 @@ export function jellyMesh(J,envTex){
   Loop({start:int(0),end:int(cnt),type:'int'},({i})=>{const d=sdBlob(p,i),isB=step(d,best);second.assign(select(isB.greaterThan(.5),best,min(second,d)));id.assign(select(isB.greaterThan(.5),float(i),id));best.assign(min(best,d))});
   return vec2(id,second.sub(best))});
  const blendCol=Fn(([p])=>{const c=vec3(0).toVar(),ws=float(0).toVar();Loop({start:int(0),end:int(cnt),type:'int'},({i})=>{const w=exp(max(sdBlob(p,i),0).mul(-14));c.addAssign(row(i,4).xyz.mul(w));ws.addAssign(w)});return c.div(max(ws,1e-4))});
- const ro=cameraPosition,rd=normalize(positionWorld.sub(ro));
- const oc=ro.sub(vC),bq=dot(oc,rd),cq=dot(oc,oc).sub(vR.mul(vR)),disc=max(bq.mul(bq).sub(cq),0),t0=max(bq.negate().sub(sqrt(disc)),cameraNear),t1=bq.negate().add(sqrt(disc));
- const march=Fn(()=>{const t=t0.toVar(),hit=float(0).toVar();
-  Loop(56,()=>{If(hit.lessThan(.5),()=>{const d=map(ro.add(rd.mul(t)));If(d.lessThan(t.mul(.0015).add(.002)),()=>{hit.assign(1)}).Else(()=>{t.addAssign(d.mul(.9))})})});
-  return vec2(t,hit)});
- const tm=march(),t=tm.x,hit=tm.y;
- const out=Fn(()=>{If(hit.lessThan(.5).or(t.greaterThan(t1)),()=>{Discard()});
-  const p=ro.add(rd.mul(t)),e=.004;
-  const N=normalize(vec3(1,-1,-1).mul(map(p.add(vec3(e,-e,-e)))).add(vec3(-1,-1,1).mul(map(p.add(vec3(-e,-e,e))))).add(vec3(-1,1,-1).mul(map(p.add(vec3(-e,e,-e))))).add(vec3(1,1,1).mul(map(p.add(vec3(e,e,e))))));
-  const nm=nearest(p),id=int(nm.x),dom=smoothstep(.02,.12,nm.y),P=row(id,0),E=row(id,2),F=row(id,3),C=row(id,4),isOrb=step(9.5,C.w).mul(dom);
+ return {sdBlob,map,nearest,blendCol}}
+// what a point p with the normal N looks like from the direction rd: jelly, and the eye when it is on it
+function jellyLight({p,N,rd,thin,col,dom,P,E,F,C},envTex){
+  const isOrb=step(9.5,C.w).mul(dom);
   const V=rd.negate(),L=U.sun,NdV=saturate(dot(N,V)),Fr=float(.04).add(pow(oneMinus(NdV),5).mul(.96));
-  const thin=saturate(map(p.sub(N.mul(P.w.mul(.5)))).negate().div(P.w.mul(.5)));   // how much jelly lies behind this point
-  const col=blendCol(p);
   // eye on the nearest blob: almond opening around the socket, iris around the gaze
   const od=normalize(p.sub(P.xyz)),S=normalize(F.xyz),G=normalize(E.xyz),up=vec3(0,1,0),Sx=normalize(cross(up,S)),Sy=cross(S,Sx),es=F.w,lid=max(E.w,.03);
   const av=vec2(dot(od,Sx),dot(od,Sy)).div(es),ae=vec2(av.x,av.y.div(lid)),eyeD=max(length(ae.sub(vec2(0,-.22))),length(ae.sub(vec2(0,.22)))).sub(1),aa=fwidth(eyeD).add(.01);
@@ -129,7 +115,48 @@ export function jellyMesh(J,envTex){
   const gl=hash(floor(od.mul(70)).dot(vec3(1,57,113)).toUint()),twk=step(.992,gl).mul(pow(sin(U.t.mul(3).add(gl.mul(80))).mul(.5).add(.5),8)).mul(2);
   const body=mix(diff.add(sss),eyeC.mul(amb.mul(.4).add(U.sunCol.mul(.5))).add(ic.mul(irM).mul(oneMinus(puM)).mul(.35)),eyeM);
   const c=body.add(env).add(film).add(spec).add(twk).add(U.pulseCol.mul(pulseSum(p)).mul(.6));
-  return vec4(c,1)});
+  return c}
+
+// ---- the same beings for a headset: no marching in every pixel. Each blob is a ball whose points walk out to the smooth-min surface in the vertex
+// stage, so necks and wobble stay, and a fingertip presses a dimple. Shading as below, with what lies behind a point taken from the vertices too.
+export function jellyShell(J,envTex){
+ const shape=(a,b)=>{const s=geoSphere(a,b),ig=new THREE.InstancedBufferGeometry();ig.setIndex(new THREE.BufferAttribute(s.I,1));ig.setAttribute('position',new THREE.BufferAttribute(s.P,3));ig.setAttribute('normal',new THREE.BufferAttribute(s.P,3));ig.instanceCount=M;return ig};
+ const m=new THREE.MeshBasicNodeMaterial({side:THREE.FrontSide}),D=J.dataTex,cnt=J.count,ii=instanceIndex,row=(i,c)=>textureLoad(D,ivec2(int(c),int(i)));
+ const {map,nearest,blendCol}=field(row,cnt,true);
+ const smax=(a,b,k)=>{const h=max(k.sub(abs(a.sub(b))),0).div(k);return max(a,b).add(h.mul(h).mul(k).mul(.25))};
+ const skin=Fn(([p])=>{const d=map(p).toVar();for(const i of [0,1]){const t=U.tips.element(i);d.assign(select(t.w.greaterThan(0),smax(d,t.w.mul(1.5).sub(length(p.sub(t.xyz))),t.w.mul(1.2)),d))}return d});
+ const P=row(ii,0),S=row(ii,1),alive=step(float(ii).add(.5),float(cnt)),dir=normalize(positionLocal),most=P.w.mul(1.12).add(length(S.xyz));
+ const at=Fn(()=>{const t=P.w.mul(.55).toVar();Loop(8,()=>{t.assign(clamp(t.sub(skin(P.xyz.add(dir.mul(t))).mul(.85)),P.w.mul(.15),most))});return P.xyz.add(dir.mul(t))});
+ const p=at();m.positionNode=p.mul(alive);
+ const e=.02,nrm=normalize(vec3(1,-1,-1).mul(skin(p.add(vec3(e,-e,-e)))).add(vec3(-1,-1,1).mul(skin(p.add(vec3(-e,-e,e))))).add(vec3(-1,1,-1).mul(skin(p.add(vec3(-e,e,-e))))).add(vec3(1,1,1).mul(skin(p.add(vec3(e,e,e))))));
+ const vP=varying(p,'vSp'),N=normalize(varying(nrm,'vSn')),nm=nearest(p),dom=varying(smoothstep(.02,.12,nm.y).mul(step(abs(nm.x.sub(float(ii))),.5)),'vSd'),col=varying(blendCol(p),'vSc');
+ const thin=varying(saturate(map(p.sub(nrm.mul(P.w.mul(.5)))).negate().div(P.w.mul(.5))),'vSt'),keep=(c,n)=>varying(row(ii,c),n);
+ const rd=normalize(vP.sub(cameraPosition));m.colorNode=vec4(jellyLight({p:vP,N,rd,thin,col,dom,P:keep(0,'vS0'),E:keep(2,'vS2'),F:keep(3,'vS3'),C:keep(4,'vS4')},envTex),1);
+ return {geometry:[shape(30,20),shape(22,15),shape(16,11)],material:m,count:()=>cnt.value}}
+
+// ---- raymarched smooth-min union on instanced proxy spheres (one per active blob)
+export function jellyMesh(J,envTex){
+ const g=new THREE.IcosahedronGeometry(1,2);const ig=new THREE.InstancedBufferGeometry();ig.index=g.index;ig.setAttribute('position',g.attributes.position);ig.setAttribute('normal',g.attributes.normal);ig.instanceCount=M;
+ const m=new THREE.MeshBasicNodeMaterial({side:THREE.BackSide,depthWrite:true,transparent:false});
+ const D=J.dataTex,cnt=J.count,row=(i,c)=>textureLoad(D,ivec2(int(c),int(i)));
+ const ii=instanceIndex,p0=row(ii,0),s0=row(ii,1),alive=step(float(ii).add(.5),float(cnt));
+ const cen=p0.xyz.add(s0.xyz.mul(.5)),rad=p0.w.mul(1.75).add(length(s0.xyz)).add(.15).mul(alive);
+ m.positionNode=positionLocal.mul(rad).add(cen);
+ const vC=varying(cen,'vJc'),vR=varying(rad,'vJr');
+ const {map,nearest,blendCol}=field(row,cnt);
+ const ro=cameraPosition,rd=normalize(positionWorld.sub(ro));
+ const oc=ro.sub(vC),bq=dot(oc,rd),cq=dot(oc,oc).sub(vR.mul(vR)),disc=max(bq.mul(bq).sub(cq),0),t0=max(bq.negate().sub(sqrt(disc)),cameraNear),t1=bq.negate().add(sqrt(disc));
+ const march=Fn(()=>{const t=t0.toVar(),hit=float(0).toVar();
+  Loop(56,()=>{If(hit.lessThan(.5),()=>{const d=map(ro.add(rd.mul(t)));If(d.lessThan(t.mul(.0015).add(.002)),()=>{hit.assign(1)}).Else(()=>{t.addAssign(d.mul(.9))})})});
+  return vec2(t,hit)});
+ const tm=march(),t=tm.x,hit=tm.y;
+ const out=Fn(()=>{If(hit.lessThan(.5).or(t.greaterThan(t1)),()=>{Discard()});
+  const p=ro.add(rd.mul(t)),e=.004;
+  const N=normalize(vec3(1,-1,-1).mul(map(p.add(vec3(e,-e,-e)))).add(vec3(-1,-1,1).mul(map(p.add(vec3(-e,-e,e))))).add(vec3(-1,1,-1).mul(map(p.add(vec3(-e,e,-e))))).add(vec3(1,1,1).mul(map(p.add(vec3(e,e,e))))));
+  const nm=nearest(p),id=int(nm.x),dom=smoothstep(.02,.12,nm.y),P=row(id,0),E=row(id,2),F=row(id,3),C=row(id,4);
+  const thin=saturate(map(p.sub(N.mul(P.w.mul(.5)))).negate().div(P.w.mul(.5)));   // how much jelly lies behind this point
+  const col=blendCol(p);
+  return vec4(jellyLight({p,N,rd,thin,col,dom,P,E,F,C},envTex),1)});
  m.colorNode=out();
  const hp=ro.add(rd.mul(t)),vz=cameraViewMatrix.mul(vec4(hp,1)).z;
  m.depthNode=viewZToPerspectiveDepth(vz,cameraNear,cameraFar);

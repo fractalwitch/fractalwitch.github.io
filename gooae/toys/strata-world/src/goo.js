@@ -6,7 +6,7 @@
 import * as THREE from 'three/webgpu';
 import {Fn,If,Loop,float,int,vec2,vec3,vec4,uniform,uniformArray,uv,texture,clamp,min,max,abs,exp,sqrt,length,dot,step,select,tanh,hash,floor,fract,mix,sin,cos,normalize,oneMinus,smoothstep,
  positionLocal,positionWorld,varying,transformNormalToView,cameraPosition,pow,saturate,mx_noise_float,mx_worley_noise_vec2,Discard,atan} from 'three/tsl';
-import {U,pulseSum,poresFn} from './materials.js';
+import {U,pulseSum,poresFn,NOISE_P} from './materials.js';
 
 export const LAW=Object.freeze({SUBSTEPS:5,CFL:.45,HEFF:1.45,FACE:.15,DONOR:.18,HMIN:.0015,HVIS:2.2,HCAP:2.6});
 export const HS=.22;        // world units per goo unit of thickness
@@ -122,13 +122,14 @@ export function makeGoo(renderer,{N,rect,base,init,rheo,lifeInit,rule='life'}){
   dispose(){[A,B,Fx,P,L,L2].forEach(t=>t.dispose());baseTex.dispose();initTex.dispose();lifeInitTex.dispose();[qSrc,qVel,qFlux,qMass,qInit,qLife,qCopyL,qInitL].forEach(q=>q.material.dispose())},get steps(){return simSteps}};
 }
 
-// ---- the goo surface: a grid that reads the state in its vertex stage; thickness drives the optics
-export function gooSurface(goo,seed,quality){
+export function gooSheet({rect:[x0,z0,x1,z1]},n){const g=new THREE.PlaneGeometry(x1-x0,z1-z0,n,n);g.rotateX(-Math.PI/2);g.translate((x0+x1)/2,0,(z0+z1)/2);return g}
+// ---- the goo surface: a grid that reads the state in its vertex stage; thickness drives the optics. noise: the baked picture for the headset
+export function gooSurface(goo,seed,quality,noise){
  const {N,rect}=goo,[x0,z0,x1,z1]=rect,W=x1-x0,D=z1-z0,tex=1/N;
- const g=new THREE.PlaneGeometry(W,D,N-1,N-1);g.rotateX(-Math.PI/2);g.translate((x0+x1)/2,0,(z0+z1)/2);
+ const g=gooSheet(goo,noise?Math.min(128,N)-1:N-1);
  const m=new THREE.MeshPhysicalNodeMaterial({transparent:!quality.transmission,depthWrite:true,side:THREE.FrontSide});
  const u={tint:uniform(new THREE.Color(seed.a)),deep:uniform(new THREE.Color(seed.b)),sigma:uniform(new THREE.Vector3(...(seed.sigma||[1,2,.6]))),back:uniform(seed.backlight??1),
-  reefA:uniform(new THREE.Color('#ffd25a')),reefB:uniform(new THREE.Color('#9fe8ff')),detail:uniform(1),eyes:uniform(1)};m.userData.u=u;m.userData.seed=seed;
+  reefA:uniform(new THREE.Color('#ffd25a')),reefB:uniform(new THREE.Color('#9fe8ff')),detail:uniform(1),eyes:uniform(1)};m.userData.u=u;m.userData.seed=seed;m.userData.ground=true;
  const uvAt=p=>vec2(p.x.sub(x0).div(W),p.z.sub(z0).div(D));
  const S=goo.A.texture,Bt=goo.baseTex;
  const st=o=>texture(S,uvAt(positionLocal).add(o.mul(tex))).level(0),bs=o=>texture(Bt,uvAt(positionLocal).add(o.mul(tex))).level(0).x;
@@ -139,7 +140,8 @@ export function gooSurface(goo,seed,quality){
  const s0=st(vec2(0)),y0=surfY(vec2(0)),yx=surfY(vec2(1,0)),yz=surfY(vec2(0,1)),yxm=surfY(vec2(-1,0)),yzm=surfY(vec2(0,-1));
  const tx=W/N;
  const vis=step(.03,s0.x).max(step(.5,s0.w));
- m.positionNode=vec3(positionLocal.x,select(vis.greaterThan(.5),y0.add(.004),bs(vec2(0)).mul(HS).sub(.3)),positionLocal.z);
+ const dry=bs(vec2(0)).mul(HS);   // where there is no goo the sheet hides under the ground: at once on the flat page, down a soft rim where one stands next to it
+ m.positionNode=vec3(positionLocal.x,noise?mix(dry.sub(.05),y0.add(.004),max(smoothstep(0,.1,s0.x),smoothstep(0,.2,s0.w))):select(vis.greaterThan(.5),y0.add(.004),dry.sub(.3)),positionLocal.z);
  const nW=varying(normalize(vec3(yxm.sub(yx),tx*2,yzm.sub(yz))),'vNg');
  const near=varying(wB(vec2(0)).add(st(vec2(2,0)).w).add(st(vec2(-2,0)).w).add(st(vec2(0,2)).w).add(st(vec2(0,-2)).w),'vNear');
  const thick=varying(hv(s0.x),'vTh'),vel=varying(vec2(s0.y,s0.z).mul(tx),'vVel');   // velocity in world units/s
@@ -147,11 +149,11 @@ export function gooSurface(goo,seed,quality){
  // fractal detail ladder: meso (flow-mapped ripples), micro (bubbles), nano (eyes in pores), each fading in with thickness and proximity
  const T=U.t.mul(.35),ph1=fract(T),ph2=fract(T.add(.5)),wgt=abs(ph1.mul(2).sub(1));
  const pz=vec2(P.x,P.z),fl=vel.mul(1.6);
- const meso=p=>mx_noise_float(vec3(p.mul(5.5),U.t.mul(.15)));
+ const meso=noise?p=>texture(noise,p.mul(2.75/NOISE_P).add(U.t.mul(.004))).y:p=>mx_noise_float(vec3(p.mul(5.5),U.t.mul(.15)));
  const mesoH=pz2=>mix(meso(pz2.sub(fl.mul(ph1))),meso(pz2.sub(fl.mul(ph2)).add(3.7)),wgt);
  const e=.03,mh=mesoH(pz),mgx=mesoH(pz.add(vec2(e,0))).sub(mh),mgz=mesoH(pz.add(vec2(0,e))).sub(mh);
  const amp=min(length(vel).mul(.25),.6).add(.18).mul(smoothstep(.02,.4,thick)).mul(u.detail);
- const wv=mx_worley_noise_vec2(pz.mul(11)),bub=smoothstep(.16,.05,wv.x).mul(smoothstep(.9,1.8,thick)).mul(u.detail);
+ const wv=noise?{x:texture(noise,pz.mul(2.6/NOISE_P)).w}:mx_worley_noise_vec2(pz.mul(11)),bub=smoothstep(.16,.05,wv.x).mul(smoothstep(.9,1.8,thick)).mul(u.detail);
  const dist=length(cameraPosition.sub(P));
  // Life tissue as metaball goo: each live cell is a soft blob, the 3×3 neighbourhood sums into one field (gooey necks between cells)
  const LN=goo.LN,cellW=W/LN,LT=goo.L.texture;
@@ -169,19 +171,19 @@ export function gooSurface(goo,seed,quality){
  const body=mix(u.tint,u.deep.mul(u.tint),smoothstep(.4,1.8,thick)).mul(Tr.mul(.5).add(.5));
  // reef = Life tissue: colour by lineage hue around the world's reef palette, newborn cells glow
  const rainbow=pow(cos(vec3(ang,ang.sub(2.094),ang.sub(4.189))).mul(.5).add(.5),vec3(2.2));
- const reefC=mix(rainbow,mix(u.reefA,u.reefB,cos(ang).mul(.5).add(.5)),.22).mul(mx_noise_float(P.mul(9)).mul(.25).add(.8)).mul(.85);
+ const reefC=mix(rainbow,mix(u.reefA,u.reefB,cos(ang).mul(.5).add(.5)),.22).mul((noise?texture(noise,pz.mul(4.5/NOISE_P)).y:mx_noise_float(P.mul(9))).mul(.25).add(.8)).mul(.85);
  const nanoV=Fn(()=>{const r=vec4(0).toVar();If(thick.greaterThan(.9).and(dist.lessThan(9)).and(u.eyes.greaterThan(.5)),()=>{const pr=poresFn(P.mul(3.2),Nn,P);r.assign(vec4(pr.xyz,pr.w.mul(smoothstep(9,5,dist))))});return r})();
  const nano=nanoV.w,nanoC=nanoV.xyz;
  const col=mix(mix(body,reefC,reef.mul(.92)),nanoC,nano).add(vec3(1).mul(bub).mul(.25));
  m.colorNode=col;
- m.roughnessNode=mix(float(seed.rough??.04),float(.35),reef.mul(Tm));m.clearcoat=1;m.clearcoatRoughness=.03;
+ m.roughnessNode=mix(float(Math.max(seed.rough??.04,noise?.15:0)),float(.35),reef.mul(Tm));m.clearcoat=noise?.12:1;m.clearcoatRoughness=.03;if(noise)m.specularIntensity=.3;   // without bloom to melt it, the sun is a grey patch on a floor this near
  const scatter=u.tint.mul(u.back).mul(pow(saturate(dot(U.sun.negate(),V)),3)).mul(exp(thick.mul(-.9))).mul(oneMinus(exp(thick.mul(-3)))).mul(2.2);
  const tw=hash(floor(P.mul(40)).dot(vec3(1,57,113)).toUint());
  m.emissiveNode=scatter.add(reefC.mul(reef).mul(.1)).add(reefC.mul(fresh).mul(.55)).add(vec3(1,.9,.8).mul(step(.996,tw)).mul(reef).mul(pow(sin(U.t.mul(3).add(tw.mul(60))).mul(.5).add(.5),8)).mul(3)).add(nanoC.mul(nano).mul(.3))
   .add(U.pulseCol.mul(pulseSum(P)).mul(.6));
  if(quality.transmission){m.transmission=1;m.thicknessNode=thick.mul(HS).mul(2);m.ior=1.42;m.attenuationColor=new THREE.Color(seed.a);m.attenuationDistance=.35;
   m.alphaTestNode=float(.5);m.opacityNode=vis}
- else{m.opacityNode=clamp(oneMinus(Tm).mul(1.3).add(.04),.04,.97).mul(vis).max(reef.mul(.95));m.alphaTestNode=float(.02)}
+ else{m.opacityNode=clamp(oneMinus(Tm).mul(1.3).add(.04),.04,.97).mul(noise?smoothstep(.02,.1,thick):vis).max(reef.mul(.95));m.alphaTestNode=float(.02)}
  const mesh=new THREE.Mesh(g,m);mesh.frustumCulled=false;mesh.renderOrder=1;mesh.receiveShadow=quality.shadows;mesh.castShadow=false;
  return mesh;
 }

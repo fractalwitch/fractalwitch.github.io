@@ -1,8 +1,8 @@
 // Strata World · the goo world layer: one shared goo state that the surface reads, the jelly beings sit in, eat and melt into,
 // the Life reef grows from, and every touch writes. The reef is a B/S automaton fed by goo; eyes open on old tissue.
 import * as THREE from 'three/webgpu';
-import {makeGoo,gooSurface,LAW,HS,REEF_H,NSRC,LIFE_Q} from './goo.js';
-import {makeJelly,jellyMesh} from './jelly.js';
+import {makeGoo,gooSurface,gooSheet,LAW,HS,REEF_H,NSRC,LIFE_Q} from './goo.js';
+import {makeJelly,jellyMesh,jellyShell} from './jelly.js';
 import {bulbMaterial} from './materials.js';
 import {eyeLife} from './life.js';
 import {geoSphere,coastField,clamp,hexLin,rng} from './core.js';
@@ -33,6 +33,7 @@ export function buildGooLayer(R,S,renderer,quality,envTex){
  const flow=R.seeds.flow;
  const goo=makeGoo(renderer,{N,rect,base,init,rheo:flow,lifeInit,rule:R.life||'life'});
  const surface=gooSurface(goo,flow,quality);
+ const plain={...quality,transmission:false,shadows:false};surface.userData.vr=noise=>{const m=gooSurface(goo,flow,plain,noise);return {geometry:[m.geometry,gooSheet(goo,95),gooSheet(goo,69)],material:m.material}};
  // CPU mirror of the state (refreshed by async readback) for picking, blob ground contact and branch detection
  const hb=init.slice(),wb=new Float32Array(N*N);let flip=null;
  const hvis=h=>LAW.HVIS*Math.tanh(h/LAW.HVIS);
@@ -42,7 +43,7 @@ export function buildGooLayer(R,S,renderer,quality,envTex){
   ground:(x,z)=>(sampleF(base,x,z)+sampleF(wb,x,z)*REEF_H+hvis(sampleF(hb,x,z)))*HS,
   gooAt:(x,z)=>sampleF(hb,x,z)};
  const jelly=makeJelly(world,R.palette,R.seeds.jelly,R.seeds.orb);
- const jmesh=jellyMesh(jelly,envTex);
+ const jmesh=jellyMesh(jelly,envTex);jmesh.userData.vr=()=>jellyShell(jelly,envTex);
  // eyes that open at reef branch nodes: a fixed pool of instanced eye-bulbs, placed as the reef forks
  const K=36,nodes=[],g=new THREE.InstancedBufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(SPH.P,3));g.setAttribute('normal',new THREE.BufferAttribute(SPH.P,3));g.setIndex(new THREE.BufferAttribute(SPH.I,1));
  const list=Array.from({length:K},(_,i)=>({p:[0,-50,0],s:0,sock:[0,.6,.8],kind:1,lag:r(),off:[(r()-.5)*2,(r()-.5)*2,(r()-.5)*2]}));
@@ -50,7 +51,7 @@ export function buildGooLayer(R,S,renderer,quality,envTex){
  list.forEach((b,i)=>{A1.set([0,.6,.8,2],i*4);A2.set([r()*10,0,1,.75],i*4);A3.set([.7,1,(r()-.5)*.8,0],i*4);AC.set(eyeCol,i*3)});
  const at=(n,a,s)=>{const x=new THREE.InstancedBufferAttribute(a,s);x.setUsage(THREE.DynamicDrawUsage);g.setAttribute(n,x);return x};
  const aB0=at('aB0',A0,4);at('aB1',A1,4);at('aB2',A2,4);at('aB3',A3,4);at('aCol',AC,3);g.instanceCount=K;
- const life=eyeLife(list);const eyeMesh=new THREE.Mesh(g,bulbMaterial(R.seeds.flow,life.gaze));eyeMesh.frustumCulled=false;eyeMesh.castShadow=quality.shadows;
+ const life=eyeLife(list);const eyeMesh=new THREE.Mesh(g,bulbMaterial(R.seeds.flow,life.gaze));eyeMesh.frustumCulled=false;eyeMesh.castShadow=quality.shadows;eyeMesh.userData.vr=()=>({geometry:[g,geoSphere(12,8),geoSphere(9,6)].map((s,i)=>{const q=i?new THREE.InstancedBufferGeometry():g;if(i){for(const n of ['position','normal'])q.setAttribute(n,new THREE.BufferAttribute(s.P,3));q.setIndex(new THREE.BufferAttribute(s.I,1));for(const n of ['aB0','aB1','aB2','aB3','aCol'])q.setAttribute(n,g.attributes[n])}return q}),material:bulbMaterial(R.seeds.flow,life.gaze,{tips:true}),count:()=>nodes.length});
  function placeEyes(time){for(let i=nodes.length-1;i>=0;i--)if(nodes[i].die>=0&&time-nodes[i].die>.7)nodes.splice(i,1);
   for(let i=nodes.length;i<K;i++)A0[i*4+3]=0;
   for(let i=0;i<nodes.length;i++){const n=nodes[i],grow=Math.min(1,(time-n.t)/1.4),shut=n.die>=0?Math.max(0,1-(time-n.die)/.7):1,s=n.s*(1-Math.pow(1-grow,3))*shut;

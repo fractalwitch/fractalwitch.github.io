@@ -1,0 +1,7 @@
+// Strata World · the buttons a headset gets in the shell's bar, and one line of words on the page. Loaded only where a headset can be opened.
+const css=document.createElement('style');css.textContent='.vrgo .short{display:none}@media(max-width:760px){.vrgo .long{display:none}.vrgo .short{display:inline}}';document.head.append(css);
+export function button(id,long,short,name,press){const b=document.createElement('button');b.type='button';b.id=id;b.className='vrgo';b.setAttribute('aria-label',name);b.innerHTML=`<span class="long">${long}</span><span class="short">${short}</span>`;b.onclick=press;return b}
+// the shell may build its bar later than the toy starts, so every look seats them again
+export function seat(...list){const bar=document.querySelector('.gs-extras')||document.getElementById('toolbar');for(const b of list.reverse())if(!b.isConnected)bar.insertBefore(b,bar.firstChild)}
+const say=document.createElement('p');say.setAttribute('role','status');say.style.cssText='position:fixed;left:50%;top:70px;transform:translateX(-50%);z-index:60;max-width:min(80vw,420px);margin:0;padding:10px 16px;border-radius:16px;background:rgba(20,10,36,.92);color:#f3eaff;font:600 14px/1.4 Nunito,system-ui,sans-serif;pointer-events:none';say.hidden=true;let quietAt=0;
+export function tell(words,seconds=7){if(!say.isConnected)document.body.append(say);clearTimeout(quietAt);say.textContent=words;say.hidden=!words;if(words)quietAt=setTimeout(()=>{say.hidden=true},seconds*1000)}

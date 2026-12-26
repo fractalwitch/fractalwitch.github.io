@@ -3,7 +3,8 @@ import {TAU,rng,mix,hexRgb} from './core.js';
 function blurInto(src,dst,k){const s=document.createElement('canvas');s.width=Math.max(1,src.width/k|0);s.height=Math.max(1,src.height/k|0);const sx=s.getContext('2d');sx.drawImage(src,0,0,s.width,s.height);
  const s2=document.createElement('canvas');s2.width=Math.max(1,s.width/2|0);s2.height=Math.max(1,s.height/2|0);s2.getContext('2d').drawImage(s,0,0,s2.width,s2.height);
  dst.save();dst.globalCompositeOperation='lighter';dst.drawImage(s2,0,0,src.width,src.height);dst.drawImage(s,0,0,src.width,src.height);dst.restore()}
-function bakeAtlas(){
+// whole: for the headset, where one can look up at the clouds. They are drawn a little smaller there, so that no puff is cut off by the edge of its cell.
+function bakeAtlas(whole){
  const A=document.createElement('canvas');A.width=A.height=1024;const ax=A.getContext('2d');const R=rng(1234);
  const cell=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
  // fern frond: recursive pinnae, cyan core, magenta halo
@@ -19,6 +20,7 @@ function bakeAtlas(){
  fernIFS(0,0,.035,3,'#58e8ff','#a060ff','#ff50d0');
  // clouds: stacked shaded puffs
  const cloud=(x0,y0,w,h,seed)=>{const c=cell(w,h),g=c.getContext('2d'),r=rng(seed);const puffs=[];for(let i=0;i<46;i++){const t=r(),px=w*(.12+.76*t),top=h*(.32+.2*Math.sin(t*Math.PI*2.3+seed))*(1-.5*Math.sin(t*Math.PI)),py=mix(top,h*.78,r()*.6),pr=h*(.1+.16*r())*(.6+.6*Math.sin(t*Math.PI));puffs.push([px,py,pr])}
+  if(whole){g.translate(w*.11,h*.18);g.scale(.78,.78)}
   puffs.sort((a,b)=>a[1]-b[1]);for(const [px,py,pr] of puffs){const gr=g.createRadialGradient(px-pr*.35,py-pr*.45,pr*.1,px,py,pr);gr.addColorStop(0,'rgba(255,248,240,1)');gr.addColorStop(.55,'rgba(255,205,220,1)');gr.addColorStop(1,'rgba(220,120,175,0)');g.fillStyle=gr;g.beginPath();g.arc(px,py,pr,0,TAU);g.fill()}
   ax.drawImage(c,x0,y0)};
  cloud(512,0,512,256,3);cloud(512,256,512,256,8);

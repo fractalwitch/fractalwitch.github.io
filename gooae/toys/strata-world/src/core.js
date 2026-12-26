@@ -37,8 +37,8 @@ function palCol(r,list,j=.08){const c=hexLin(choose(r,list)),k=1+(r()-.5)*j*2;re
 function geoSphere(sx,sy){const P=[],I=[];for(let i=0;i<=sy;i++){const ph=i/sy*Math.PI;for(let j=0;j<=sx;j++){const th=j/sx*TAU;P.push(Math.sin(ph)*Math.cos(th),Math.cos(ph),Math.sin(ph)*Math.sin(th))}}
  for(let i=0;i<sy;i++)for(let j=0;j<sx;j++){const a=i*(sx+1)+j,b=a+1,c=a+sx+1,d=c+1;I.push(a,b,c,b,d,c)}return {P:new Float32Array(P),I:new Uint32Array(I)}}
 // faceted gem heart: apex, inner ring, outline, inner ring, apex
-function geoHeart(){
- const N=28,P=[],Nn=[],A=[],I=[],pts=[];
+function geoHeart(N=28){
+ const P=[],Nn=[],A=[],I=[],pts=[];
  for(let i=0;i<N;i++){const t=i/N*TAU,s=Math.sin(t);pts.push([16*s*s*s/17,(13*Math.cos(t)-5*Math.cos(2*t)-2*Math.cos(3*t)-Math.cos(4*t))/17+.12])}
  const push=(x,y,z,part)=>{P.push(x,y,z);const n=norm([x,y*.8,z*2.2]);Nn.push(...n);A.push(part);return P.length/3-1};
  const fA=push(0,.06,.34,0),bA=push(0,.06,-.34,0),r1=[],o=[],r2=[];
@@ -82,8 +82,8 @@ function geoArch(){
  return {P:new Float32Array(o.P),N:new Float32Array(o.N),A:new Float32Array(o.A),I:new Uint32Array(o.I)};
 }
 // goo strand: rings along s in [0,1] plus hemispherical caps; attribute = (s, e, angle)
-function geoStrand(){
- const R=[],sides=8,body=20;for(let k=3;k>=1;k--){const f=k/3*Math.PI/2;R.push([0,-Math.sin(f),Math.cos(f)])}
+function geoStrand(sides=8,body=20){
+ const R=[];for(let k=3;k>=1;k--){const f=k/3*Math.PI/2;R.push([0,-Math.sin(f),Math.cos(f)])}
  for(let k=0;k<=body;k++)R.push([k/body,0,1]);for(let k=1;k<=3;k++){const f=k/3*Math.PI/2;R.push([1,Math.sin(f),Math.cos(f)])}
  const A=[],I=[];for(const [s,e,r] of R)for(let j=0;j<sides;j++)A.push(s,e,j/sides*TAU,r);
  for(let i=0;i<R.length-1;i++)for(let j=0;j<sides;j++){const a=i*sides+j,b=i*sides+(j+1)%sides;I.push(a,a+sides,b,b,a+sides,b+sides)}

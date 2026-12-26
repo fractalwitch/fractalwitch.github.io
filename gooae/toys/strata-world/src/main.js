@@ -18,9 +18,16 @@ const dm=(a,b)=>{const o=JSON.parse(JSON.stringify(a||{}));for(const k in b){con
 function finish(o){const seeds={};for(const role in o.seeds){const v=o.seeds[role];seeds[role]=Object.assign(typeof v==='string'?Object.assign({name:v},SEED_LIB[v]):Object.assign({},v),(o.seedOver||{})[role]||{})}o.seeds=seeds;delete o.seedOver;delete o.base;return o}
 function resolveWorld(k){const W=WORLDS[k];const o=W.base?dm(WORLDS[W.base],W):dm({},W);if(W.base)o.seeds=JSON.parse(JSON.stringify(W.seeds));return finish(o)}
 let worldKey=WORLDS[QS.get('world')]?QS.get('world'):'reef',R=resolveWorld(worldKey);
+// the button Enter VR of a WebGPU page (see below) opens the page again with ?vr, in the world one was looking at
+if(QS.has('vr'))try{const o=JSON.parse(sessionStorage.getItem('strata-vr'));sessionStorage.removeItem('strata-vr');if(o&&WORLDS[o.key]){worldKey=o.key;R=finish(o.R)}const u=new URL(location);u.searchParams.delete('vr');history.replaceState(history.state,'',u)}catch(e){}
 
 // ---------- renderer
-const renderer=new THREE.WebGPURenderer({antialias:false,forceWebGL:QS.has('gl')});
+// WebXR in three draws through WebGL2 only, and a renderer cannot change its backend later. So the browser of a standalone headset, and a page that was asked
+// for VR (?vr), start with WebGL2 and the headset part (xr.js); everywhere else it is WebGPU as ever, also on a PC that has a headset somewhere.
+const phone=/Android.*Mobile/i.test(navigator.userAgent)&&!/Mobile VR|OculusBrowser|Quest|Pico|Wolvic/i.test(navigator.userAgent);   // a phone says yes to both modes too, but the worlds were only made for headsets
+const can=async mode=>{try{return !phone&&!!(navigator.xr&&navigator.xr.isSessionSupported&&await navigator.xr.isSessionSupported(mode))}catch(e){return false}},eager=!QS.has('preview')&&(QS.has('vr')||QS.has('gl')||/OculusBrowser|Quest|Pico|Wolvic/i.test(navigator.userAgent));
+const headset=eager&&await Promise.race([can('immersive-vr'),new Promise(r=>setTimeout(r,2000,false))]);
+const renderer=new THREE.WebGPURenderer({antialias:false,forceWebGL:QS.has('gl')||headset});
 renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 let scale=QS.has('scale')?+QS.get('scale'):(coarse?.7:1);
 renderer.setPixelRatio(Math.min(devicePixelRatio||1,2)*scale);renderer.setSize(innerWidth,innerHeight);
@@ -35,8 +42,8 @@ const atlas=new THREE.CanvasTexture(bakeAtlas());atlas.colorSpace=THREE.SRGBColo
 let post=makePost(renderer,scene,camera,quality);
 
 // ---------- world lifecycle
-let W=null,envRT=null,lastBuild=0;
-function dispose(o){o.traverse(x=>{if(x.geometry)x.geometry.dispose();if(x.material)x.material.dispose()})}
+let W=null,envRT=null,lastBuild=0,VR=null;   // VR: hands, dock and session of a headset (xr.js), where there is one
+function dispose(o){o.traverse(x=>{if(x.geometry)x.geometry.dispose();if(x.material)x.material.dispose();for(const k of [x.userData.worn,x.userData.wornRoom])if(k){k.material.dispose();k.geometry.forEach(g=>g.dispose())}})}
 function applyPalette(){const P=R.palette,Lt=R.light;
  U.irisA.value.set(P.irisA);U.irisB.value.set(P.irisB);U.sclera.value.set(P.sclera);U.hole.value.set(P.hole);U.pulseCol.value.set(P.pulse);
  U.sun.value.set(...norm(Lt.sun));U.drip.value=R.motion.drip;U.wob.value=R.motion.wobble*(reduced?.4:1);U.flow.value=R.motion.flow;U.glit.value=R.motion.glit;L.stare.value=R.motion.stare;
@@ -49,18 +56,22 @@ function applyPalette(){const P=R.palette,Lt=R.light;
  scene.fog=null;renderer.toneMappingExposure=R.post.expo;
  post.K.bloom.value=R.post.bloom;post.K.ca.value=R.post.ca*.6;post.K.vig.value=R.post.vig;post.K.grain.value=R.post.grain;post.bloomNode.threshold.value=R.post.thresh*.9;post.K.sat.value=R.post.sat;post.bloomNode.radius.value=.5;
  if(envRT)envRT.dispose();envRT=makeEnv(renderer,W.sky.material,R);scene.environment=envRT.texture;scene.environmentIntensity=reef?.75:.55}
-let GL=null;
-function build(){const t0=performance.now();if(W){scene.remove(W.root);dispose(W.root)}if(GL)GL.dispose();
- W=buildWorld(R,{quality,atlas});scene.add(W.root);applyPalette();resetCam();
+let GL=null,spare=null;
+const clear=o=>{if(o&&o.W){scene.remove(o.W.root);dispose(o.W.root);o.W.computes.forEach(c=>c.dispose())}if(o&&o.GL)o.GL.dispose()};
+// In steps, so that a headset gets a frame between them; the page takes them all at once. In a headset the last world is kept until the new one can be seen:
+// what both have in common, most of the shaders, need not be made again.
+function build(){growing=null;clear(spare);spare=null;for(const step of making());}
+function* making(slow){const t0=performance.now(),inside=!!VR&&VR.active;if(inside)VR.undress();if(slow){spare={W,GL};W.root.visible=false}else clear({W,GL});
+ const next=buildWorld(R,{quality,atlas});if(slow)yield;W=next;W.root.visible=!slow;scene.add(W.root);applyPalette();resetCam();if(slow)yield;
  GL=buildGooLayer(R,W.S,renderer,{...quality,transmission:quality.gooTrans},envRT.texture);W.strata[2].add(GL.surface);W.strata[3].add(GL.jmesh,GL.eyeMesh);W.computes.push(GL.eyeLife.compute);W.mats.push(GL.surface.material);
- touches.length=0;orbMode=false;gooMass=0;lastBuild=performance.now()-t0;LAYERS.forEach((v,i)=>W.strata[i].visible=!!v);bubPos=null}
+ touches.length=0;orbMode=false;gooMass=0;lastBuild=performance.now()-t0;LAYERS.forEach((v,i)=>W.strata[i].visible=!!v);bubPos=null;warm=0;if(slow)yield;if(inside)VR.dress()}
 // ---------- camera: snowglobe orbit with inertia, idle sway, front clamp, portrait widening
 const cam={yaw:0,pitch:.1,dist:12,gy:0,gp:.1,vy:0,vp:0,t:[0,2,0],tiltY:0,tiltP:0};
 function resetCam(){const C=R.camera;cam.gy=cam.yaw=C.yaw;cam.gp=cam.pitch=C.pitch;cam.dist=C.dist;cam.t=C.target.slice()}
 function camEye(){const portrait=wrap.clientWidth/Math.max(1,wrap.clientHeight)<.8,Y=cam.yaw+cam.tiltY,Pt=clamp(cam.pitch+cam.tiltP,-.05,1.2),d=cam.dist*(portrait?1.18:1);return [cam.t[0]+d*Math.cos(Pt)*Math.sin(Y),cam.t[1]+d*Math.sin(Pt),cam.t[2]+d*Math.cos(Pt)*Math.cos(Y)]}
 // ---------- life on the CPU side: moods, look target, pulses, ripples (the per-eye work runs in compute)
 const touches=[];let orbMode=false,orbStick=null,orbHop=false,gooMass=0,readingGoo=false,FOLD={k:R.layout==='reef'?6:5,d:2},savedDist=0;
-let time=0,mood='CURIOUS',lastTouch=0,lastPoke=-9,lastPop=-9,melt=0,holding=null,ptrSeen=-9,ptrTarget=[0,0,0],sacc=[0,0,0],nextSacc=1,lookT=[0,2,12],pulseI=0,ripI=0,burstI=0,bubPos=null,bubReading=false;
+let time=0,mood='CURIOUS',lastTouch=0,lastPoke=-9,lastPop=-9,melt=0,holding=null,ptrSeen=-9,ptrTarget=[0,0,0],sacc=[0,0,0],nextSacc=1,lookT=[0,2,12],pulseI=0,ripI=0,burstI=0,bubPos=null,bubReading=false,asked=0;
 const moodLid={CURIOUS:1,STARTLED:1.15,DELIGHTED:.55,MELTING:.85,DREAMING:.42};
 function setMood(m){if(m!==mood){mood=m;$('mood').textContent='MOOD · '+m}}
 function pulseAt(p){U.pulses.array[pulseI].set(...p,time);pulseI=(pulseI+1)%6}
@@ -71,24 +82,27 @@ function poke(b,hit){lastPoke=time;U.poke.value.set(...b.p,time);pulseAt(hit||b.
 function popBubble(i,p){L.popI.value=i;setTimeout(()=>{L.popI.value=-1},60);burstAt(p);pulseAt(p);lastPop=time;U.pop.value=time}
 function rayAt(px,py){const r=renderer.domElement.getBoundingClientRect(),v=new THREE.Vector3((px-r.left)/r.width*2-1,1-(py-r.top)/r.height*2,.5).unproject(camera);return norm([v.x-camera.position.x,v.y-camera.position.y,v.z-camera.position.z])}
 function hitSphere(o,d,c,r){const oc=vsub(o,c),b=vdot(oc,d),q=vdot(oc,oc)-r*r,h=b*b-q;if(h<0)return 1e9;const t=-b-Math.sqrt(h);return t>0?t:1e9}
-function pick(px,py){const o=camera.position.toArray(),d=rayAt(px,py);let best={t:1e9};
+// what lies on a ray: from the eye through a pixel here, from a hand in a headset
+const seen=(f,px,py)=>f(camera.position.toArray(),rayAt(px,py)),pick=(px,py)=>seen(pickRay,px,py),gooPoint=(px,py)=>seen(gooRay,px,py),pickBlob=(px,py)=>seen(blobRay,px,py);
+function pickRay(o,d){let best={t:1e9};
  if(bubPos)for(let i=0;i<W.nb;i++){const t=hitSphere(o,d,[bubPos[i*4],bubPos[i*4+1],bubPos[i*4+2]],bubPos[i*4+3]*1.2+.05);if(t<best.t)best={t,type:'bubble',i}}
  for(const b of W.bodies){const t=hitSphere(o,d,b.p,b.s);if(t<best.t)best={t,type:'body',b}}
  for(const h of W.S.hearts){const t=hitSphere(o,d,h.p,h.s*1.3);if(t<best.t)best={t,type:'heart',h}}
  if(d[1]<-1e-3){const t=-o[1]/d[1];if(t<best.t&&t<200)best={t,type:'water'}}
  best.d=d;best.p=vadd(o,vscl(d,Math.min(best.t,60)));return best}
-function gooPoint(px,py){const o=camera.position.toArray(),d=rayAt(px,py),[x0,z0,x1,z1]=GL.world.rect;let t=.3,prevAbove=true,lastT=.3;
- for(let k=0;k<260;k++){const p=vadd(o,vscl(d,t));const inR=p[0]>x0&&p[0]<x1&&p[2]>z0&&p[2]<z1;if(inR){const above=p[1]>GL.world.ground(p[0],p[2]);if(!above){let a=lastT,b=t;for(let q=0;q<8;q++){const m=(a+b)/2,pm=vadd(o,vscl(d,m));if(pm[1]>GL.world.ground(pm[0],pm[2]))a=m;else b=m}return {p:vadd(o,vscl(d,(a+b)/2)),t:(a+b)/2}}}lastT=t;t+=Math.max(.08,t*.02);if(t>90)break}return null}
-function pickBlob(px,py){const o=camera.position.toArray(),d=rayAt(px,py);let best=null,bt=1e9;for(const b of GL.jelly.B){if(!b.on)continue;const t=hitSphere(o,d,b.p,b.r*1.15+Math.hypot(...b.st)*.5);if(t<bt){bt=t;best=b}}return best?{b:best,t:bt}:null}
+function gooRay(o,d,t=.3,far=90){const [x0,z0,x1,z1]=GL.world.rect;let lastT=t;
+ for(let k=0;k<260;k++){const x=o[0]+d[0]*t,y=o[1]+d[1]*t,z=o[2]+d[2]*t;const inR=x>x0&&x<x1&&z>z0&&z<z1;if(inR){const above=y>GL.world.ground(x,z);if(!above){let a=lastT,b=t;for(let q=0;q<8;q++){const m=(a+b)/2,pm=vadd(o,vscl(d,m));if(pm[1]>GL.world.ground(pm[0],pm[2]))a=m;else b=m}return {p:vadd(o,vscl(d,(a+b)/2)),t:(a+b)/2}}}lastT=t;t+=Math.max(.08,t*.02);if(t>far)break}return null}
+function blobRay(o,d){let best=null,bt=1e9;for(const b of GL.jelly.B){if(!b.on)continue;const t=hitSphere(o,d,b.p,b.r*1.15+Math.hypot(...b.st)*.5);if(t<bt){bt=t;best=b}}return best?{b:best,t:bt}:null}
 function pokeBlob(b){b.sqv+=5;b.energy=1.5;b.blinkT=time;pulseAt(b.p);burstAt(b.p);lastPoke=time;U.poke.value.set(...b.p,time)}
 function setOrb(on){orbMode=on;if(on){savedDist=R.camera.dist;R.camera.dist=7.5;cam.gp=.32}else{R.camera.dist=savedDist||resetDist();cam.t=R.camera.target.slice()}const bt=$('orbbtn');if(bt){bt.setAttribute('aria-pressed',String(on));bt.textContent=on?'ORB MODE · ON':'ORB MODE'}}
 const resetDist=()=>resolveWorld(worldKey).camera.dist;
-function tap(px,py){const h=pick(px,py);
+const tap=(px,py)=>tapRay(pick(px,py));
+function tapRay(h){
  if(h.type==='bubble')popBubble(h.i,h.p);else if(h.type==='body')poke(h.b,h.p);else if(h.type==='heart'){pulseAt(h.h.p);burstAt(h.h.p);lastPop=time;U.pop.value=time}
  else if(h.type==='water'){rippleAt(h.p);pulseAt(h.p);burstAt(vadd(h.p,[0,.2,0]))}else pulseAt(W.S.C)}
 // ---------- input
 const cv=renderer.domElement,ptrs=new Map();let lastTap=0,pinch=null;
-cv.addEventListener('pointerdown',e=>{cv.focus({preventScroll:true});try{cv.setPointerCapture(e.pointerId)}catch(_){}
+cv.addEventListener('pointerdown',e=>{if(VR&&VR.active)return;cv.focus({preventScroll:true});try{cv.setPointerCapture(e.pointerId)}catch(_){}
  const st={x:e.clientX,y:e.clientY,x0:e.clientX,y0:e.clientY,t0:performance.now(),moved:false,mode:'orbit'};ptrs.set(e.pointerId,st);lastTouch=time;ptrSeen=time;ptrTarget=pick(e.clientX,e.clientY).p;holding=null;
  if(ptrs.size===2){for(const p of ptrs.values()){if(p.touch){const i=touches.indexOf(p.touch);if(i>=0)touches.splice(i,1);p.touch=null}if(p.blob){p.blob.grab=null;p.blob=null}p.mode='orbit'}orbStick=null;const [a,b]=[...ptrs.values()];pinch={d:Math.hypot(a.x-b.x,a.y-b.y),mx:(a.x+b.x)/2,my:(a.y+b.y)/2};return}
  if(orbMode){st.mode='stick';orbStick=[0,0];return}
@@ -119,20 +133,25 @@ function endPtr(e){const p=ptrs.get(e.pointerId);if(!p)return;ptrs.delete(e.poin
 cv.addEventListener('pointerup',endPtr);cv.addEventListener('pointercancel',endPtr);cv.addEventListener('pointerleave',()=>{ptrSeen=-9});cv.addEventListener('contextmenu',e=>e.preventDefault());
 cv.addEventListener('wheel',e=>{e.preventDefault();R.camera.dist=clamp(R.camera.dist*Math.exp(e.deltaY*.0012),5,45)},{passive:false});
 addEventListener('keydown',e=>{if(e.target.closest&&e.target.closest('#bench'))return;const k=e.key.toLowerCase();if(k==='n')nextWorld();if(k==='m')mutate()});
-const wrap=$('stagewrap');const fit=()=>{renderer.setSize(Math.max(2,wrap.clientWidth),Math.max(2,wrap.clientHeight))};addEventListener('resize',fit);new ResizeObserver(fit).observe(wrap);
+const wrap=$('stagewrap');const fit=()=>{renderer.setSize(Math.max(2,wrap.clientWidth),Math.max(2,wrap.clientHeight))};addEventListener('resize',()=>{if(!VR||!VR.active)fit()});new ResizeObserver(()=>{if(!VR||!VR.active)fit()}).observe(wrap);
 // ---------- transitions
-let fade=0,fadeDir=0,pending=null;
+let fade=0,fadeDir=0,pending=null,growing=null,limbo=false,warm=0;   // limbo: between two worlds in a headset, with only the hands and the dock around
 function nextWorld(){const ks=Object.keys(WORLDS);goWorld(ks[(ks.indexOf(worldKey)+1)%ks.length])}
-function goWorld(k){pending=()=>{worldKey=k;R=resolveWorld(k);build();buildBench()};fadeDir=1}
-function applyRecipe(o){pending=()=>{R=finish(o);build();buildBench()};fadeDir=1}
+function goWorld(k){if(limbo)return;pending=()=>{worldKey=k;R=resolveWorld(k)};fadeDir=1}
+function applyRecipe(o){if(limbo)return;pending=()=>{R=finish(o)};fadeDir=1}
+// At the dark moment. On the page the new world is there at once. In a headset that would be a second or more of standing still: there one waits in the dark,
+// with hands and dock, while the world is made piece by piece out of sight, and goes in when all of it can be drawn.
+function turnPage(inside){if(pending){pending();pending=null;if(inside){limbo=true;growing=making(true);VR.wait(true)}else{build();buildBench()}}else if(limbo){limbo=false;VR.wait(false);clear(spare);spare=null}}
 function rebuildQuality(){post=makePost(renderer,scene,camera,quality);build();buildBench()}
 // ---------- frame
 let LAYERS=[1,1,1,1,1],last=performance.now(),ema=16,govT=0,frameN=0;
-async function frame(){
- const now=performance.now(),dt=Math.min(.05,(now-last)/1000);last=now;time+=dt*(reduced?.5:1);frameN++;ema+=(dt*1000-ema)*.05;govT+=dt;
- if(!QS.has('scale')&&govT>1){govT=0;let ns=scale;if(ema>28&&scale>.5)ns=Math.max(.5,scale-.1);else if(ema<15&&scale<1)ns=Math.min(1,scale+.05);if(ns!==scale){scale=ns;renderer.setPixelRatio(Math.min(devicePixelRatio||1,2)*scale)}}
- if(fadeDir){fade=clamp(fade+fadeDir*dt/(fadeDir>0?.3:.6),0,1);if(fade>=1&&pending){pending();pending=null;fadeDir=-1}if(fade<=0&&fadeDir<0)fadeDir=0}
+async function frame(stamp,xrFrame){
+ const inside=!!VR&&VR.active,now=performance.now(),dt=Math.min(.05,(now-last)/1000);last=now;time+=dt*(reduced?.5:1);frameN++;ema+=(dt*1000-ema)*.05;govT+=dt;
+ if(!inside&&!QS.has('scale')&&govT>1){govT=0;let ns=scale;if(ema>28&&scale>.5)ns=Math.max(.5,scale-.1);else if(ema<15&&scale<1)ns=Math.min(1,scale+.05);if(ns!==scale){scale=ns;renderer.setPixelRatio(Math.min(devicePixelRatio||1,2)*scale)}}
+ if(fadeDir){fade=clamp(fade+fadeDir*dt/(fadeDir>0?.3:limbo?.25:.6),0,1);if(fade>=1&&fadeDir>0){turnPage(inside);fadeDir=-1}if(fade<=0&&fadeDir<0)fadeDir=0}
+ if(limbo&&!fadeDir){if(growing){if(growing.next().done)growing=null;renderer.toneMappingExposure=R.post.expo;VR.update(dt,xrFrame);VR.render();return}if(!VR.waits&&warm>=W.computes.length)fadeDir=1}
  if(!ptrs.size){cam.gy+=cam.vy;cam.gp=clamp(cam.gp+cam.vp,-.02,.8);cam.vy*=.92;cam.vp*=.92}
+ if(inside){VR.update(dt,xrFrame);lastTouch=time;holding=VR.hold}
  const lim=R.layout==='reef'?1.25:.95;cam.gy=clamp(cam.gy,R.camera.yaw-lim,R.camera.yaw+lim);
  const idle=time-lastTouch,sway=idle>5&&!reduced?Math.sin(time*.07)*.16*Math.min(1,(idle-5)/4):0;
  cam.yaw+=(cam.gy+sway-cam.yaw)*(1-Math.exp(-dt*5));cam.pitch+=(cam.gp-cam.pitch)*(1-Math.exp(-dt*5));cam.dist+=(R.camera.dist-cam.dist)*(1-Math.exp(-dt*4));
@@ -146,21 +165,22 @@ async function frame(){
  if(holding&&holding.on)setMood('MELTING');else if(time-lastPoke<1.2)setMood('STARTLED');else if(time-lastPop<2.2)setMood('DELIGHTED');else if(idle>14)setMood('DREAMING');else setMood('CURIOUS');
  melt=holding&&holding.on?Math.min(1,melt+dt/1.5):Math.max(0,melt-dt*.5);
  if(time>nextSacc){nextSacc=time+1.4+Math.random()*2.4;const k=(1-R.motion.stare)*4+.6;sacc=[(Math.random()-.5)*k*2,(Math.random()-.5)*k,(Math.random()-.5)*k]}
- let T=time-ptrSeen<2.5?ptrTarget:vadd(camera.position.toArray(),sacc);if(mood==='DREAMING')T=vadd(W.S.C,[Math.sin(time*.2)*8,9,6]);
- for(let k=0;k<3;k++)lookT[k]+=(T[k]-lookT[k])*Math.min(1,dt*6);
- U.t.value=time;U.look.value.set(...lookT);U.melt.value=melt;U.startle.value=Math.max(0,1-(time-lastPoke)/1.2);L.dt.value=dt;L.moodLid.value=moodLid[mood];
+ let T=inside?vadd(VR.look,vscl(sacc,.12)):time-ptrSeen<2.5?ptrTarget:vadd(camera.position.toArray(),sacc);if(mood==='DREAMING')T=vadd(W.S.C,[Math.sin(time*.2)*8,9,6]);
+ for(let k=0;k<3;k++)lookT[k]+=(T[k]-lookT[k])*Math.min(1,dt*(inside?10:6));
+ U.t.value=time;U.look.value.set(...lookT);U.melt.value=melt;U.startle.value=Math.max(0,1-(time-lastPoke)/1.2);L.dt.value=dt;L.moodLid.value=moodLid[mood];if(inside)L.stare.value=1.2;
  L.hold.value.set(...(holding&&holding.on&&holding.at?holding.at:[0,0,0]),holding&&holding.on?1:0);
- const bm=bubMesh();if(bm)bm.geometry.instanceCount=W.nb=Math.min(40,R.counts.bubbles|0);
- const sp=sparks();if(sp){const u=sp.material.userData.u,Rw=new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld,0),Uw=new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld,1);u.camR.value.copy(Rw);u.camU.value.copy(Uw);u.count.value=Math.min(600,R.counts.sparkles|0);sp.geometry.instanceCount=128+(R.counts.sparkles|0)}
+ const bm=bubMesh();if(bm)bm.geometry.instanceCount=W.nb=Math.round(Math.min(40,R.counts.bubbles|0)*(inside?VR.share:1));
+ const sp=sparks();if(sp){const u=sp.material.userData.u,Rw=new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld,0),Uw=new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld,1);u.camR.value.copy(Rw);u.camU.value.copy(Uw);u.count.value=Math.min(600,R.counts.sparkles|0);sp.geometry.instanceCount=128+(R.counts.sparkles|0)*(inside?VR.share:1)|0}
  for(const m of W.strata[1].children)if(m.material&&m.material.userData.cam){const c=m.material.userData.cam;c.camR.value.setFromMatrixColumn(camera.matrixWorld,0);c.camU.value.setFromMatrixColumn(camera.matrixWorld,1)}
- renderer.toneMappingExposure=R.post.expo*(1+fade*1.5);
- GL.jelly.step(dt,{time,look:lookT,cam:camera.position.toArray(),moodLid:moodLid[mood],orbInput:orbMode?orbStick||[0,0]:null,get orbHop(){return orbHop},set orbHop(v){orbHop=v},gooAt:GL.world.gooAt,
+ renderer.toneMappingExposure=R.post.expo*(inside?VR.room?1:1-fade:1+fade*1.5);   // a flash of white is no fun on the eyes
+ GL.jelly.step(dt,{time,look:lookT,cam:inside?VR.eye:camera.position.toArray(),moodLid:moodLid[mood],orbInput:orbMode?(inside?VR.stick:orbStick)||[0,0]:null,get orbHop(){return orbHop},set orbHop(v){orbHop=v},gooAt:GL.world.gooAt,
   onLand:b=>{if(b.r<.3)pulseAt(b.p)},onSwallow:b=>{pulseAt(b.p);burstAt(b.p)}});
- GL.goo.R.seedHue.value=(time*.07)%1;GL.jelly.feedGoo(GL.goo);GL.writeSources(touches,FOLD.k,FOLD.d);GL.goo.step(dt);GL.jelly.upload();GL.placeEyes(time);
- renderer.compute(W.computes);
- post.pp.render();
- if(!readingGoo&&frameN%10===0){readingGoo=true;renderer.readRenderTargetPixelsAsync(GL.goo.A,0,0,GL.goo.N,GL.goo.N).then(px=>{gooMass=GL.onReadback(px,time)}).catch(e=>console.warn('goo readback',e)).finally(()=>{readingGoo=false})}
- if(!bubReading&&frameN%20===0){bubReading=true;renderer.getArrayBufferAsync(W.bubbleLife.buf.value).then(b=>{bubPos=new Float32Array(b)}).catch(()=>{}).finally(()=>{bubReading=false})}
+ GL.goo.R.seedHue.value=(time*.07)%1;GL.jelly.feedGoo(GL.goo);GL.writeSources(touches,FOLD.k,inside&&touches.length>2?1:FOLD.d);GL.goo.step(dt);GL.jelly.upload();GL.placeEyes(time);
+ renderer.compute(inside&&warm<W.computes.length?W.computes.slice(0,++warm):W.computes);   // a new one a frame: making its program is a wait
+ if(inside)VR.render(fade);else post.pp.render();
+ const g=GL,w=W,mine=asked;   // what cannot be read yet must not be asked for: three would take it for made
+ if(!readingGoo&&frameN%(inside?20:10)===0){readingGoo=true;renderer.readRenderTargetPixelsAsync(g.goo.A,0,0,g.goo.N,g.goo.N).then(px=>{if(g===GL)gooMass=g.onReadback(px,time)}).catch(e=>console.warn('goo readback',e)).finally(()=>{if(mine===asked)readingGoo=false})}
+ if(!bubReading&&frameN%20===(inside?10:0)&&!(inside&&warm<W.computes.length)){bubReading=true;renderer.getArrayBufferAsync(w.bubbleLife.buf.value).then(b=>{if(w===W)bubPos=new Float32Array(b)}).catch(()=>{}).finally(()=>{if(mine===asked)bubReading=false})}
  if(frameN%15===0&&document.documentElement.dataset.mode==='dev'){const inf=renderer.info.render;
   $('hud').textContent=`${(1000/ema).toFixed(0)} fps · ${ema.toFixed(1)} ms · ${backend} · scale ${scale.toFixed(2)}\ngoo ${GL.goo.N}² · mass ${gooMass.toFixed(0)} · ${GL.jelly.B.filter(b=>b.on).length} jelly · life ${(RULES[R.life]||RULES.life).name} · gen ${GL.goo.gens} · ${GL.nodes.length} tissue eyes · fold ${FOLD.k}×${FOLD.d} · ${orbMode?'ORB':'WORLD'}\n${inf.drawCalls} draws · ${(inf.triangles/1000).toFixed(0)}k tris · ${W.computes.length} compute passes · ${W.bodies.filter(b=>b.kind>0).length} eyes on GPU\nshadows ${quality.shadows?'on':'off'} · transmission ${quality.transmission?'on':'off'} · GTAO ${quality.gtao?'on':'off'} · build ${lastBuild.toFixed(0)} ms · ${mood}`}
 }
@@ -223,8 +243,20 @@ function mutate(){const r=Math.random,rot=(r()-.5)*320,o=JSON.parse(JSON.stringi
  o.motion.drip=.5+r()*1.6;o.motion.wobble=.4+r()*1.5;o.post.bloom=.5+r()*.6;if(o.layout==='reef')o.counts.bulbs=50+Math.floor(r()*80);applyRecipe(o)}
 // ---------- boot
 build();buildBench();
-renderer.setAnimationLoop(frame);
-window.__sw={sun,fill,hemi,scene,post,get R(){return R},get W(){return W},backend,poke:(i=5)=>{const b=W.bodies.filter(x=>x.kind>0)[i];poke(b,b.p)},popBubble,tap,goWorld,pick,cam,quality,
+const forget=()=>{asked++;readingGoo=bubReading=false};   // an answer the page was waiting for may come only after the session, or not at all
+if(headset)try{const {createVR}=await import('./xr.js');
+ VR=await createVR({renderer,scene,touches,reduced,room:await can('immersive-ar'),pickRay,blobRay,gooRay,tapRay,poke,popBubble,pokeBlob,ripple:rippleAt,hop:()=>{orbHop=true},delight:()=>{lastPop=time;U.pop.value=time},
+  get W(){return W},get GL(){return GL},get R(){return R},get time(){return time},get orbMode(){return orbMode},get bubbles(){return bubPos},title:()=>limbo?`${R.name} is growing …`:R.name,
+  menu:()=>limbo?[]:[{id:'next',label:'Next world',press:nextWorld},{id:'mutate',label:'Mutate',press:mutate},{id:'orb',label:'Orb mode',on:orbMode,press:()=>setOrb(!orbMode)}],
+  begin(){for(const id of [...ptrs.keys()])endPtr({pointerId:id,type:'pointercancel'});holding=orbStick=null;touches.length=0;forget()},
+  end(){holding=orbStick=null;touches.length=0;lastTouch=time;ptrSeen=-9;L.stare.value=R.motion.stare;forget();const half=!!growing;limbo=false;if(half)build();else{clear(spare);spare=null}buildBench();fit()}});
+ if(QS.has('vr'))VR.tell('The world is ready for the headset. One more tap on Enter VR and you are in it.',60)}catch(e){console.warn('[strata] no headset mode:',e)}
+// elsewhere the page does not wait for the answer; if there is a headset after all, its button opens this world again on the backend a headset needs
+else if(!QS.has('preview')&&!eager)can('immersive-vr').then(async yes=>{if(!yes)return;const {button,seat}=await import('./door.js');
+ seat(button('vrbtn','Enter VR','VR','Enter VR',()=>{try{sessionStorage.setItem('strata-vr',JSON.stringify({key:worldKey,R}))}catch(e){}const u=new URL(location);u.searchParams.set('vr','1');u.searchParams.set('world',worldKey);location.assign(u)}))});
+// a fault in there must not leave somebody in a frozen room: the session ends and the page goes on
+renderer.setAnimationLoop(VR?(t,f)=>frame(t,f).catch(e=>{console.error('[strata]',e);if(VR.active){VR.tell('Something stumbled inside the headset, so here is the page again.');VR.leave()}}):frame);
+window.__sw={VR,sun,fill,hemi,scene,post,get R(){return R},get W(){return W},backend,poke:(i=5)=>{const b=W.bodies.filter(x=>x.kind>0)[i];poke(b,b.p)},popBubble,tap,goWorld,pick,cam,quality,
  setHold(on,at){holding=on?{id:-1,t0:time-1,on:true,at}:null},layers(a){LAYERS=a;a.forEach((v,i)=>W.strata[i].visible=!!v)},
  bub:()=>bubPos&&Array.from(bubPos.slice(0,8)).map(v=>+v.toFixed(2)),async gaze(){const m=W.strata[3].children.find(x=>x.userData.role);const a=new Float32Array(await renderer.getArrayBufferAsync(m.material.userData.gazeAttr));return Array.from(a.slice(0,8)).map(v=>+v.toFixed(3))},
  async readLife(){const g=GL.goo,px=await renderer.readRenderTargetPixelsAsync(g.L,0,0,g.LN,g.LN),hues=[],ages=[];let n=0;for(let i=0;i<px.length;i+=4)if(px[i]>.5){n++;if(hues.length<40){hues.push(+px[i+2].toFixed(2));ages.push(px[i+1])}}return {n,hues,ages,seedHue:g.R.seedHue.value}}, get GL(){return GL},life:()=>Object.assign(GL.stats(),{rule:R.life,genRate:GL.goo.genRate}),setRule:k=>{R.life=k;GL.goo.setRule(k)},async readP(){const N=GL.goo.N,px=await renderer.readRenderTargetPixelsAsync(GL.goo.P,0,0,N,N);let mx=[-1e9,-1e9,-1e9,-1e9],mn=[1e9,1e9,1e9,1e9];for(let i=0;i<px.length;i+=4)for(let c=0;c<4;c++){mx[c]=Math.max(mx[c],px[i+c]);mn[c]=Math.min(mn[c],px[i+c])}return {mx,mn,src:GL.goo.SRC.array.slice(0,3).map(v=>v.toArray()),src2:GL.goo.SRC2.array.slice(0,3).map(v=>v.toArray())}},touches,FOLD,setOrb,get orbMode(){return orbMode},orb:(x,z)=>{orbStick=[x,z]},hop:()=>{orbHop=true},pour:(x,z,on=true)=>{if(on)touches.push({kind:2,x,z,vx:0,vz:0,r:.45,str:3.6,tag:'test'},{kind:3,x,z,vx:0,vz:0,r:.8,str:1,tag:'test'});else for(let i=touches.length-1;i>=0;i--)if(touches[i].tag==='test')touches.splice(i,1)},

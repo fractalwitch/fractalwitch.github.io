@@ -9,6 +9,7 @@
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="/gooae/shell/gooae-shell.css">
 <script src="/gooae/shell/gooae-shell.js" data-toy="venus-bloom-globe" data-dev="#devBtn" data-bar="#bar" data-panel="#bench,#hud" data-frame="full"></script>
+<script src="/gooae/shell/gooae-xr.js"></script>
 <script src="/gooae/shell/gooae-tutorial.js"></script>
 <style>
 /* VOICE: a toy, no words until DEV. IDEA: a snowglobe terrarium of Venus. PICTURE: the globe itself, full screen.
@@ -189,7 +190,7 @@ const clamp=(x,a,b)=>Math.min(b,Math.max(a,x)), mix=(a,b,t)=>a+(b-a)*t;
 const sstep=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)};
 const vmix=(a,b,t)=>[mix(a[0],b[0],t),mix(a[1],b[1],t),mix(a[2],b[2],t)], vmul=(a,s)=>[a[0]*s,a[1]*s,a[2]*s];
 const norm=v=>{const l=Math.hypot(v[0],v[1],v[2])||1;return [v[0]/l,v[1]/l,v[2]/l]};
-function rng(seed){let s=(seed*2654435761)>>>0||1;return()=>{s^=s<<13;s>>>=0;s^=s>>>17;s^=s<<5;s>>>=0;return s/4294967296}}
+function rng(seed){const s=new Uint32Array([(seed*2654435761)>>>0||1]);return()=>{s[0]^=s[0]<<13;s[0]^=s[0]>>>17;s[0]^=s[0]<<5;return s[0]/4294967296}}
 const RND=rng(QS.has('seed')?+QS.get('seed'):(Date.now()&0xffff)+1);
 function makeNoise(seed){
  const r=rng(seed),p=[...Array(256).keys()],perm=new Uint16Array(512),val=new Float32Array(256);
@@ -375,7 +376,7 @@ function makeWorld(rc,seed,ch,small){
   return mix(mix(hg[j*HN+i],hg[j*HN+i+1],fu),mix(hg[(j+1)*HN+i],hg[(j+1)*HN+i+1],fu),fv)};
  const ET=new Float32Array(128);for(let k=0;k<128;k++)ET[k]=edgeR(k/128*TAU);
  const edgeFast=(x,z)=>ET[(((Math.atan2(z,x)/TAU+1)%1)*128)|0];
- return {H,hAt,edgeR,edgeFast,bioAt,nz,nz2,BASE:BASEY,Rad,tiles:TILES};
+ return {H,hAt,HN,HR,hg,ET,edgeR,edgeFast,bioAt,nz,nz2,BASE:BASEY,Rad,tiles:TILES};
 }
 const FLORA_FOR={0:'anemone',2:'mushroom',4:'crystal'};
 function placeProps(W,rc,kind,role,count,salt,seed){
@@ -481,7 +482,7 @@ float vedge(vec2 p,float t){vec2 i=floor(p),f=fract(p);float d1=8.,d2=8.;
  for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 g=vec2(x,y),q=h22(i+g);q=.5+.42*sin(t+6.2831*q);vec2 r=g+q-f;float d=dot(r,r);
   if(d<d1){d2=d1;d1=d;}else if(d<d2)d2=d;}
  return sqrt(d2)-sqrt(d1);}
-vec3 caustic(vec2 p,float t){float a=vedge(p+vec2(t*.11,t*.07),t*.9),b=vedge(p*1.37+vec2(-t*.08,t*.12)+3.1,t*1.1+2.);
+vec3 caustic(vec2 p,float t){if(uCaus<=0.)return vec3(0.);float a=vedge(p+vec2(t*.11,t*.07),t*.9),b=vedge(p*1.37+vec2(-t*.08,t*.12)+3.1,t*1.1+2.);
  vec3 k=vec3(10.,8.,6.5),s=exp(-a*k)+exp(-b*k);return s*s*.55;}
 vec3 hueShift(vec3 c,float a){const vec3 k=vec3(.57735);float ca=cos(a);return c*ca+cross(k,c)*sin(a)+k*dot(k,c)*(1.-ca);}
 vec3 fogit(vec3 c,vec3 w){return mix(c,uFogCol,smoothstep(uFogN,uFogF,length(w-uCam))*uFogK);}
@@ -524,20 +525,23 @@ void main(){vec4 p=texture(uPrev,vUV);p.r=max(p.r*uDecay-uMinStep,0.);p.a=max(p.
   vec4 ft=uFoot[i];if(ft.w>0.){vec2 f=vUV-ft.xy;float c=cos(uHeadA[i]),sn=sin(uHeadA[i]);vec2 lf=vec2(f.x*c-f.y*sn,f.x*sn+f.y*c);
    float rf=length(vec2(lf.x/(ft.z*.7),lf.y/(ft.z*1.25)));p.r=max(p.r,(1.-smoothstep(.45,1.,rf))*ft.w);}}
  o=p;}`;
-SH.bgF=FH+`in vec2 vUV;uniform mat4 uInvVP;uniform vec3 uVoid,uGlobe;
+SH.bgF=FH+`in vec2 vUV;uniform mat4 uInvVP;uniform vec3 uVoid,uGlobe;uniform vec4 uAura;
 void main(){vec4 w=uInvVP*vec4(vUV*2.-1.,1.,1.);vec3 dir=normalize(w.xyz/w.w-uCam);
  vec3 c=mix(uVoid*.55,uVoid*1.6+uFogCol*.2,smoothstep(-.7,.8,dir.y));
  vec3 g=dir*170.;vec3 cell=floor(g);float h=h31(cell);vec3 f=fract(g)-.5;
  c+=vec3(1.,.85,.7)*step(.994,h)*smoothstep(.22,0.,length(f))*(.55+.45*sin(uTime*1.7+h*91.))*.8;
- float d=length(gl_FragCoord.xy-uGlobe.xy)/uGlobe.z;c+=uGlow*.04*exp(-max(d-1.,0.)*4.)*smoothstep(.8,1.02,d)+uFogCol*.16*exp(-d*d*.8);
+ // the glow behind the globe: a circle on the flat page; in a headset how far this ray passes the globe, so both eyes see it at the globe's own depth
+ vec3 rel=uAura.xyz-uCam;float d=uAura.w>0.?length(rel-dir*max(dot(dir,rel),0.))/uAura.w:length(gl_FragCoord.xy-uGlobe.xy)/uGlobe.z;c+=uGlow*.04*exp(-max(d-1.,0.)*4.)*smoothstep(.8,1.02,d)+uFogCol*.16*exp(-d*d*.8);
  o=vec4(finish(c),1.);}`;
 SH.terrV=VH+`in vec3 aPos,aNor,aCol;in vec2 aAux;uniform mat4 uVP;uniform sampler2D uTrail;uniform float uTrailR,uPress;uniform vec2 uTrailC;
 out vec3 vW,vN,vC;out vec2 vAux;
 void main(){vec3 p=aPos;vec4 tr=textureLod(uTrail,(p.xz-uTrailC)/(2.*uTrailR)+.5,0.);p.y-=smoothstep(.55,1.,tr.a)*uPress*aAux.x;
  vW=p;vN=aNor;vC=aCol;vAux=aAux;gl_Position=uVP*vec4(p,1.);}`;
-SH.terrF=FH+RBGL+`in vec3 vW,vN,vC;in vec2 vAux;uniform sampler2D uTrail,uLife;uniform float uTrailGlow,uTrailR,uLifeR;uniform vec2 uTrailC,uLifeC;
+SH.terrF=FH+RBGL+`in vec3 vW,vN,vC;in vec2 vAux;uniform sampler2D uTrail,uLife;uniform float uTrailGlow,uTrailR,uLifeR,uLeafD;uniform vec2 uTrailC,uLifeC;uniform vec3 uHead;
 void main(){vec3 N=normalize(vN),V=normalize(uCam-vW);if(dot(N,V)<0.)N=-N;
  float fw=max(length(dFdx(vW.xz)),length(dFdy(vW.xz)));float leaf=max(uLeafPx*fw,.01);int role;
+ // two eyes have two sets of derivatives and would see two grounds: there the leaf comes from the way to the middle of the head
+ if(uLeafD>0.){vec3 hd=vW-uHead;float l=length(hd);leaf=max(uLeafD*l/max(abs(hd.y)/l,.3),.01);}
  vec3 rc=roleCol(vW.xz,leaf,role);
  vec4 lf=texture(uLife,(vW.xz-uLifeC)/(2.*uLifeR)+.5);
  vec3 alb=mix(vC,rc*vC.r,vAux.x);
@@ -617,11 +621,11 @@ void main(){float tr,t1,t2;vec3 d=normalize(aPos),p=surf(d,tr);
  vec3 n=normalize(cross(surf(d+u*.03,t1)-p,surf(d+v*.03,t2)-p));if(dot(n,d)<0.)n=-n;
  p*=uSq;n=normalize(n/uSq);float c=cos(uBYaw),s=sin(uBYaw);mat2 R=mat2(c,-s,s,c);p.xz=R*p.xz;n.xz=R*n.xz;
  vW=uBP+p*uBS;vN=n;vD=d;vTr=tr;gl_Position=uVP*vec4(vW,1.);}`;
-SH.blobF=FH+`in vec3 vW,vN,vD;in float vTr;uniform vec3 uGA,uGB,uEyeDir;uniform float uLid,uEyeSize,uZoom,uRoll,uFly,uHue,uFoil,uExcite,uBYawF,uScar,uGulp;uniform vec2 uLook;
+SH.blobF=FH+`in vec3 vW,vN,vD;in float vTr;uniform vec3 uGA,uGB,uEyeDir;uniform float uLid,uEyeSize,uZoom,uRoll,uFly,uHue,uFoil,uExcite,uBYawF,uScar,uGulp;uniform vec2 uLook;uniform int uBounce;
 mat2 rot(float a){float c=cos(a),s=sin(a);return mat2(c,s,-s,c);}
 vec3 hueRot(vec3 c,float a){const vec3 k=vec3(.57735);float ca=cos(a);return c*ca+cross(k,c)*sin(a)+k*dot(k,c)*(1.-ca);}
 vec3 gut(vec3 p,vec3 d,float h){vec3 ad=abs(d);int cax=(ad.x>=ad.y&&ad.x>=ad.z)?0:(ad.y>=ad.z?1:2);vec3 acc=vec3(0.);float att=1.,travel=0.;const float W0=.007;
- for(int b=0;b<12;b++){vec3 sd=vec3(d.x>=0.?1.:-1.,d.y>=0.?1.:-1.,d.z>=0.?1.:-1.);vec3 tt=(sd*h-p)/max(abs(d),vec3(1e-5))*sd;float T=max(min(tt.x,min(tt.y,tt.z)),0.);
+ for(int b=0;b<12;b++){if(b>=uBounce)break;vec3 sd=vec3(d.x>=0.?1.:-1.,d.y>=0.?1.:-1.,d.z>=0.?1.:-1.);vec3 tt=(sd*h-p)/max(abs(d),vec3(1e-5))*sd;float T=max(min(tt.x,min(tt.y,tt.z)),0.);
   int ax=(tt.x<=tt.y&&tt.x<=tt.z)?0:(tt.y<=tt.z?1:2);vec3 col=mix(uGA,uGB,(b%2==1)?.75:0.);float g=0.;
   for(int a=0;a<3;a++){vec2 q0,dq;float pa,da;if(a==0){q0=p.yz;dq=d.yz;pa=p.x;da=d.x;}else if(a==1){q0=p.xz;dq=d.xz;pa=p.y;da=d.y;}else{q0=p.xy;dq=d.xy;pa=p.z;da=d.z;}
    float den=max(dot(dq,dq),1e-6);
@@ -662,11 +666,11 @@ void main(){vec3 N=normalize(vN),V=normalize(uCam-vW),L=uSun,H=normalize(L+V);fl
  c+=c*caustic(vW.xz*uCScale,uTime)*uCaus*.35*clamp(N.y,0.,1.);
  o=vec4(finish(fogit(c,vW)),1.);}`;
 /* tide-swarm sparks: speed-lit streaks, drawn as camera-facing quads from tail to head */
-SH.swV=VH+`in vec2 aC;in vec4 aH;in vec4 aT;uniform mat4 uVP;uniform vec2 uRes;uniform float uPx,uDot,uDotG;out float vS,vA,vCh;out vec2 vQ;flat out int vR;
+SH.swV=VH+`in vec2 aC;in vec4 aH;in vec4 aT;uniform mat4 uVP;uniform vec2 uRes;uniform float uPx,uDot,uDotG,uMaxW;out float vS,vA,vCh;out vec2 vQ;flat out int vR;
 void main(){vec4 h=uVP*vec4(aH.xyz,1.),t=uVP*vec4(aT.xyz,1.);vR=int(floor(aT.w+1e-3));vCh=fract(aT.w);vS=aH.w;
  if(h.w<.1||t.w<.1){gl_Position=vec4(2.,2.,2.,1.);return;}
  vec2 hs=h.xy/h.w*uRes*.5,ts=t.xy/t.w*uRes*.5,d=hs-ts;float L=length(d);vec2 dir=L>1e-3?d/L:vec2(1.,0.),nr=vec2(-dir.y,dir.x);
- float w=clamp((uDot+uDotG*aH.w)*(1.+vCh*.45)*uPx/h.w,.8,6.5);
+ float w=clamp((uDot+uDotG*aH.w)*(1.+vCh*.45)*uPx/h.w,.8,uMaxW);
  vec2 p=mix(ts-dir*w*.5,hs+dir*w,aC.x)+nr*w*aC.y;float z=mix(t.z/t.w,h.z/h.w,aC.x);
  vQ=aC;vA=clamp(L/(w*2.+1.),0.,1.);gl_Position=vec4(p/(uRes*.5),z,1.);}`;
 SH.swF=VH+`in float vS,vA,vCh;in vec2 vQ;flat in int vR;uniform vec3 uRoleC[5];uniform float uSwK,uFade;out vec4 o;
@@ -699,12 +703,13 @@ void main(){vec2 q=gl_PointCoord*2.-1.;float r=length(q);if(r>1.)discard;
  float a=mix(exp(-r*r*6.),smoothstep(1.,.82,r)*(.5+.5*smoothstep(.4,.95,r))*.65,vB)*vA;
  o=vec4(mix(uGlow,uRim,vHue)*a*uSporeK*(1.-uFade),1.);}`;
 SH.bubV=VH+`in vec3 aPos,aNor;uniform mat4 uVP,uM;out vec3 vW,vN;void main(){vec4 w=uM*vec4(aPos,1.);vW=w.xyz;vN=normalize(mat3(uM)*aNor);gl_Position=uVP*w;}`;
-SH.bubF=FH+`in vec3 vW,vN;uniform float uThick,uIrid,uWobble,uDisp,uClarity,uEnv,uRB,uWall;uniform vec3 uC;
+const SWELL=` float tt=uTime*.25;vec3 q=vW*.22;
+ vec3 wob=vec3(vnoise3(q+vec3(tt,0.,0.)),vnoise3(q+vec3(0.,tt*1.3,5.2)),vnoise3(q+vec3(3.1,0.,tt*.8)))-.5;`,SWIRL='vnoise3(vW*.12+vec3(0.,-uTime*.05,0.)+wob*2.)';
+const glassF=(more,swell,swirl)=>FH+`in vec3 vW,vN;${more}uniform float uThick,uIrid,uWobble,uDisp,uClarity,uEnv,uRB,uWall;uniform vec3 uC;
 void main(){vec3 N=normalize(vN),V=normalize(uCam-vW);if(!gl_FrontFacing)N=-N;
- float tt=uTime*.25;vec3 q=vW*.22;
- vec3 wob=vec3(vnoise3(q+vec3(tt,0.,0.)),vnoise3(q+vec3(0.,tt*1.3,5.2)),vnoise3(q+vec3(3.1,0.,tt*.8)))-.5;
+${swell}
  N=normalize(N+wob*uWobble*.6);float c=clamp(abs(dot(N,V)),0.,1.);
- float swirl=vnoise3(vW*.12+vec3(0.,-uTime*.05,0.)+wob*2.),drain=.55+.45*(.5-.5*clamp((vW.y-uC.y)/uRB,-1.,1.));
+ float swirl=${swirl},drain=.55+.45*(.5-.5*clamp((vW.y-uC.y)/uRB,-1.,1.));
  float d=uThick*(.35+.85*drain*(.7+.6*swirl)),n=1.33,cosT=sqrt(max(1.-(1.-c*c)/(n*n),0.));
  vec3 film=.5+.5*cos(6.28318*2.*n*d*cosT/vec3(650.,532.,450.)+3.14159);
  vec3 F=.04+.96*pow(vec3(1.-c),vec3(5.-uDisp*1.8,5.,5.+uDisp*1.8));
@@ -716,6 +721,29 @@ void main(){vec3 N=normalize(vN),V=normalize(uCam-vW);if(!gl_FrontFacing)N=-N;
  vec3 env=vec3(box)*2.2+uSunCol*pow(max(dot(R,uSun),0.),300.)*5.+uGlow*.3*smoothstep(0.,-.6,R.y)+uFogCol*.3+uEnv;
  vec3 col=refl*env;float a=clamp(max(F.r,max(F.g,F.b))*.35+box*.08,0.,.6)*(1.-uClarity*.6);
  o=vec4(finishAdd(col)*uWall,a*uWall);}`;
+SH.bubF=glassF('',SWELL,SWIRL);
+/* the same light and the same glass, for a headset. The number of a ray goes over flat: it lies on the edge of a cell of the noise, and what
+   rounding makes of it there is another grain in each eye. The glass takes its slow swell and swirl from the corners of the mesh, four 3-D
+   noises less for every pixel: a globe fills both eyes twice over. */
+SH.rayXV=SH.rayV.replace('out float vI;','flat out float vI;');SH.rayXF=SH.rayF.replace('in float vI;','flat in float vI;');
+SH.bubXV=VH+FH.slice(FH.indexOf('float h21('),FH.indexOf('f.z);}')+6)+`
+in vec3 aPos,aNor;uniform mat4 uVP,uM;uniform float uTime;out vec3 vW,vN,vWob;out float vSwirl;
+void main(){vec4 w=uM*vec4(aPos,1.);vW=w.xyz;vN=normalize(mat3(uM)*aNor);gl_Position=uVP*w;
+${SWELL}
+ vWob=wob;vSwirl=${SWIRL};}`;
+SH.bubXF=glassF('in vec3 vWob;in float vSwirl;',' vec3 wob=vWob;','vSwirl');
+/* reunited, in a headset: six shells of sparks round the globe, the first one out of the heart (uT: seconds since) */
+SH.fwV=VH+`in vec4 aSeed;uniform mat4 uVP;uniform vec3 uC,uHeart;uniform vec3 uRoleV[5];uniform float uT,uRB,uPx,uMaxPt;out vec3 vC;out float vA;
+void main(){float k=mod(float(gl_VertexID),6.),age=uT-k*.45,life=1.5+.7*aSeed.z;
+ if(age<0.||age>life){gl_Position=vec4(2.,2.,2.,1.);gl_PointSize=0.;return;}
+ float a=k*2.4+.6,z=aSeed.x*2.-1.,ph=aSeed.y*6.2831853;vec3 c=k<.5?uHeart+vec3(0.,.1*uRB,0.):uC+vec3(cos(a)*.72,.72+.22*sin(k*1.7),sin(a)*.72)*uRB;
+ vec3 d=vec3(sqrt(1.-z*z)*cos(ph),z,sqrt(1.-z*z)*sin(ph));
+ vec3 p=c+d*uRB*(.34+.3*aSeed.z)*(1.-exp(-age*2.8));p.y-=uRB*.07*age*age;
+ gl_Position=uVP*vec4(p,1.);float w=gl_Position.w,left=1.-age/life;
+ int r=2+int(mod(k+floor(aSeed.w*1.3),3.));vC=mix(r==2?uRoleV[2]*1.6:r==3?uRoleV[3]:uRoleV[4],vec3(1.2),smoothstep(.35,0.,age)*.45+.2*left);
+ gl_PointSize=clamp(.05*uRB*(.5+aSeed.w*aSeed.w)*(.45+.55*left)*uPx/w,2.,uMaxPt);
+ vA=left*smoothstep(0.,.12,age)*(.6+.4*sin(age*22.+aSeed.x*40.))*smoothstep(.2,.6,w);}`;
+SH.fwF=VH+`in vec3 vC;in float vA;out vec4 o;void main(){vec2 q=gl_PointCoord*2.-1.;float r=dot(q,q);if(r>1.)discard;o=vec4(vC*vA*(1.1*exp(-r*4.5)+1.6*smoothstep(.14,0.,r))*(1.-r),1.);}`;
 
 /* mechanisms: plates, wheels, vessels, levers, gates, hearts, totems, trees, bridges */
 SH.mechV=VH+`in vec3 aPos,aNor;uniform mat4 uVP,uM;out vec3 vW,vN,vL;void main(){vec4 w=uM*vec4(aPos,1.);vW=w.xyz;vN=normalize(mat3(uM)*aNor);vL=aPos;gl_Position=uVP*w;}`;
@@ -731,20 +759,22 @@ void main(){vec3 N=normalize(vN),V=normalize(uCam-vW);if(dot(N,V)<0.)N=-N;vec3 c
  o=vec4(finish(fogit(c,vW)),1.);}`;
 
 /* ════════════════ engine ════════════════ */
-const cv=document.getElementById('stage');
-const gl=cv.getContext('webgl2',{antialias:true,alpha:false,preserveDrawingBuffer:TEST,powerPreference:'high-performance'});
+const cv=document.getElementById('stage'),HEADSET=!!(navigator.xr&&window.GooXR)&&!QS.has('preview');
+const gl=cv.getContext('webgl2',{antialias:true,alpha:false,preserveDrawingBuffer:TEST,powerPreference:'high-performance',xrCompatible:HEADSET});
 const errBox=document.getElementById('err');
 if(!gl){errBox.textContent='This globe needs WebGL2. Try a current Chrome, Safari or Firefox.';throw new Error('no webgl2')}
 const MAXPT=gl.getParameter(gl.ALIASED_POINT_SIZE_RANGE)[1];
 function compile(type,src){const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)){const e=gl.getShaderInfoLog(s);throw new Error(e+'\n'+src.split('\n').map((l,i)=>(i+1)+': '+l).join('\n').slice(0,4000))}return s}
-function program(vs,fs){const p=gl.createProgram();gl.attachShader(p,compile(gl.VERTEX_SHADER,vs));gl.attachShader(p,compile(gl.FRAGMENT_SHADER,fs));gl.linkProgram(p);
+function program(vs,fs,like){const p=gl.createProgram();if(like)for(let i=0,a;i<gl.getProgramParameter(like.p,gl.ACTIVE_ATTRIBUTES);i++){a=gl.getActiveAttrib(like.p,i).name;gl.bindAttribLocation(p,gl.getAttribLocation(like.p,a),a)} // it draws the meshes of the other one
+ gl.attachShader(p,compile(gl.VERTEX_SHADER,vs));gl.attachShader(p,compile(gl.FRAGMENT_SHADER,fs));gl.linkProgram(p);
  if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(p));const u={},n=gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);
- for(let i=0;i<n;i++){const inf=gl.getActiveUniform(p,i);u[inf.name.replace(/\[0\]$/,'')]={loc:gl.getUniformLocation(p,inf.name),type:inf.type}}return {p,u}}
+ for(let i=0;i<n;i++){const inf=gl.getActiveUniform(p,i);u[inf.name.replace(/\[0\]$/,'')]={loc:gl.getUniformLocation(p,inf.name),type:inf.type}}return {p,u,names:Object.keys(u)}}
 function setU(P,k,v){const e=P.u[k];if(!e||v===undefined)return;const l=e.loc,arr=typeof v!=='number';switch(e.type){
  case gl.FLOAT:arr?gl.uniform1fv(l,v):gl.uniform1f(l,v);break;case gl.FLOAT_VEC2:gl.uniform2fv(l,v);break;case gl.FLOAT_VEC3:gl.uniform3fv(l,v);break;case gl.FLOAT_VEC4:gl.uniform4fv(l,v);break;
  case gl.FLOAT_MAT4:gl.uniformMatrix4fv(l,false,v);break;case gl.INT:arr?gl.uniform1iv(l,v):gl.uniform1i(l,v);break;default:gl.uniform1i(l,v)}}
-const COMMON={};
-function use(P,extra){gl.useProgram(P.p);for(const k in P.u){if(k in COMMON)setU(P,k,COMMON[k])}if(extra)for(const k in extra)setU(P,k,extra[k])}
+// COMMON changes once per picture (scene() counts them), so a program hears it once per picture and not once per draw
+const COMMON={};let PICTURE=0;
+function use(P,extra){gl.useProgram(P.p);if(P.seen!==PICTURE){P.seen=PICTURE;for(let i=0;i<P.names.length;i++){const k=P.names[i];if(k in COMMON)setU(P,k,COMMON[k])}}if(extra)for(const k in extra)setU(P,k,extra[k])}
 function vao(P,attrs,index){const v=gl.createVertexArray(),bufs=[];gl.bindVertexArray(v);
  for(const a of attrs){const loc=gl.getAttribLocation(P.p,a[0]);if(loc<0)continue;const b=gl.createBuffer();bufs.push(b);gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,a[1],a[4]||gl.STATIC_DRAW);
   gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,a[2],gl.FLOAT,false,a[5]||0,a[6]||0);if(a[3])gl.vertexAttribDivisor(loc,a[3])}
@@ -754,8 +784,8 @@ function free(m){if(!m)return;m.bufs.forEach(b=>gl.deleteBuffer(b));gl.deleteVer
 let DRAWS=0,TRIS=0;
 function draw(m){if(!m)return;gl.bindVertexArray(m.v);if(m.inst){if(!m.instCount)return;gl.drawElementsInstanced(gl.TRIANGLES,m.count,gl.UNSIGNED_INT,0,m.instCount);TRIS+=m.count/3*m.instCount}else{gl.drawElements(gl.TRIANGLES,m.count,gl.UNSIGNED_INT,0);TRIS+=m.count/3}DRAWS++}
 const PR={};
-for(const [k,vs,fs] of [['trail','fsTri','trailF'],['bg','fsTri','bgF'],['terr','terrV','terrF'],['grass','grassV','grassF'],['prop','propV','propF'],['blob','blobV','blobF'],['sw','swV','swF'],['ray','rayV','rayF'],['spore','sporeV','sporeF'],['bub','bubV','bubF'],['mech','mechV','mechF']]){
- try{PR[k]=program(SH[vs],SH[fs])}catch(e){errBox.textContent=k+': '+e.message;console.error(k,e.message);throw e}}
+for(const [k,vs,fs,like] of [['trail','fsTri','trailF'],['bg','fsTri','bgF'],['terr','terrV','terrF'],['grass','grassV','grassF'],['prop','propV','propF'],['blob','blobV','blobF'],['sw','swV','swF'],['ray','rayV','rayF'],['spore','sporeV','sporeF'],['bub','bubV','bubF'],['mech','mechV','mechF'],...(HEADSET?[['fw','fwV','fwF'],['rayX','rayXV','rayXF','ray'],['bubX','bubXV','bubXF','bub']]:[])]){
+ try{PR[k]=program(SH[vs],SH[fs],PR[like])}catch(e){errBox.textContent=k+': '+e.message;console.error(k,e.message);throw e}}
 const emptyVAO=gl.createVertexArray();
 const TRAIL=256;let TRAIL16=!!gl.getExtension('EXT_color_buffer_float');
 function target(half){const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);
@@ -774,13 +804,17 @@ const cellOf=(x,z)=>{const i=((x-LC[0]+LR)/(2*LR)*LG)|0,j=((z-LC[1]+LR)/(2*LR)*L
 function deposit(x,z,amt,col){const c=cellOf(x,z);if(c<0)return;LIFE[c]+=amt;TINT[c*3]+=col[0]*amt;TINT[c*3+1]+=col[1]*amt;TINT[c*3+2]+=col[2]*amt}
 function depositDisc(x,z,rad,amt,col){const cs=2*LR/LG,n=Math.ceil(rad/cs);for(let dj=-n;dj<=n;dj++)for(let di=-n;di<=n;di++){const px=x+di*cs,pz=z+dj*cs,d=Math.hypot(di*cs,dj*cs);if(d>rad)continue;const w=1-sstep(rad*.4,rad,d);if(w>0)deposit(px,pz,amt*w,col)}}
 const lifeAt=(x,z)=>{const c=cellOf(x,z);return c<0?0:LIFE[c]};
+// trs, basis, rotX and turned make a matrix for the next draw and no longer: there are eight, taken in turn
+const LEND=Array.from({length:8},()=>new Float32Array(16));let lent=0;
+const lend=(a,b,c,d,e,f,g,h,i,j,k,l)=>{const o=LEND[lent=(lent+1)&7];o[0]=a;o[1]=b;o[2]=c;o[4]=d;o[5]=e;o[6]=f;o[8]=g;o[9]=h;o[10]=i;o[12]=j;o[13]=k;o[14]=l;o[3]=o[7]=o[11]=0;o[15]=1;return o};
 const M4={
- trs(p,yaw,sx,sy,sz){const c=Math.cos(yaw),s=Math.sin(yaw);return new Float32Array([c*sx,0,-s*sx,0,0,sy,0,0,s*sz,0,c*sz,0,p[0],p[1],p[2],1])},
- basis(o,X,Y,Z){return new Float32Array([X[0],X[1],X[2],0,Y[0],Y[1],Y[2],0,Z[0],Z[1],Z[2],0,o[0],o[1],o[2],1])},
- rotX(a){const c=Math.cos(a),s=Math.sin(a);return new Float32Array([1,0,0,0,0,c,s,0,0,-s,c,0,0,0,0,1])},persp(f,a,n,fa){const t=1/Math.tan(f/2);return new Float32Array([t/a,0,0,0,0,t,0,0,0,0,(fa+n)/(n-fa),-1,0,0,2*fa*n/(n-fa),0])},
+ trs(p,yaw,sx,sy,sz){const c=Math.cos(yaw),s=Math.sin(yaw);return lend(c*sx,0,-s*sx,0,sy,0,s*sz,0,c*sz,p[0],p[1],p[2])},
+ basis(o,X,Y,Z){return lend(X[0],X[1],X[2],Y[0],Y[1],Y[2],Z[0],Z[1],Z[2],o[0],o[1],o[2])},
+ rotX(a){const c=Math.cos(a),s=Math.sin(a);return lend(1,0,0,0,c,s,0,-s,c,0,0,0)},
+ turned(a,x){return M4.mul(a,M4.rotX(x),LEND[lent=(lent+1)&7])},persp(f,a,n,fa){const t=1/Math.tan(f/2);return new Float32Array([t/a,0,0,0,0,t,0,0,0,0,(fa+n)/(n-fa),-1,0,0,2*fa*n/(n-fa),0])},
  look(e,c,u){const z=norm([e[0]-c[0],e[1]-c[1],e[2]-c[2]]),x=norm([u[1]*z[2]-u[2]*z[1],u[2]*z[0]-u[0]*z[2],u[0]*z[1]-u[1]*z[0]]),y=[z[1]*x[2]-z[2]*x[1],z[2]*x[0]-z[0]*x[2],z[0]*x[1]-z[1]*x[0]];
   return new Float32Array([x[0],y[0],z[0],0,x[1],y[1],z[1],0,x[2],y[2],z[2],0,-(x[0]*e[0]+x[1]*e[1]+x[2]*e[2]),-(y[0]*e[0]+y[1]*e[1]+y[2]*e[2]),-(z[0]*e[0]+z[1]*e[1]+z[2]*e[2]),1])},
- mul(a,b){const o=new Float32Array(16);for(let c=0;c<4;c++)for(let r=0;r<4;r++){let s=0;for(let k=0;k<4;k++)s+=a[k*4+r]*b[c*4+k];o[c*4+r]=s}return o},
+ mul(a,b,o=new Float32Array(16)){for(let c=0;c<4;c++)for(let r=0;r<4;r++){let s=0;for(let k=0;k<4;k++)s+=a[k*4+r]*b[c*4+k];o[c*4+r]=s}return o},
  inv(m){const o=new Float32Array(16),[a00,a01,a02,a03,a10,a11,a12,a13,a20,a21,a22,a23,a30,a31,a32,a33]=m;
   const b00=a00*a11-a01*a10,b01=a00*a12-a02*a10,b02=a00*a13-a03*a10,b03=a01*a12-a02*a11,b04=a01*a13-a03*a11,b05=a02*a13-a03*a12,b06=a20*a31-a21*a30,b07=a20*a32-a22*a30,b08=a20*a33-a23*a30,b09=a21*a32-a22*a31,b10=a21*a33-a23*a31,b11=a22*a33-a23*a32;
   const d=1/(b00*b11-b01*b10+b02*b09+b03*b08-b04*b07+b05*b06);
@@ -795,18 +829,28 @@ const RB0=10, U=75; // garden globe radius; swarm units per world unit
 let R=clone(SKINS.venus),DEF=null,LVKEY='l0',G=[],TUBES=[],MECHS=[],VENTS=[],TREES=[],TOTEMS=[],HEART=null,EM=[],geo={},lastBuildMs=0,GARDEN_MODE=false,WIN=null,DEPK=1;
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const stats={eaten:0,planted:0,deposits:0,born:0};
+let xr={active:false}; // the headset kit, once the functions it needs exist (see "in a headset")
 function linPal(){
  PAL=RBL.palette(R.roles);const L=PAL.roles.map(r=>r.lin);
  R._lin={role:L,rock:vmul(L[0],.9),rock2:vmix(L[1],L[0],.4),glow:L[4],rim:L[3],fog:hexLin(R.sky.fog),void:hexLin(R.sky.void),sky:hexLin(R.sky.sky),sun:hexLin(R.sky.sun),pearl:hexLin('#f4e9ff'),lime:hexLin('#e8ff65')};
  COMMON.uRoleC=COMMON.uRoleV=new Float32Array(L.flat());
 }
 /* ---- world queries across every globe and tube ---- */
-function islandAt(x,z,m){for(const g of G){const lx=(x-g.c[0])/g.s,lz=(z-g.c[1])/g.s,r2=lx*lx+lz*lz;if(r2>g.W0.Rad*g.W0.Rad*1.4)continue;const e=g.W0.edgeFast(lx,lz)*m;if(r2<e*e)return g}return null}
+// The swarm asks three times for every spark in every step, and a number handed to a function or back out of it is a new object each time.
+// So the question stands in ASK (x, z) and the answer beside it (height, how far along the tube).
+const ASK=new Float64Array(4);
+function islandAsked(m){const x=ASK[0],z=ASK[1];for(let i=0;i<G.length;i++){const g=G[i],W=g.W0,lx=(x-g.c[0])/g.s,lz=(z-g.c[1])/g.s,r2=lx*lx+lz*lz;if(r2>W.Rad*W.Rad*1.4)continue;
+ const e=W.ET[(((Math.atan2(lz,lx)/TAU+1)%1)*128)|0]*m;if(r2<e*e)return g}return null}
+function tubeAsked(w,openOnly){const x=ASK[0],z=ASK[1];for(let i=0;i<TUBES.length;i++){const t=TUBES[i];if(openOnly&&!t.isOpen)continue;const dx=x-t.A[0],dz=z-t.A[2],u=(dx*t.ax[0]+dz*t.ax[1])/t.len;if(u<0||u>1)continue;const px=dx-t.ax[0]*u*t.len,pz=dz-t.ax[1]*u*t.len;if(px*px+pz*pz<w*w){ASK[3]=u;return t}}return null}
+function groundAsked(){const g=islandAsked(1.03);
+ if(g){const W=g.W0,HN=W.HN,HR=W.HR,hg=W.hg,u=clamp(((ASK[0]-g.c[0])/g.s+HR)/(2*HR)*(HN-1),0,HN-1.001),v=clamp(((ASK[1]-g.c[1])/g.s+HR)/(2*HR)*(HN-1),0,HN-1.001),i=u|0,j=v|0,fu=u-i,fv=v-j;
+  ASK[2]=g.s*mix(mix(hg[j*HN+i],hg[j*HN+i+1],fu),mix(hg[(j+1)*HN+i],hg[(j+1)*HN+i+1],fu),fv);return}
+ const t=tubeAsked(.9,false);ASK[2]=t?mix(t.A[1],t.B[1],ASK[3]):-30}
+function islandAt(x,z,m){ASK[0]=x;ASK[1]=z;return islandAsked(m)}
 function globeNear(x,z){let best=G[0],bd=1e9;for(const g of G){const d=Math.hypot(x-g.c[0],z-g.c[1]);if(d<bd){bd=d;best=g}}return best}
-function tubeAt(x,z,w,openOnly){for(const t of TUBES){if(openOnly&&!t.isOpen)continue;const dx=x-t.A[0],dz=z-t.A[2],u=(dx*t.ax[0]+dz*t.ax[1])/t.len;if(u<0||u>1)continue;const px=dx-t.ax[0]*u*t.len,pz=dz-t.ax[1]*u*t.len;if(px*px+pz*pz<w*w)return {t,u}}return null}
-function hAt(x,z){const g=islandAt(x,z,1.03);if(g)return g.s*g.W0.hAt((x-g.c[0])/g.s,(z-g.c[1])/g.s);const h=tubeAt(x,z,.9,false);if(h)return mix(h.t.A[1],h.t.B[1],h.u);return -30}
+function hAt(x,z){ASK[0]=x;ASK[1]=z;groundAsked();return ASK[2]}
 function bioAt(x,z){const g=globeNear(x,z);return g.W0.bioAt((x-g.c[0])/g.s,(z-g.c[1])/g.s)}
-function walkable(x,z){if(islandAt(x,z,.9))return true;return !!tubeAt(x,z,.42,true)}
+function walkable(x,z){if(islandAt(x,z,.9))return true;return !!tubeAsked(.42,true)}
 
 /* ---- meshes for mechanisms ---- */
 function meshOf(o){return vao(PR.mech,[['aPos',new Float32Array(o.P),3],['aNor',new Float32Array(o.N),3]],new Uint32Array(o.I))}
@@ -835,7 +879,7 @@ function buildMeshes(){
 }
 let MESH=null;
 /* ---- building a level ---- */
-function ringLift(x,z,rad){let m=-1e9;for(let k=0;k<12;k++){const a=k/12*TAU;m=Math.max(m,hAt(x+Math.cos(a)*rad,z+Math.sin(a)*rad))}return Math.max(m,hAt(x,z))+.03}
+function ringLift(x,z,rad){let m=-1e9;for(let k=0;k<12;k++){const a=k/12*TAU;ASK[0]=x+Math.cos(a)*rad;ASK[1]=z+Math.sin(a)*rad;groundAsked();m=Math.max(m,ASK[2])}ASK[0]=x;ASK[1]=z;groundAsked();return Math.max(m,ASK[2])+.03}
 function buildLevel(def){
  const t0=performance.now();DEF=def;GARDEN_MODE=!!def.garden;for(const k in PROPS_ALL)delete PROPS_ALL[k];
  R=clone(SKINS[def.skin]);if(!GARDEN_MODE)for(const k in PUZ)Object.assign(R[k],PUZ[k]);
@@ -881,9 +925,11 @@ function reseedLife(){LIFE.fill(0);TINT.fill(0);const L=R._lin.role;
  uploadLife()}
 geo.blade=new Float32Array([-1,0,1,0,-.7,.45,.7,.45,0,1]);geo.bladeI=new Uint32Array([0,1,2,1,3,2,2,3,4]);
 {const s=geoSphere(56,36);geo.bub=vao(PR.bub,[['aPos',s.P,3],['aNor',s.P,3]],s.I)}
+if(HEADSET){const s=geoSphere(32,20);geo.bubFar=vao(PR.bub,[['aPos',s.P,3],['aNor',s.P,3]],s.I)} // for the globes further off, when every one is drawn twice
 {const s=geoSphere(40,28);geo.blob=vao(PR.blob,[['aPos',s.P,3]],s.I)}
 {const q=[],id=[],ix=[];for(let i=0;i<6;i++){const b=i*4;q.push(0,0,1,0,1,1,0,1);id.push(i,i,i,i);ix.push(b,b+1,b+2,b,b+2,b+3)}geo.rays=vao(PR.ray,[['aQ',new Float32Array(q),2],['aIdx',new Float32Array(id),1]],new Uint32Array(ix))}
 {const r=rng(99),s=new Float32Array(300*4);for(let i=0;i<s.length;i++)s[i]=r();geo.spores=vao(PR.spore,[['aSeed',s,4]])}
+if(PR.fw){const r=rng(77),s=new Float32Array(1200*4);for(let i=0;i<s.length;i++)s[i]=r();geo.fw=vao(PR.fw,[['aSeed',s,4]])}
 const PKINDS=['anemone','mushroom','crystal'],PROLE={anemone:0,mushroom:2,crystal:4};
 const PGEO={};for(const k of PKINDS)PGEO[k]=geoProp(k);
 MESH=buildMeshes();
@@ -908,7 +954,7 @@ function respawn(i){const P=R.swarm;const r=RND(),tShare=Math.min(.3,TREES.lengt
  if(r<tShare+vShare){const t=VENTS[(RND()*VENTS.length)|0],a=RND()*TAU,v=.4+RND()*1.2;SW.x[i]=(t.x+Math.cos(a)*.25)*U;SW.z[i]=(t.z+Math.sin(a)*.25)*U;SW.vx[i]=Math.cos(a)*v;SW.vz[i]=Math.sin(a)*v;SW.y[i]=t.y+.3;SW.role[i]=t.role;return}
  let e=null;for(let t=0;t<14;t++){const c=EM[(RND()*EM.length)|0];if(RND()*3.9<ROLE_EMIT[c.role]*(.25+1.75*Math.min(lifeAt(c.x,c.z),1))){e=c;break}}
  if(!e)e=EM[(RND()*EM.length)|0];
- const j=.4*(e.g?e.g.s:1),x=e.x+(RND()-.5)*j,z=e.z+(RND()-.5)*j;SW.x[i]=x*U;SW.z[i]=z*U;SW.y[i]=hAt(x,z)+.05;SW.role[i]=RND()<.035?3:e.role;
+ const j=.4*(e.g?e.g.s:1),x=e.x+(RND()-.5)*j,z=e.z+(RND()-.5)*j;SW.x[i]=x*U;SW.z[i]=z*U;ASK[0]=x;ASK[1]=z;groundAsked();SW.y[i]=ASK[2]+.05;SW.role[i]=RND()<.035?3:e.role;
 }
 let WELLS=[];
 function stepSwarm(t){
@@ -928,14 +974,15 @@ function stepSwarm(t){
    f=wl.K*(wl.R-d);vx+=Math.cos(a)*f;vz+=Math.sin(a)*f;th=a}
   vx+=Math.cos(th)*push;vz+=Math.sin(th)*push;vx*=dmp;vz*=dmp;x+=vx*sp;z+=vz*sp;
   const wx=x/U,wz=z/U;
-  if(!islandAt(wx,wz,.97)){const tb=tubeAt(wx,wz,.5,true);if(!tb){respawn(i);continue}
-   const along=vx*tb.t.ax[0]+vz*tb.t.ax[1];vx=tb.t.ax[0]*along+(vx-tb.t.ax[0]*along)*.3;vz=tb.t.ax[1]*along+(vz-tb.t.ax[1]*along)*.3}
+  ASK[0]=wx;ASK[1]=wz;
+  if(!islandAsked(.97)){const tb=tubeAsked(.5,true);if(!tb){respawn(i);continue}
+   const along=vx*tb.ax[0]+vz*tb.ax[1];vx=tb.ax[0]*along+(vx-tb.ax[0]*along)*.3;vz=tb.ax[1]*along+(vz-tb.ax[1]*along)*.3}
   X[i]=x;Z[i]=z;VX[i]=vx;VZ[i]=vz;C[i]=ch;
   // charged sparks work the mechanisms
   if(ch>.05&&NM){const ro=ROLE[i]|0;for(let m=0;m<NM;m++){const M=MECHS[m];if(M.done||M.type==='basin')continue;const dx=x-M.x*U,dz=z-M.z*U,d2=dx*dx+dz*dz;if(d2>M.R2)continue;
     if(M.role!==null&&M.role!==ro){M.wrong++;continue}
     if(M.type==='plate')M.cnt+=ch;else{const d=Math.sqrt(d2)+1;M.tq+=(dx*vz-dz*vx)/d*ch}}}
-  const s=Math.abs(vx)+Math.abs(vz),gy=hAt(wx,wz)+SW.hov[i]+.03*s,ty=lift>0?mix(gy,lifty,Math.min(1,lift*1.6)):gy;Y[i]+=(ty-Y[i])*.2;
+  groundAsked();const s=Math.abs(vx)+Math.abs(vz),gy=ASK[2]+SW.hov[i]+.03*s,ty=lift>0?mix(gy,lifty,Math.min(1,lift*1.6)):gy;Y[i]+=(ty-Y[i])*.2;
   if(--SW.life[i]<0){deposit(wx,wz,dep,L[ROLE[i]|0]);stats.deposits++;respawn(i)}
  }
 }
@@ -1107,7 +1154,7 @@ const PAD={x:0,y:0,l:0,r:0,u:0,d:0,breathe:false,touchT:-1e9,pin:false,auto:fals
 try{const sv=JSON.parse(localStorage.getItem('gooae.goopad.v1')||'{}');for(const k of ['pin','auto','tilt'])if(typeof sv[k]==='boolean')PAD[k]=sv[k]}catch(_){}
 const GP={x:0,y:0,cx:0,cy:0,on:false,prev:[]};
 const padEl=document.getElementById('goopad'),eyeEl=padEl.querySelector('.gp-eye'),irisEl=padEl.querySelector('.gp-iris'),lidEl=padEl.querySelector('.gp-lid'),breEl=padEl.querySelector('.gp-breathe'),bubEl=padEl.querySelector('.gp-bubbles'),breLab=breEl.querySelector('span');
-const buzz=ms=>{try{navigator.vibrate&&navigator.vibrate(ms)}catch(_){}};
+const buzz=ms=>{if(xr.active){xr.buzz(VR.hand,clamp(ms/40,.25,1),ms*1.5);return}try{navigator.vibrate&&navigator.vibrate(ms)}catch(_){}};
 function savePad(){try{localStorage.setItem('gooae.goopad.v1',JSON.stringify({pin:PAD.pin,auto:PAD.auto,tilt:PAD.tilt}))}catch(_){}}
 function showPad(on){padEl.classList.toggle('gp-away',!on);document.documentElement.classList.toggle('gp-up',!!on)}
 function padTouched(){PAD.touchT=performance.now();showPad(true);if(!PAD.auto){auto.on=false;auto.idle=0}cam.idle=0}
@@ -1177,7 +1224,7 @@ function padTick(dt){
 }
 /* ════════════════ level card ════════════════ */
 const cardEl=document.getElementById('card');let cardT=null;
-function showCard(title,sub,ms=3800){cardEl.querySelector('b').textContent=title||'';cardEl.querySelector('span').textContent=sub||'';cardEl.querySelector('b').style.display=title?'':'none';cardEl.classList.add('on');clearTimeout(cardT);cardT=setTimeout(()=>cardEl.classList.remove('on'),ms)}
+function showCard(title,sub,ms=3800){if(xr.active){xr.say(title==='Reunited'?'Reunited! Every goo found its way home':title||sub,title?4:2.6);return}cardEl.querySelector('b').textContent=title||'';cardEl.querySelector('span').textContent=sub||'';cardEl.querySelector('b').style.display=title?'':'none';cardEl.classList.add('on');clearTimeout(cardT);cardT=setTimeout(()=>cardEl.classList.remove('on'),ms)}
 
 /* ════════════════ levels, progress, worlds ════════════════ */
 let LEVEL_I=0,pendingLevel=null,fade=0,fadeDir=0,wobBoost=0;
@@ -1189,14 +1236,15 @@ function loadLevel(i){LEVEL_I=i;const def=levelDefFor(i);buildLevel(def);reseedL
  const me=BLOBS[0];cam.tx=me.x;cam.tz=me.z;cam.ty=me.y;cam.dist=R.camera.dist;stats.eaten=stats.planted=stats.deposits=stats.born=0;
  if(i>=0){SAVE.cur=i;saveProg()}
  const pw=GARDEN_MODE?'':BLOBS.map(b=>POWERS[b.power].g).join('  ');
- showCard(levelTitle(i),(def.hint||'')+(pw?'   '+pw:''),5600);buildBench();wobBoost=.8}
+ showCard(levelTitle(i),(def.hint||'')+(pw?'   '+pw:''),5600);buildBench();wobBoost=.8;if(xr.active)vrFollow(true)}
 function goLevel(i){pendingLevel=i;fadeDir=1}
 function nextLevel(){goLevel(GARDEN_MODE?Math.min(SAVE.cur,HAND.length):LEVEL_I+1)}
 function resetLevel(){goLevel(LEVEL_I)}
 function onWin(){for(const b of BLOBS){hop(b,6.5);poke(b,[0,1,0],1.4);b.camLook=3}
  burstFrom(HEART.x,HEART.y,HEART.z,260,[0,1,2,3,4],6,null,80);depositDisc(HEART.x,HEART.z,2.2,1,R._lin.role[4]);uploadLife();buzz(60);
  SAVE.best=Math.max(SAVE.best,LEVEL_I+1);saveProg();showCard('Reunited','every goo found its way home',3400);
- setTimeout(()=>{if(WIN)goLevel(LEVEL_I+1)},3600)}
+ if(xr.active)wobBoost=1.4;
+ setTimeout(()=>{if(WIN)goLevel(LEVEL_I+1)},xr.active?6500:3600)}
 /* the garden keeps the original sandbox: skins and mutants */
 const SKIN_KEYS=['venus','hypno','jelly'];
 function nextSkin(){const i=SKIN_KEYS.indexOf(GARDEN.skin);GARDEN.skin=SKIN_KEYS[(i+1)%SKIN_KEYS.length];goLevel(-1)}
@@ -1256,7 +1304,10 @@ if(location.hash==='#dev'||QS.has('dev'))setDev(true);
 let last=performance.now(),time=0,acc=0,simT=0,scale=QS.has('scale')?+QS.get('scale'):(COARSE?.8:1),ema=16,govT=0,frameN=0,lifeT=0,swStepMs=0;
 const hud=document.getElementById('hud'),ledger=document.getElementById('ledger');
 const trailPress=new Float32Array(24),feet=new Float32Array(24),heads=new Float32Array(6),plArr=new Float32Array(24),shArr=new Float32Array(24);
-function solid(mesh,M,col,em,mode=0,prog=0,pulse=0){use(PR.mech,{uM:M,uCol:col,uEm:em,uMode:mode,uProg:prog,uAlpha:1,uPulse:pulse});draw(mesh)}
+const SOLID={uM:null,uCol:null,uEm:.5,uMode:0,uProg:.5,uAlpha:.5,uPulse:.5},ONE=[0,0,0],TWO=[0,0,0],PK=new Float32Array(12),PA=new Float32Array(3); // filled anew for every draw
+const put3=(o,a,b,c)=>{o[0]=a;o[1]=b;o[2]=c;return o};
+function solid(mesh,M,col,em,mode=0,prog=0,pulse=0,alpha=1){SOLID.uM=M;SOLID.uCol=col;SOLID.uEm=em;SOLID.uMode=mode;SOLID.uProg=prog;SOLID.uAlpha=alpha;SOLID.uPulse=pulse;use(PR.mech,SOLID);draw(mesh)}
+const BLOB={uBP:[0,0,0],uSq:[0,0,0],uWS:1.3,uWob:1,uPk:PK,uPa:PA,uGA:null,uEyeDir:[0,0,0],uScar:1},GLASS={uM:null,uC:[0,0,0]},PROP={},CR=[0,0,0];
 function tubeBasis(t,lift,r){const X=[t.B[0]-t.A[0],t.B[1]-t.A[1],t.B[2]-t.A[2]],Z=[-t.ax[1]*r,0,t.ax[0]*r];return M4.basis([t.A[0],t.A[1]+lift,t.A[2]],X,[0,r,0],Z)}
 function drawWorldBits(pal){
  const lime=pal.lime,keyCol=m=>m.done?lime:(m.role===null?pal.pearl:pal.role[m.role]);
@@ -1264,40 +1315,47 @@ function drawWorldBits(pal){
  for(const m of MECHS){const c=keyCol(m),wrong=time-(m.wrongT||-9)<.4?1:0;
   solid(MESH.ring,M4.trs([m.x,m.ry,m.z],0,m.rad*1.3,1,m.rad*1.3),wrong?[1,.08,.1]:c,0,1,m.done?1:m.prog,(m.pulse||0)+wrong*.5);
   if(m.type==='plate'){solid(MESH.discY,M4.trs([m.x,m.ry+.01,m.z],0,m.rad,1,m.rad),vmul(c,.55),.25+m.ld*1.2+(m.done?1:0));
-   const lp=[m.x+m.rad*1.45,m.ry,m.z],ang=mix(-.7,.7,m.done?1:Math.min(1,m.prog*.5));solid(MESH.post,M4.trs(lp,0,1,1,1),pal.rock2,0);solid(MESH.lever,M4.mul(M4.trs([lp[0],lp[1]+.14,lp[2]],0,1,1,1),M4.rotX(ang)),c,m.done?1.4:.4)}
+   const lp=[m.x+m.rad*1.45,m.ry,m.z],ang=mix(-.7,.7,m.done?1:Math.min(1,m.prog*.5));solid(MESH.post,M4.trs(lp,0,1,1,1),pal.rock2,0);solid(MESH.lever,M4.turned(M4.trs([lp[0],lp[1]+.14,lp[2]],0,1,1,1),ang),c,m.done?1.4:.4)}
   else if(m.type==='wheel'){solid(MESH.wheel,M4.trs([m.x,m.y,m.z],m.ang,1.2,1.2,1.2),c,.35+Math.min(1.5,Math.abs(m.w)*.25)+(m.done?.8:0))}
   else{solid(MESH.basin,M4.trs([m.x,m.y-.04,m.z],0,1,1,1),vmul(c,.7),.25+(m.done?.8:0));const f=m.fill,pour=time-(m.pourT||-9)<.6?1:0;
    if(f>.01)solid(MESH.discY,M4.trs([m.x,m.y+.08+.32*f,m.z],time,.36+.2*f,1,.36+.2*f),c,1+pour)}}
  for(const t of TUBES)solid(MESH.bridge,tubeBasis(t,.0,.55),vmul(pal.role[1],1.2),.6+t.open*1.2,3);
  for(const tr of TREES){const g=Math.min(1,(time-tr.t0)/.8),s=1.9*g*(1+.15*Math.sin(g*3.14));solid(MESH.tree,M4.trs([tr.x,tr.y-.03,tr.z],tr.t0*5,s,s,s),pal.role[tr.role],1.4+.4*Math.sin(time*4+tr.t0));solid(MESH.ring,M4.trs([tr.x,ringLift(tr.x,tr.z,.6),tr.z],-time*.6,.7*g,1,.7*g),pal.role[tr.role],0,1,1,.4)}
- for(const t of TOTEMS){const p=[t.x,t.y+.7+.08*Math.sin(time*2),t.z];for(let k=0;k<3;k++)solid(MESH.ring,M4.mul(M4.trs(p,time*(1.5+k*.7)+k,.38-k*.08,1,.38-k*.08),M4.rotX(Math.PI/2+k*.5)),t.col,1.2,0);
+ for(const t of TOTEMS){const p=[t.x,t.y+.7+.08*Math.sin(time*2),t.z];for(let k=0;k<3;k++)solid(MESH.ring,M4.turned(M4.trs(p,time*(1.5+k*.7)+k,.38-k*.08,1,.38-k*.08),Math.PI/2+k*.5),t.col,1.2,0);
   solid(MESH.ring,M4.trs([t.x,ringLift(t.x,t.z,1),t.z],-time*2,1.1,1,1.1),t.col,0,1,1,.5)}
  if(HEART){const h=HEART,aw=h.on,col=vmix(vmul(pal.pearl,.35),vmix(pal.role[2],pal.role[4],.5+.5*Math.sin(time*1.5)),aw);
   solid(MESH.ring,M4.trs([h.x,h.ry,h.z],0,1.3,1,1.3),col,0,1,BLOBS.length?h.count/BLOBS.length:0,aw*(.3+.3*Math.sin(time*3)));
   solid(MESH.heart,M4.trs([h.x,h.y+1.15+.12*Math.sin(time*1.7),h.z],time*.8,1,1,1),col,.2+aw*1.6)}
 }
-function frame(now){
- const dtr=Math.min(.05,(now-last)/1000);last=now;if(tut)tut.step(dtr);const dt=TEST&&QS.has('fixed')?1/60:dtr;time+=dt*(reduced?.45:1);frameN++;
- ema+=(dtr*1000-ema)*.05;govT+=dtr;if(!QS.has('scale')&&govT>.6){govT=0;if(ema>26&&scale>.5)scale=Math.max(.5,scale-.08);else if(ema<15&&scale<1)scale=Math.min(1,scale+.05)}
+/* one step of everything that is not a picture: input, blobs, swarm, locks, the flat camera, the passes into our own textures */
+let dpr=1,dtr=0;
+const flat={passthrough:false,fbo:null,x:0,y:0,w:1,h:1,eye:cam.eye,vp:null,invVP:null,view:null,px:1};
+function step(now){
+ dtr=Math.min(.05,(now-last)/1000);last=now;if(tut&&!xr.active)tut.step(dtr);const dt=TEST&&QS.has('fixed')?1/60:dtr;time+=dt*(reduced?.45:1);frameN++;
+ ema+=(dtr*1000-ema)*.05;govT+=dtr;if(!xr.active&&!QS.has('scale')&&govT>.6){govT=0;if(ema>26&&scale>.5)scale=Math.max(.5,scale-.08);else if(ema<15&&scale<1)scale=Math.min(1,scale+.05)}
  if(fadeDir){fade=clamp(fade+fadeDir*dtr/(fadeDir>0?.32:.55),0,1);if(fade>=1&&pendingLevel!==null){const L=pendingLevel;pendingLevel=null;loadLevel(L);fadeDir=-1}if(fade<=0&&fadeDir<0)fadeDir=0}
  wobBoost*=Math.exp(-dtr*1.6);
- const dpr=Math.min(devicePixelRatio||1,2)*scale,w=Math.max(1,Math.round(cv.clientWidth*dpr)),h=Math.max(1,Math.round(cv.clientHeight*dpr));if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}
+ if(!xr.active){dpr=Math.min(devicePixelRatio||1,2)*scale;const w=Math.max(1,Math.round(cv.clientWidth*dpr)),h=Math.max(1,Math.round(cv.clientHeight*dpr));if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}}
  // ---- you
  const me=BLOBS[0];let jx=0,jy=0;if(stick&&(stick.moved||stick.held)){jx=stick.x;jy=stick.y}
  if(stick&&!stick.moved&&!stick.held&&performance.now()-stick.t0>320){stick.held=true;startPower(me)}
  if(keys.has('a')||keys.has('arrowleft'))jx-=1;if(keys.has('d')||keys.has('arrowright'))jx+=1;if(keys.has('w')||keys.has('arrowup'))jy-=1;if(keys.has('s')||keys.has('arrowdown'))jy+=1;
  {const px=PAD.x+GP.x,py=PAD.y+GP.y;if(Math.hypot(px,py)>.08){jx=px;jy=py}}
+ if(xr.active){jx=VR.x;jy=VR.y}
  const jm=Math.hypot(jx,jy);if(jm>1){jx/=jm;jy/=jm}
  {const cr=PAD.r-PAD.l+GP.cx,cz=PAD.d-PAD.u;if(cr||cz||GP.cy){cam.gy+=cr*dt*1.7;cam.gp=clamp(cam.gp+GP.cy*dt*1.1,-.05,1.35);R.camera.dist=clamp(R.camera.dist*Math.exp(cz*dt*1.2),4,60);cam.idle=0}}
- const sy=Math.sin(cam.yaw),cy=Math.cos(cam.yaw);let ix=cy*jx+sy*jy,iz=-sy*jx+cy*jy;
+ const from=xr.active?vrYaw():cam.yaw,sy=Math.sin(from),cy=Math.cos(from);let ix=cy*jx+sy*jy,iz=-sy*jx+cy*jy;
  if(GARDEN_MODE){if(PAD.auto&&jm<.01&&!stick&&!PAD.breathe)auto.on=true;if(jm<.01&&!stick){auto.idle+=dt;if(auto.idle>9)auto.on=true}
   if(auto.on&&jm>.01){auto.on=false;if(me.state!=='walk'){me.state='walk';me.st=0}}}else auto.on=false;
  if(auto.on&&jm<.01){const a=think(me,dt,true);ix=a[0];iz=a[1]}
  else{me.st+=dt;if(me.state==='exhale'&&me.st>1.1){me.state='walk';me.st=0}if(me.state==='idle')me.state='walk';
   if(me.state==='grow'&&me.st>=1.2&&!me.grew){me.grew=true;growTree(me)}}
  if(me.state==='spray'&&Math.hypot(ix,iz)>.1){let d=Math.atan2(ix,iz)-me.yaw;d=Math.atan2(Math.sin(d),Math.cos(d));me.yaw+=d*(1-Math.exp(-dt*10))}
+ if(xr.active){const to=vrHands(me,dt);if(to){ix=to[0];iz=to[1]}}
  if(window.__drive){ix=window.__drive[0];iz=window.__drive[1]}
  if(me.state==='spray'){ix=iz=0}else if(me.state==='inhale'||me.state==='hold'||me.state==='swirl'||me.state==='grow'){ix*=.15;iz*=.15}
+ if(xr.active){ // steered, it looks where it goes; left alone for a moment, it looks round at you
+  const busy=VR.hold||Math.hypot(ix,iz)>.1;VR.still=busy?0:VR.still+dt;if(busy)me.camLook=0;else if(VR.still>2&&me.state==='walk')me.camLook=Math.max(me.camLook,.2)}
  blobPhysics(me,dt,ix,iz);blobLife(me,dt);
  for(let i=1;i<BLOBS.length;i++){const b=BLOBS[i];let a=[0,0];if(GARDEN_MODE)a=think(b,dt,false);else{b.st+=dt;if(b.state==='exhale'&&b.st>1.1)b.state='idle'}blobPhysics(b,dt,a[0],a[1]);blobLife(b,dt)}
  // ---- swarm at a fixed 60 Hz step
@@ -1308,7 +1366,9 @@ function frame(now){
  const dk=Math.exp(-dt*Math.LN2/R.swarm.fade);for(let c=0;c<LIFE.length;c++){LIFE[c]*=dk}for(let c=0;c<TINT.length;c++)TINT[c]*=dk;
  lifeT+=dt;if(lifeT>.25){lifeT=0;uploadLife()}
  // ---- camera follows you between globes
- const myG=globeNear(me.x,me.z);
+ const myG=globeNear(me.x,me.z);let far=cam.dist;
+ if(xr.active){vrWorld(me);const e=xr.head.pos;cam.eye=[e[0],e[1],e[2]];far=Math.hypot(e[0]-myG.c[0],e[1],e[2]-myG.c[1])} // the blobs look at cam.eye: at you
+ else{
  cam.idle+=dt;if(cam.idle>6&&!reduced&&!TEST)cam.gy+=dt*.04;
  const ck=1-Math.exp(-dt/Math.max(R.camera.lag,.01)),fk=R.camera.follow;
  cam.tx+=(mix(myG.c[0],me.x,fk)-cam.tx)*ck;cam.ty+=(mix(-1.6*myG.s,me.y+.3,fk)-cam.ty)*ck;cam.tz+=(mix(myG.c[1],me.z,fk)-cam.tz)*ck;
@@ -1316,16 +1376,20 @@ function frame(now){
  cam.gyaw+=(cam.gsy*R.camera.gyro-cam.gyaw)*(1-Math.exp(-dt*4));cam.gpit+=(cam.gsp*R.camera.gyro-cam.gpit)*(1-Math.exp(-dt*4));
  cam.dist+=(R.camera.dist-cam.dist)*(1-Math.exp(-dt*5));
  const Y=cam.yaw+cam.gyaw,Pt=clamp(cam.pitch+cam.gpit,-.1,1.4),eye=[cam.tx+cam.dist*Math.cos(Pt)*Math.sin(Y),cam.ty+cam.dist*Math.sin(Pt),cam.tz+cam.dist*Math.cos(Pt)*Math.cos(Y)];cam.eye=eye;
- const fov=Math.max(.72,2*Math.atan(.4/(w/h))),proj=M4.persp(fov,w/h,.1,300),view=M4.look(eye,[cam.tx,cam.ty,cam.tz],[0,1,0]),vp=M4.mul(proj,view);cam.vp=vp;
+ far=cam.dist;
+ const w=cv.width,h=cv.height,fov=Math.max(.72,2*Math.atan(.4/(w/h))),proj=M4.persp(fov,w/h,.1,300),view=M4.look(eye,[cam.tx,cam.ty,cam.tz],[0,1,0]),vp=M4.mul(proj,view);cam.vp=vp;
+ Object.assign(flat,{w,h,eye,view,vp,invVP:M4.inv(vp),px:h/(2*Math.tan(fov/2))})}
  const Lt=R.light,az=Lt.az*Math.PI/180,el=Lt.el*Math.PI/180,sun=[Math.cos(el)*Math.cos(az),Math.sin(el),Math.cos(el)*Math.sin(az)];
- const pal=R._lin,px=h/(2*Math.tan(fov/2)),NB=BLOBS.length,RBa=myG.RB;
+ const pal=R._lin,NB=BLOBS.length,RBa=myG.RB,inside=xr.active,lv=inside?xr.level:2;let NP=NB;
  for(let i=0;i<6;i++){const b=BLOBS[i];if(!b){plArr.fill(0,i*4,i*4+4);shArr.fill(0,i*4,i*4+4);continue}const gy=hAt(b.x,b.z);plArr.set([b.x,b.y,b.z,R.flora.part*bodyR(b)/.4*(GARDEN_MODE?1:.8)],i*4);shArr.set([b.x,gy,b.z,bodyR(b)*1.25+(b.y-gy)*.15],i*4)}
- Object.assign(COMMON,{uVP:vp,uView:view,uCam:eye,uTime:time,uSun:sun,uSunCol:pal.sun,uSky:pal.sky,uFogCol:pal.fog,uGlow:pal.glow,uRim:pal.rim,
-  uFogN:Math.max(cam.dist-RBa*.4,1),uFogF:cam.dist-RBa*.4+R.air.fogRange,uFogK:R.air.fog,uFade:fade*.9,uFadeCol:[1,.9,.78],uExpo:Lt.expo,
-  uCaus:Lt.caus,uCScale:Lt.cscale/(GARDEN_MODE?1:.6),uRimK:Lt.rimk,uSSS:Lt.sss,uKey:Lt.key,uTrailR:LR,uTrailC:LC,uTau:R.trail.fade,uPress:R.trail.press*(GARDEN_MODE?1:.6),
-  uSway:R.flora.sway*(reduced?.4:1),uTrail:0,uLife:2,uLifeR:LR,uLifeC:LC,uShadowK:.55,uShadows:shArr,uNBf:NB,uPl:plArr,uNBv:NB,
+ // a hand that comes down to the ground parts the grass like a blob does
+ if(inside)for(const hd of xr.hands)if(hd.on&&!hd.onDock&&NP<6){const gy=hAt(hd.tip[0],hd.tip[2]),k=1-Math.abs(hd.tip[1]-gy-.1)/.6;if(k>.05)plArr.set([hd.tip[0],gy,hd.tip[2],.7*k],NP++*4)}
+ Object.assign(COMMON,{uTime:time,uSun:sun,uSunCol:pal.sun,uSky:pal.sky,uFogCol:pal.fog,uGlow:pal.glow,uRim:pal.rim,
+  uFogN:Math.max(far-RBa*.4,1),uFogF:far-RBa*.4+R.air.fogRange,uFogK:xr.passthrough?0:R.air.fog*(inside?.6:1),uFade:inside?Math.max(fade,VR.dark):fade*.9,uFadeCol:inside?[.03,.012,.035]:[1,.9,.78],uExpo:Lt.expo,
+  uCaus:lv?Lt.caus:0,uHead:cam.eye,uLeafD:inside?.0013*R.bloom.leafPx:0,uBounce:inside?7:12,uMaxW:inside?40:6.5,uCScale:Lt.cscale/(GARDEN_MODE?1:.6),uRimK:Lt.rimk,uSSS:Lt.sss,uKey:Lt.key,uTrailR:LR,uTrailC:LC,uTau:R.trail.fade,uPress:R.trail.press*(GARDEN_MODE?1:.6),
+  uSway:R.flora.sway*(reduced?.4:1),uTrail:0,uLife:2,uLifeR:LR,uLifeC:LC,uShadowK:.55,uShadows:shArr,uNBf:NB,uPl:plArr,uNBv:NP,
   uLeafPx:R.bloom.leafPx*dpr,uRimW:R.bloom.rimW,uIllumOct:R.bloom.glowOct,uIllum:[Math.log(.62)*R.bloom.glow,0,Math.log(1.22)*R.bloom.glow,Math.log(1.4)*R.bloom.glow]});
- DRAWS=0;TRIS=0;
+ PICTURE++;DRAWS=0;TRIS=0;
  // 1. ground memory
  trailPress.fill(0);feet.fill(0);
  BLOBS.forEach((b,i)=>{if(i>5)return;const u=(b.x-LC[0])/(2*LR)+.5,v=(b.z-LC[1])/(2*LR)+.5;trailPress.set([u,v,R.flora.part*bodyR(b)/.4*.85/(2*LR)*(GARDEN_MODE?1:.7),b.ground?1:0],i*4);heads[i]=b.yaw;
@@ -1334,40 +1398,62 @@ function frame(now){
  gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,TA.t);
  use(PR.trail,{uPrev:0,uDecay:Math.exp(-dt/R.trail.fade),uMinStep:TRAIL16?0:1.1/255,uPressS:trailPress,uFoot:feet,uHeadA:heads,uNBt:Math.min(6,NB)});
  gl.bindVertexArray(emptyVAO);gl.drawArrays(gl.TRIANGLES,0,3);DRAWS++;[TA,TB]=[TB,TA];
- // 2. scene
- gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,w,h);gl.clearColor(0,0,0,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+ fillSwarmBuf();
+}
+/* the picture, once for the page or once for each eye: everything about the camera comes from v (see gooae-xr.js, "a view") */
+function scene(v){
+ const inside=xr.active,lv=inside?xr.level:2,pal=R._lin,me=BLOBS[0],myG=globeNear(me.x,me.z),RBa=myG.RB,vp=v.vp,eye=v.eye,w=v.w,h=v.h;
+ // sizes are toy units; in a headset clip w is metres, so the metres in one toy unit go into the pixels
+ const px=inside?v.px*xr.world.scale:v.px;
+ PICTURE++;COMMON.uVP=vp;COMMON.uView=v.view;COMMON.uCam=eye;
+ gl.bindFramebuffer(gl.FRAMEBUFFER,v.fbo);gl.viewport(v.x,v.y,w,h);gl.depthMask(true);gl.clearColor(0,0,0,v.passthrough?0:1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+ gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND);
  gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,TA.t);gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,lifeTex);
- const cc=[vp[0]*myG.c[0]+vp[8]*myG.c[1]+vp[12],vp[1]*myG.c[0]+vp[9]*myG.c[1]+vp[13],vp[3]*myG.c[0]+vp[11]*myG.c[1]+vp[15]];const camD=Math.hypot(eye[0]-myG.c[0],eye[1],eye[2]-myG.c[1]);
- use(PR.bg,{uInvVP:M4.inv(vp),uVoid:pal.void,uGlobe:[(cc[0]/cc[2]*.5+.5)*w,(cc[1]/cc[2]*.5+.5)*h,RBa*px/Math.max(camD,1)]});gl.bindVertexArray(emptyVAO);gl.drawArrays(gl.TRIANGLES,0,3);DRAWS++;
+ if(!v.passthrough){
+  const cc=[vp[0]*myG.c[0]+vp[8]*myG.c[1]+vp[12],vp[1]*myG.c[0]+vp[9]*myG.c[1]+vp[13],vp[3]*myG.c[0]+vp[11]*myG.c[1]+vp[15]];const camD=Math.hypot(eye[0]-myG.c[0],eye[1],eye[2]-myG.c[1]);
+  use(PR.bg,{uInvVP:v.invVP,uVoid:pal.void,uAura:[myG.c[0],0,myG.c[1],inside?RBa:0],uGlobe:[(cc[0]/cc[2]*.5+.5)*w,(cc[1]/cc[2]*.5+.5)*h,RBa*px/Math.max(camD,1)]});gl.bindVertexArray(emptyVAO);gl.drawArrays(gl.TRIANGLES,0,3);DRAWS++}
  gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.disable(gl.CULL_FACE);
  use(PR.terr,{uTrailGlow:R.trail.glow});draw(geo.terr);
- const PK={anemone:[2,pal.rim,1.2,1],mushroom:[0,pal.role[2],.15,.35],crystal:[1,pal.glow,0,.05]};
- for(const k of PKINDS){const [kind,col,sw,pp]=PK[k];use(PR.prop,{uProp:col,uKind:kind,uPropSway:sw,uPropPart:pp,uPropGlow:R.flora.propGlow});draw(geo[k])}
+ for(const k of PKINDS){const an=k==='anemone',mu=k==='mushroom';PROP.uProp=an?pal.rim:mu?pal.role[2]:pal.glow;PROP.uKind=an?2:mu?0:1;PROP.uPropSway=an?1.2:mu?.15:0;PROP.uPropPart=an?1:mu?.35:.05;PROP.uPropGlow=R.flora.propGlow;use(PR.prop,PROP);draw(geo[k])}
  use(PR.grass,{uGrassH:R.flora.height*(GARDEN_MODE?1:.6),uGrassW:R.flora.width*(GARDEN_MODE?1:.7)});draw(geo.grass);
- drawWorldBits(pal);
- for(const b of BLOBS){const r=bodyR(b),sq=b.sq,sqv=[1-sq*.55,1+sq,1-sq*.55];
-  const pk=new Float32Array(12);b.pk.forEach((p,i)=>pk.set(p,i*4));
-  use(PR.blob,{uBP:[b.x,b.y+r*sqv[1]-.02,b.z],uSq:sqv,uBYaw:b.yaw,uBYawF:b.yaw,uBS:r,uWS:1.3,uWob:1,uPk:pk,uPa:new Float32Array(b.pa),
-   uGA:b===BLOBS[0]&&!GARDEN_MODE?b.colA.map(v=>v*1.15):b.colA,uGB:b.colB,uEyeDir:norm([b.look[0]*.28,.14+b.look[1]*.2,1]),uLid:b.lid,uEyeSize:b.eyeSize,uZoom:b.zoom,uRoll:b.roll,uFly:b.fly,uHue:b.hue,uFoil:R.blobs.foil,uExcite:Math.min(1,b.excite),uScar:1,uGulp:Math.min(1,b.gulp),uLook:b.look});
-  draw(geo.blob)}
+ drawWorldBits(pal);if(inside)drawVR(pal);
+ for(const b of BLOBS){const r=bodyR(b),sq=b.sq,B=BLOB,l=Math.hypot(b.look[0]*.28,.14+b.look[1]*.2,1)||1;
+  put3(B.uSq,1-sq*.55,1+sq,1-sq*.55);put3(B.uBP,b.x,b.y+r*B.uSq[1]-.02,b.z);put3(B.uEyeDir,b.look[0]*.28/l,(.14+b.look[1]*.2)/l,1/l);for(let i=0;i<3;i++){PK.set(b.pk[i],i*4);PA[i]=b.pa[i]}
+  B.uGA=b===BLOBS[0]&&!GARDEN_MODE?put3(CR,b.colA[0]*1.15,b.colA[1]*1.15,b.colA[2]*1.15):b.colA;
+  B.uBYaw=B.uBYawF=b.yaw;B.uBS=r;B.uGB=b.colB;B.uLid=b.lid;B.uEyeSize=b.eyeSize;B.uZoom=b.zoom;B.uRoll=b.roll;B.uFly=b.fly;B.uHue=b.hue;B.uFoil=R.blobs.foil;B.uExcite=Math.min(1,b.excite);B.uGulp=Math.min(1,b.gulp);B.uLook=b.look;
+  use(PR.blob,B);draw(geo.blob)}
  // 3. glass and air
  gl.depthMask(false);gl.enable(gl.BLEND);gl.enable(gl.CULL_FACE);
- const bub={uThick:R.bubble.thick,uIrid:R.bubble.irid,uWobble:R.bubble.wobble+wobBoost,uDisp:R.bubble.disp,uClarity:R.bubble.clarity,uEnv:R.bubble.env};
- const glass=(M,C,rad,wall)=>{use(PR.bub,{...bub,uM:M,uC:C,uRB:rad,uWall:wall});draw(geo.bub)};
+ const Q=GLASS,RAY=inside?PR.rayX:PR.ray;Q.uThick=R.bubble.thick;Q.uIrid=R.bubble.irid;Q.uWobble=R.bubble.wobble+wobBoost;Q.uDisp=R.bubble.disp;Q.uClarity=R.bubble.clarity;Q.uEnv=R.bubble.env;
+ const glass=(g,wall,near)=>{ // `near`: the wall on this side. The one behind it is a whisper, and on a headset out of breath it is left out
+  if(inside&&lv<2&&near===(Math.hypot(eye[0]-g.c[0],eye[1],eye[2]-g.c[1])<g.RB))return;
+  put3(Q.uC,g.c[0],0,g.c[1]);Q.uM=M4.trs(Q.uC,0,g.RB,g.RB,g.RB);Q.uRB=g.RB;Q.uWall=wall;use(inside?PR.bubX:PR.bub,Q);draw(inside&&g!==myG?geo.bubFar:geo.bub)};
+ const pipe=(t,wall)=>{Q.uM=tubeBasis(t,.42,.62);put3(Q.uC,t.A[0],t.A[1]+.42,t.A[2]);Q.uRB=1;Q.uWall=wall;use(PR.bub,Q);draw(MESH.cyl)};
  gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.cullFace(gl.FRONT);
- for(const g of G)glass(M4.trs([g.c[0],0,g.c[1]],0,g.RB,g.RB,g.RB),[g.c[0],0,g.c[1]],g.RB,.55);
- for(const t of TUBES){use(PR.bub,{...bub,uM:tubeBasis(t,.42,.62),uC:[t.A[0],t.A[1]+.42,t.A[2]],uRB:1,uWall:.5});draw(MESH.cyl)}
- gl.disable(gl.CULL_FACE);gl.blendFunc(gl.ONE,gl.ONE);
- if(R.air.rays>0){use(PR.ray,{uRayN:R.air.rays,uRayK:R.air.rayk*(GARDEN_MODE?1:.7)});for(const g of G){use(PR.ray,{uC:[g.c[0],0,g.c[1]],uRB:g.RB});draw(geo.rays)}}
- if(R.air.spores>0){use(PR.spore,{uPx:px,uBokeh:R.air.bokeh,uFocus:cam.dist,uSporeSize:.06*myG.s,uCount:R.air.spores,uMaxPt:Math.min(MAXPT,96),uSporeK:R.air.sporek});for(const g of G){use(PR.spore,{uC:[g.c[0],0,g.c[1]],uRB:g.RB});gl.bindVertexArray(geo.spores.v);gl.drawArrays(gl.POINTS,0,300);DRAWS++}}
- fillSwarmBuf();use(PR.sw,{uRes:[w,h],uPx:px,uDot:R.swarm.dot,uDotG:R.swarm.dot*.09,uSwK:R.swarm.glow,uFade:fade*.9});gl.bindVertexArray(geo.sw.v);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,SW.n);DRAWS++;
+ const clear=inside?1-VR.dark:1; // while the world is moved behind closed eyes, the glass is not seen either
+ for(const g of G)glass(g,.55*clear,false);
+ for(const t of TUBES)pipe(t,.5*clear);
+ // light only adds, and leaves the alpha alone: in somebody's own room it would cut black squares into it otherwise
+ gl.disable(gl.CULL_FACE);gl.blendFuncSeparate(gl.ONE,gl.ONE,gl.ZERO,gl.ONE);
+ if(R.air.rays>0&&lv>0){use(RAY,{uRayN:R.air.rays,uRayK:R.air.rayk*(GARDEN_MODE?1:.7)});for(const g of G){use(RAY,{uC:put3(ONE,g.c[0],0,g.c[1]),uRB:g.RB});draw(geo.rays)}}
+ if(R.air.spores>0&&lv>0){use(PR.spore,{uPx:px,uBokeh:inside?0:R.air.bokeh,uFocus:cam.dist,uSporeSize:.06*myG.s,uCount:R.air.spores,uMaxPt:Math.min(MAXPT,96),uSporeK:R.air.sporek});for(const g of inside?[myG]:G){use(PR.spore,{uC:put3(ONE,g.c[0],0,g.c[1]),uRB:g.RB});gl.bindVertexArray(geo.spores.v);gl.drawArrays(gl.POINTS,0,300);DRAWS++}}
+ // sparks that are as wide as a finger lie over each other and burn out to white: the bigger the globe, the thinner and calmer they are
+ const calm=inside?clamp((VR.rad-DESK)/2.5,0,1):0,thin=R.swarm.dot*(1-.45*calm);
+ use(PR.sw,{uRes:[w,h],uPx:px,uDot:thin,uDotG:thin*.09,uSwK:R.swarm.glow*(1-(GARDEN_MODE?.84:.6)*calm)});gl.bindVertexArray(geo.sw.v);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,lv>1?SW.n:SW.n>>(2-lv));DRAWS++;
+ if(inside&&WIN&&PR.fw&&time-WIN.t<5){use(PR.fw,{uC:[HEART.g.c[0],0,HEART.g.c[1]],uHeart:[HEART.x,HEART.y,HEART.z],uT:time-WIN.t,uRB:HEART.g.RB,uPx:px,uMaxPt:Math.min(MAXPT,96)});gl.bindVertexArray(geo.fw.v);gl.drawArrays(gl.POINTS,0,lv?1200:600);DRAWS++}
  gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
  for(const t of TUBES){if(t.open>.985)continue;const mid=[(t.A[0]+t.B[0])/2,(t.A[1]+t.B[1])/2+.42,(t.A[2]+t.B[2])/2],r=.6*(1-t.open),lk=t.locks.map(id=>MECHS.find(m=>m.id===id)),roles=[...new Set(lk.map(m=>m.role))],col=roles.length===1&&roles[0]!==null?pal.role[roles[0]]:pal.pearl;
-  use(PR.mech,{uM:M4.basis(mid,[t.ax[0]*.05,0,t.ax[1]*.05],[0,r,0],[-t.ax[1]*r,0,t.ax[0]*r]),uCol:col,uEm:0,uMode:2,uProg:0,uAlpha:.95,uPulse:0});draw(MESH.discX)}
+  solid(MESH.discX,M4.basis(mid,[t.ax[0]*.05,0,t.ax[1]*.05],[0,r,0],[-t.ax[1]*r,0,t.ax[0]*r]),col,0,2,0,0,.95*clear)}
  gl.enable(gl.CULL_FACE);gl.cullFace(gl.BACK);
- for(const t of TUBES){use(PR.bub,{...bub,uM:tubeBasis(t,.42,.62),uC:[t.A[0],t.A[1]+.42,t.A[2]],uRB:1,uWall:.8});draw(MESH.cyl)}
- for(const g of G)glass(M4.trs([g.c[0],0,g.c[1]],0,g.RB,g.RB,g.RB),[g.c[0],0,g.c[1]],g.RB,1);
+ for(const t of TUBES)pipe(t,.8*clear);
+ for(const g of G)glass(g,clear,true);
  gl.disable(gl.BLEND);gl.disable(gl.CULL_FACE);gl.depthMask(true);
+}
+function frame(now){
+ if(!xr.active){step(now);scene(flat);after()} // somebody is in the headset: the kit calls step() and scene() now
+ if(!window.__paused)requestAnimationFrame(frame);
+}
+function after(){
  if(frameN%15===0&&document.documentElement.dataset.mode==='dev'){
   hud.textContent=`${(1000/ema).toFixed(0)} fps · ${ema.toFixed(1)} ms · ${DRAWS} draws · ${(TRIS/1000).toFixed(1)}k tris · scale ${scale.toFixed(2)}\nswarm ${SW.n} · step ${swStepMs.toFixed(2)} ms · ${G.length} globes · build ${lastBuildMs.toFixed(0)} ms`;
   ledger.textContent=GARDEN_MODE?`sparks born ${stats.born}\npollen drops ${stats.deposits}\neaten ${stats.eaten}\nplantings ${stats.planted}`:
@@ -1375,9 +1461,116 @@ function frame(now){
    '\n'+TUBES.map(t=>`tube ${t.a}→${t.b} ${t.isOpen?'open':'locked by '+t.locks.join('+')}`).join('\n')+(HEART?`\nheart ${HEART.awake?'awake':'asleep'} · ${HEART.count||0}/${BLOBS.length} home`:'')+
    '\n'+BLOBS.map(b=>`${b===BLOBS[0]?'▶':' '} ${POWERS[b.power].label} · ${b.state} · belly ${b.belly}`).join('\n')}
  padTick(dtr);
- if(!window.__paused)requestAnimationFrame(frame);
 }
-window.__vb={get R(){return R},BLOBS,SW,cam,stats,LIFE,get MECHS(){return MECHS},get TUBES(){return TUBES},get HEART(){return HEART},get TREES(){return TREES},get TOTEMS(){return TOTEMS},get WIN(){return WIN},
+
+/* ════════════════ in a headset: the globe hangs in the room ════════════════
+   Metres: a globe is DESK across its middle and hangs before the chest; "Step inside" makes it a hall, with the ground on the floor.
+   The world only moves by itself when your blob has come into another globe: then that one glides to where the last one hung. In a hall
+   nothing glides, it goes dark for a moment instead. */
+const DESK=.45,HALL=4,HANG={height:1.32,ahead:1.05};   // the ground a little under the chest, clear of the dock
+const VR={x:0,y:0,hand:'right',hold:null,walk:null,wish:null,inside:false,g:null,at:[0,0,0],rad:DESK,s:.08,dark:0,blink:null,still:0,over:[null,null],booped:[false,false]};
+const XRHINT={
+ 'Two Drops':'Hold the trigger to gulp sparks, carry them to the vessel, pull again to pour',
+ Pinwheel:'Spray past the wheel to spin it. Point at another goo and pull to become it',
+ 'Colour Key':'Locks count their own colour: bloom by the gold vent, gulp by the pink one',
+ Undertow:'Swirl leaves a vortex where you let go: park it by the wheel. Spray the plate',
+ Reunion:'Four powers, four locks. Wake the heart with cyan sparks',
+ garden:'Free play. Hold the trigger to breathe in, let go to breathe out'};
+const xrHint=()=>xr.hands.some(h=>h.on&&h.kind==='hand')?'Pinch your goo for its power, the ground to walk there, another goo to become it':XRHINT[GARDEN_MODE?'garden':DEF.name]||'Open every tube, then bring every goo to the heart';
+/** The way you look, as the yaw of a camera that looks at the globe: the same angle as cam.yaw. */
+const vrYaw=()=>Math.atan2(-xr.head.dir[0],-xr.head.dir[2]);
+/** From which side to look at a globe: no other globe may hang in somebody's face, none hide behind this one. `now`: the side one looks from already, kept when it will do. */
+function sideOf(g,s,ahead,now){
+ const cost=a=>{const vx=Math.sin(a),vz=Math.cos(a);let c=0;
+  for(const o of G){if(o===g)continue;const dx=o.c[0]-g.c[0]-vx*ahead/s,dz=o.c[1]-g.c[1]-vz*ahead/s,d=Math.hypot(dx,dz)||1,off=Math.acos(clamp(-(dx*vx+dz*vz)/d,-1,1));
+   c+=Math.max(0,.55-(d-o.RB)*s)*12+Math.max(0,.8-off)*1.5+Math.max(0,off-1.4)*.5}
+  return c};
+ if(now!=null&&cost(now)<1.2)return now;
+ let best=0,least=1e9;for(let k=0;k<32;k++){const a=(k<17?k:k-32)/32*TAU,c=cost(a)+Math.abs(a)*.05;if(c<least){least=c;best=a}}return best}
+/** How the world hangs. GooXR asks at the start and at every recentre; VR.wish says when it was we who asked. */
+function vrHome(){
+ const me=BLOBS[0],wish=VR.wish,g=islandAt(me.x,me.z,1.05)||globeNear(me.x,me.z),was=VR.at,rad=VR.rad;VR.wish=null;let h;
+ if(wish==='hall'){ // before your blob, looking across it into the globe, and not outside its glass
+  const s=HALL/g.RB,dx=me.x-g.c[0],dz=me.z-g.c[1],d=Math.hypot(dx,dz),a=d>.5?Math.atan2(dx,dz):vrYaw();
+  h={center:[me.x,hAt(me.x,me.z)+1.2/s,me.z],radius:1,size:2*s,height:1.4,ahead:clamp(HALL*.8-d*s,1.4,2.4),yaw:-a}}
+ else if(wish==='next'){ // as big as the last one, as far away and as high
+  const p=xr.world.toRoom(was),e=xr.world.toRoom(xr.head.pos),low=e[1]<1.35?e[1]-1.6:0,big=rad>.9,d=Math.hypot(p[0]-e[0],p[2]-e[2]),s=rad/g.RB,ahead=big?d:clamp(d,rad+.45,rad+1.1);
+  h={center:[g.c[0],0,g.c[1]],radius:g.RB,size:2*rad,height:(big?p[1]:clamp(p[1],.7,1.6))-low,ahead,yaw:-sideOf(g,s,ahead,vrYaw())}}
+ else{if(VR.rad>.9)vrBlink(null);
+  h={center:[g.c[0],0,g.c[1]],radius:g.RB,size:2*DESK,height:HANG.height,ahead:HANG.ahead,yaw:-sideOf(g,DESK/g.RB,HANG.ahead,null)}}
+ VR.inside=wish==='hall';VR.g=g;VR.at=[g.c[0],0,g.c[1]];VR.s=h.size/(2*h.radius);VR.rad=VR.s*g.RB;
+ if(!GARDEN_MODE||g===globeNear(me.x,me.z))for(const b of BLOBS)if((b===me||b.state==='idle')&&globeNear(b.x,b.z)===g)b.camLook=3; // whoever stands about there turns round to you
+ return h}
+/** Dark, then `act`, then light again. null: it is dark at once, for something that is already on its way. */
+function vrBlink(act){VR.blink={t:act?0:.2,act}}
+const vrGo=wish=>{VR.wish=wish;xr.home()};
+/** Your blob is in another globe now, or in another level. */
+function vrFollow(loaded){if(VR.rad>.9){const wish=VR.inside?'hall':'next';vrBlink(()=>vrGo(wish));if(loaded){VR.blink.t=.2;VR.dark=1}}else vrGo('next')}
+/** Every step, once the blobs have moved. */
+function vrWorld(me){
+ VR.rad=xr.world.scale*VR.g.RB;const b=VR.blink;
+ if(b){b.t+=dtr;if(b.t>=.2&&b.act){const f=b.act;b.act=null;f()}VR.dark=b.t<.2?b.t/.2:b.t<.8?1:Math.max(0,1-(b.t-.8)/.35);if(b.t>1.15)VR.blink=null}
+ else if(!fadeDir&&!xr.hands[0].gripping&&!xr.hands[1].gripping){const g=islandAt(me.x,me.z,.97);if(g&&g!==VR.g)vrFollow()}
+}
+/** The first blob on the way of a hand's ray, or in its grasp: { b, t }. Far ones are easier to hit than they look. */
+function vrBlob(h){let best=null,bt=1e9;
+ for(const b of BLOBS){const r=bodyR(b),x=b.x-h.origin[0],y=b.y+r-h.origin[1],z=b.z-h.origin[2],t=Math.max(0,x*h.dir[0]+y*h.dir[1]+z*h.dir[2]),d=Math.hypot(x-h.dir[0]*t,y-h.dir[1]*t,z-h.dir[2]*t);
+  if(d<Math.max(r*1.35,t*.03)&&t<bt){bt=t;best=b}}
+ return best&&{b:best,t:bt}}
+/** Where a hand's ray meets the ground, in toy units along it. */
+function vrGround(h){const o=h.origin,d=h.dir;let best=null;
+ for(const g of G){const x=o[0]-g.c[0],y=o[1],z=o[2]-g.c[1],b=x*d[0]+y*d[1]+z*d[2],disc=b*b-(x*x+y*y+z*z-g.RB*g.RB);if(disc<0)continue;
+  const root=Math.sqrt(disc),t0=Math.max(0,-b-root),t1=-b+root;if(t1<0||(best!==null&&t0>best))continue;
+  const under=t=>o[1]+d[1]*t<hAt(o[0]+d[0]*t,o[2]+d[2]*t),n=22;let was=t0;if(under(t0))continue;
+  for(let k=1;k<=n;k++){const t=t0+(t1-t0)*k/n;if(under(t)){let a=was,c=t;for(let i=0;i<5;i++){const m=(a+c)/2;if(under(m))c=m;else a=m}if(best===null||c<best)best=c;break}was=t}}
+ return best}
+/** What the hands point at and touch. Returns the way to walk when a hand says it and not the stick. */
+function vrHands(me,dt){let way=null;
+ xr.hands.forEach((h,i)=>{if(!h.on){VR.over[i]=null;return}
+  const hit=vrBlob(h),gt=vrGround(h),was=VR.over[i],busy=VR.hold===h.id||VR.walk===h.id;VR.over[i]=hit&&hit.b!==me&&!busy&&(gt===null||hit.t<gt+bodyR(hit.b))?hit.b:null;
+  h.reach=VR.over[i]?Math.max(.05,hit.t-bodyR(hit.b)):gt;if(VR.over[i]&&VR.over[i]!==was){poke(VR.over[i],[0,1,.3],.35);xr.buzz(h.id,.25,12)}
+  // a touch: the tip of the wand, or the finger, in a blob
+  let in_=null;if(!h.onDock)for(const b of BLOBS){const r=bodyR(b);if(Math.hypot(h.tip[0]-b.x,h.tip[1]-b.y-r,h.tip[2]-b.z)<r+.012/xr.world.scale){in_=b;break}}
+  if(in_&&!VR.booped[i]){const c=Math.cos(-in_.yaw),s=Math.sin(-in_.yaw),x=h.tip[0]-in_.x,y=h.tip[1]-in_.y-bodyR(in_),z=h.tip[2]-in_.z;poke(in_,[c*x+s*z,y,-s*x+c*z],1.1);in_.camLook=1.4;xr.buzz(h.id,.5,30)}VR.booped[i]=!!in_;
+  if(!busy)return;const t=gt!==null?gt:h.dir[1]<-.05?(me.y-h.origin[1])/h.dir[1]:null;if(t===null||t<0)return;
+  const dx=h.origin[0]+h.dir[0]*t-me.x,dz=h.origin[2]+h.dir[2]*t-me.z,l=Math.hypot(dx,dz);
+  if(VR.walk===h.id){const m=Math.min(1,l*1.6);if(l>.12)way=[dx/l*m,dz/l*m]}
+  else if(me.state==='spray'&&l>bodyR(me)*1.6&&Math.hypot(VR.x,VR.y)<.1){let d=Math.atan2(dx,dz)-me.yaw;d=Math.atan2(Math.sin(d),Math.cos(d));me.yaw+=d*(1-Math.exp(-dt*8))} // the jet goes where the hand points
+ });return way}
+/** Which blob is you, how full it is, and whom the hands point at. */
+function drawVR(pal){
+ const me=BLOBS[0],r=bodyR(me),full=GARDEN_MODE?me.belly/R.blobs.plant:me.power==='gulp'?me.belly/40:me.state==='grow'?me.st/1.2:me.state==='walk'?0:1;
+ solid(MESH.ring,M4.trs([me.x,ringLift(me.x,me.z,r*1.5)+(me.y-hAt(me.x,me.z))*.3,me.z],0,r*1.75,1,r*1.75),pal.lime,0,1,Math.min(1,full),.15);
+ solid(MESH.heart,M4.trs([me.x,me.y+r*2.75+.05*Math.sin(time*2.6),me.z],time*1.2,.36,.34,.36),pal.lime,.9);
+ for(const b of VR.over)if(b){const q=bodyR(b)*(1.8+.12*Math.sin(time*9));solid(MESH.ring,M4.trs([b.x,ringLift(b.x,b.z,q),b.z],0,q,1,q),pal.pearl,0,1,1,.4)}
+}
+const vrLetGo=h=>{if(VR.walk===h.id)VR.walk=null;if(VR.hold===h.id){VR.hold=null;endPower(BLOBS[0])}};
+if(window.GooXR)xr=GooXR.create({gl,canvas:cv,tick:step,draw:scene,home:vrHome,ar:true,near:.05,far:200,
+ get minScale(){return .14/VR.g.RB/VR.s},get maxScale(){return 5/VR.g.RB/VR.s}, // a globe of 14 cm, up to a hall of 5 m, whatever it hangs like now
+ title:()=>levelTitle(LEVEL_I)+(GARDEN_MODE?'':' · you are '+POWERS[BLOBS[0].power].label),hint:xrHint,
+ menu:()=>[
+  {id:'reset',label:GARDEN_MODE?'Other world':'Start over',press:()=>{GARDEN_MODE?nextSkin():resetLevel()}},
+  {id:'prev',label:'Previous',press:()=>{if(LEVEL_I>0)goLevel(LEVEL_I-1);else if(GARDEN_MODE)goLevel(0);else xr.say('This is the first level')}},
+  {id:'next',label:'Next level',on:!!WIN,press:()=>nextLevel()},
+  {id:'garden',label:'Garden',on:GARDEN_MODE,press:()=>goLevel(GARDEN_MODE?Math.max(0,SAVE.cur):-1)},
+  {id:'hall',label:VR.inside?'Step outside':'Step inside',on:VR.inside,press:()=>{const inn=!VR.inside;vrBlink(()=>{if(inn)vrGo('hall');else xr.home()})}},
+  {id:'mine',label:'Find my goo',press:()=>vrFollow()}],
+ trigger:{
+  down(h){VR.hand=h.id;const hit=vrBlob(h),me=BLOBS[0],i=h.id==='left'?0:1;auto.on=false;auto.idle=0;
+   if(hit&&hit.b!==me&&(VR.over[i]===hit.b||!VR.over[i])){possess(hit.b.uid);return}
+   if(h.kind==='hand'&&!(hit&&hit.b===me)){const t=vrGround(h),near=t!==null&&Math.hypot(h.origin[0]+h.dir[0]*t-me.x,h.origin[2]+h.dir[2]*t-me.z)<bodyR(me)*2.6;if(t!==null&&!near){VR.walk=h.id;return}} // a bare hand has no stick
+   if(!VR.hold){VR.hold=h.id;startPower(me)}},
+  up:vrLetGo},
+ sticks(l,r,dt){const d=Math.hypot(l[0],l[1]),k=d>.15?Math.min(1,(d-.15)/.75)/d:0;VR.x=l[0]*k;VR.y=l[1]*k;return 'left'},
+ buttons:{a:()=>hop(BLOBS[0]),x:()=>{VR.hand='left';cycleBlob(1)}},
+ onStart(){
+  if(tut&&tut.on){tut.stop(true);loadLevel(LEVEL_I)} // the ghost finger lets go, and leaves a level nobody has touched
+  if(stick&&stick.held||holdKey||PAD.breathe)endPower(BLOBS[0]);stick=null;pinch=null;holdKey=false;ptrs.clear();keys.clear();stickEl.style.display='none';eyePtr=null;PAD.x=PAD.y=PAD.l=PAD.r=PAD.u=PAD.d=0;PAD.breathe=false;GP.x=GP.y=GP.cx=GP.cy=0;
+  Object.assign(VR,{x:0,y:0,hold:null,walk:null,wish:null,inside:false,rad:DESK,dark:0,blink:null,over:[null,null]});VR.g=globeNear(BLOBS[0].x,BLOBS[0].z);
+  setTimeout(()=>{if(xr.active)xr.say(xr.hands.some(h=>h.on&&h.kind==='hand')?'Pinch your goo, pinch the ground, pinch another goo':'Left stick walks your goo, the trigger is its power',5)},700)}, // by then it is known whether these are hands or wands
+ onEnd(){if(VR.hold)endPower(BLOBS[0]);VR.hold=VR.walk=null;VR.x=VR.y=0;const me=BLOBS[0];cam.tx=me.x;cam.ty=me.y;cam.tz=me.z;cam.idle=0;last=performance.now()}
+});
+window.__vb={get xr(){return xr},get G(){return G},VR,scene,get R(){return R},BLOBS,SW,cam,stats,LIFE,get MECHS(){return MECHS},get TUBES(){return TUBES},get HEART(){return HEART},get TREES(){return TREES},get TOTEMS(){return TOTEMS},get WIN(){return WIN},
  goLevel,loadLevel,nextLevel,resetLevel,possess,startPower,endPower,hop,poke,setDev,frame,PAD,showPad,mutate,
  advance(sec,drive){const n=Math.round(sec*60);for(let i=0;i<n;i++){const me=BLOBS[0];if(drive){const d=drive(me,i/60);if(d)blobPhysics(me,1/60,d[0],d[1]);else blobPhysics(me,1/60,0,0)}me.st+=1/60;if(me.state==='grow'&&me.st>=1.2&&!me.grew){me.grew=true;growTree(me)}
   WELLS=BLOBS.map(wellOf).filter(Boolean).concat(totemWells());for(const b of BLOBS){if(GARDEN_MODE&&b.i){const a=think(b,1/60,true);blobPhysics(b,1/60,a[0],a[1])}else if(b.i)blobPhysics(b,1/60,0,0);blobLife(b,1/60)}stepSwarm(simT);simT++;time+=1/60;mechUpdate(1/60,1)}uploadLife()},

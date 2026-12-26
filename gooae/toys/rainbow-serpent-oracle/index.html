@@ -1,5 +1,6 @@
 <!doctype html><html><head><meta charset=utf8><link rel="stylesheet" href="/gooae/shell/gooae-shell.css">
 <script src="/gooae/shell/gooae-shell.js" data-toy="rainbow-serpent-oracle" data-dev="#devBtn" data-bar=".devbar" data-panel="header, .bench, .anatomy, .tank .say" data-frame="device"></script>
+<script src="/gooae/shell/gooae-xr.js"></script>
 <meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <title>Rainbow Serpent Oracle</title>
 <meta name="claude:viewport-fit-sides" content="cover">
@@ -478,7 +479,7 @@ void main(){
 }`;
 
 // ================= GL setup =================
-const gl = cv.getContext('webgl2', { antialias: true, alpha: false, depth: true, preserveDrawingBuffer: location.search.includes('test') });
+const gl = cv.getContext('webgl2', { antialias: true, alpha: false, depth: true, xrCompatible: !!navigator.xr, preserveDrawingBuffer: location.search.includes('test') });
 if (!gl){ tank.insertAdjacentHTML('beforeend', '<div class="err">The serpent needs WebGL2. Try a current Chrome, Safari or Firefox.</div>'); return; }
 function sh(type, src){ const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; }
 function mkProg(vs, fs){
@@ -540,14 +541,19 @@ function project(p){ const v = sub(p, cam.pos), z = dot(v, CF); return [W / 2 + 
 function rayAt(px, py){ const ux = (px - W / 2) / H * 2 * FOV, uy = (H / 2 - py) / H * 2 * FOV; return norm([CR[0] * ux + CU[0] * uy + CF[0], CR[1] * ux + CU[1] * uy + CF[1], CR[2] * ux + CU[2] * uy + CF[2]]); }
 function onPlaneZ(px, py, z){ const d = rayAt(px, py), t = (z - cam.pos[2]) / d[2]; return add(cam.pos, mul(d, t)); }
 function pxPerUnit(p){ const z = dot(sub(p, cam.pos), CF); return H / (z * 2 * FOV); }
-function viewProj(){
+let flat = null;
+function flatView(){
   const f = CF, s = CR, u = CU, e = cam.pos;
   const V = [s[0], u[0], -f[0], 0, s[1], u[1], -f[1], 0, s[2], u[2], -f[2], 0, -dot(s, e), -dot(u, e), dot(f, e), 1];
   const asp = W / H, n = 0.1, fa = 80, ff = 1 / FOV;
   const Pm = [ff / asp, 0, 0, 0, 0, ff, 0, 0, 0, 0, (fa + n) / (n - fa), -1, 0, 0, 2 * fa * n / (n - fa), 0];
-  const o = new Array(16); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++){ let v = 0; for (let k = 0; k < 4; k++) v += Pm[k * 4 + r] * V[c * 4 + k]; o[c * 4 + r] = v; } return o;
+  if (window.GooXR) return (flat = GooXR.viewOf({ proj: Pm, view: V, w: cv.width, h: cv.height }, flat));
+  // the headset kit did not load. The page does not need it: this is as much of a view as scene() reads
+  const vp = V.map((_, i) => { let k = 0; for (let j = 0; j < 4; j++) k += Pm[j * 4 + i % 4] * V[i - i % 4 + j]; return k; });
+  return { fbo: null, x: 0, y: 0, w: cv.width, h: cv.height, vp, eye: e, R: s, U: u, F: f, px: cv.height * ff / 2 };
 }
 function resize(){
+  if (xr.active) return;       // in a headset the canvas belongs to the session
   dpr = Math.min(devicePixelRatio || 1, 2); W = tank.clientWidth; H = tank.clientHeight;
   let w = W * dpr * rscale, h = H * dpr * rscale; const cap = 2.0e6; if (w * h > cap){ const k = Math.sqrt(cap / (w * h)); w *= k; h *= k; }
   cv.width = Math.max(2, Math.round(w)); cv.height = Math.max(2, Math.round(h));
@@ -635,6 +641,7 @@ const headPx = () => rings[6].r * pxPerUnit(rings[6].c);
 // ================= ouroboros =================
 function formLoop(){
   if (loop.on) return;
+  if (xr.active){ roomLoop(); return; }
   loop.on = true; loop.k = 0; loop.t0 = T; loop.from = nodes.map((n) => n.slice());
   let c = [0, 0, 0]; for (const n of nodes) c = add(c, n); c = mul(c, 1 / NS);
   const b = bounds(); loop.c = [clamp(c[0], -b.x + 1.2, b.x - 1.2), clamp(c[1], b.yMin + 1.1, b.yMax - 1.0), 0];
@@ -657,7 +664,9 @@ function dustBurst(x, y, n, spread = 1){
 }
 let tickets = [], newest = null;
 function floorY(){ return project([0, FLOOR, 0.6])[1]; }
+function logged(o){ const li = document.createElement('li'); li.innerHTML = `${o.text}<span>${o.serial} · ${o.lucky}</span>`; $('log').prepend(li); $('logEmpty').hidden = true; }
 function shed(power = 1){
+  if (xr.active){ roomShed(); return; }
   // a ghost of the old skin peels away
   const pts = []; for (let k = 0; k < NR; k += 3){ const p = project(rings[k].c); pts.push([p[0], p[1], rings[k].r * pxPerUnit(rings[k].c)]); }
   ghosts.push({ pts, life: 0 });
@@ -669,7 +678,7 @@ function shed(power = 1){
   tickets.push(tk); newest = tk; spat++;
   if (tickets.length > 7){ const i = tickets.findIndex((t) => t.state === 'rest'); tickets.splice(i >= 0 ? i : 0, 1); }
   fresh = 1; excite = 1.5; poke(0.95, 1.2); poke(0.05, 0.8);
-  const li = document.createElement('li'); li.innerHTML = `${o.text}<span>${o.serial} · ${o.lucky}</span>`; $('log').prepend(li); $('logEmpty').hidden = true;
+  logged(o);
   hunger = Math.min(1, hunger + 0.2);
 }
 function swallow(tk){
@@ -685,7 +694,12 @@ function digest(b){
   glyphList = Array.from(alphabet);
   fed++; hunger = Math.max(0, hunger - 0.55); happy = 2.6; excite = 1.5;
   poke(b.s, 1.4);
+  if (xr.active){ glyphSheet(); puff(spineAt(b.s), 50, 1.1); xr.say(tk.text, 5); return; }
   const p = project(spineAt(b.s)); dustBurst(p[0], p[1], 50, 1.2);
+}
+function stepBulges(dt){
+  for (const b of bulges){ b.s += dt * 0.2 * (0.7 + 0.3 * K.speed); if (!b.done && b.s > 0.5){ b.done = true; digest(b); } }
+  for (let i = bulges.length - 1; i >= 0; i--) if (bulges[i].s > 1.02) bulges.splice(i, 1);
 }
 function stepThings(dt){
   const fy = floorY();
@@ -693,8 +707,7 @@ function stepThings(dt){
   for (let i = dust.length - 1; i >= 0; i--) if (dust[i].life > dust[i].max) dust.splice(i, 1);
   for (const g of ghosts){ g.life += dt; for (const p of g.pts){ p[1] -= dt * 14; p[0] += Math.sin(g.life * 3 + p[1] * 0.05) * dt * 10; } }
   for (let i = ghosts.length - 1; i >= 0; i--) if (ghosts[i].life > 2.8) ghosts.splice(i, 1);
-  for (const b of bulges){ b.s += dt * 0.2 * (0.7 + 0.3 * K.speed); if (!b.done && b.s > 0.5){ b.done = true; digest(b); } }
-  for (let i = bulges.length - 1; i >= 0; i--) if (bulges[i].s > 1.02) bulges.splice(i, 1);
+  stepBulges(dt);
   const hs = headScreen();
   for (const t of tickets){
     if (t.state === 'grab') continue;
@@ -808,6 +821,7 @@ function ticketAt(p){
 }
 function inPortal(p){ if (!loop.on || loop.k < 0.8) return false; const c = project(loop.c); return Math.hypot(p.x - c[0], p.y - c[1]) < (loop.R - 0.3) * pxPerUnit(loop.c); }
 tank.addEventListener('pointerdown', (e) => {
+  if (xr.active) return;
   const p = pos(e); tank.setPointerCapture(e.pointerId);
   ptr = { start: p, last: p, vx: 0, vy: 0, moved: false, mode: 'lead', t0: T };
   const tk = ticketAt(p);
@@ -851,20 +865,29 @@ tank.addEventListener('pointerup', endPtr); tank.addEventListener('pointercancel
 $('bSpit').onclick = () => shed(1.1);
 $('bPoke').onclick = () => poke(Math.random() * 0.8 + 0.1, 1.2);
 $('bLoop').onclick = () => { if (loop.on) releaseLoop(); else formLoop(); };
-const feedNewest = () => { const t = newest && newest.state !== 'gulp' ? newest : tickets.filter((x) => x.state === 'float' || x.state === 'rest').pop(); if (t){ hunting = t; t.restT = -99; hunger = Math.max(hunger, 0.6); releaseLoop(); } else shed(1); };
+const feedNewest = () => { if (xr.active){ roomFeed(); return; } const t = newest && newest.state !== 'gulp' ? newest : tickets.filter((x) => x.state === 'float' || x.state === 'rest').pop(); if (t){ hunting = t; t.restT = -99; hunger = Math.max(hunger, 0.6); releaseLoop(); } else shed(1); };
 $('bFeed').onclick = feedNewest;
 
 // ================= loop =================
 function setMood(){
-  const m = squeeze > 0.2 ? 'SQUEEZED' : happy > 0 ? 'ECSTATIC' : bulges.length ? 'DIGESTING' : loop.on ? 'INFINITE' : (ptr && ptr.mode === 'lead') ? 'FOLLOWING' : hunting ? 'HUNTING' : chaseTail ? 'DREAMING' : hunger > 0.75 ? 'HUNGRY' : 'CURIOUS';
+  const m = squeeze > 0.2 ? 'SQUEEZED' : happy > 0 ? 'ECSTATIC' : bulges.length ? 'DIGESTING' : loop.on ? 'INFINITE' : (ptr && ptr.mode === 'lead') || room.lead ? 'FOLLOWING' : hunting ? 'HUNTING' : chaseTail ? 'DREAMING' : hunger > 0.75 ? 'HUNGRY' : 'CURIOUS';
   if (m !== mood){ mood = m; $('mood').textContent = 'MOOD: ' + m; }
 }
 let prev = performance.now();
-function frame(now){
+/** One step of everything that lives, flat or in the room, and the uploads that go with it. */
+function step(now){
   const dt = Math.min((now - prev) / 1000, 0.05); prev = now;
   frameAvg = frameAvg * 0.95 + dt * 1000 * 0.05;
   T += reduceMotion ? dt * 0.3 : dt;
   if (ptr) lastTouch = T;
+  if (xr.active) roomMove(dt); else swim(dt);
+  feel(dt);
+  if (xr.active){ roomThings(dt); setMood(); roomBuild(dt); return; }
+  stepThings(dt); setMood();
+  if (frameAvg > 40 && rscale > 0.45){ rscale *= 0.85; frameAvg = 28; resize(); }
+  buildTube();
+}
+function swim(dt){
   camBasis();
   const B = bounds();
   // squeezing the body: scales flare, it tightens
@@ -906,6 +929,8 @@ function frame(now){
     }
     if (T - loop.t0 > 28 && !ptr) releaseLoop();
   }
+}
+function feel(dt){
   // tongue
   if (T > tongue.next && tongue.flick <= 0){ tongue.flick = 0.0001; tongue.next = T + (hunting || excite > 0.6 ? 0.6 : 1.6 + Math.random() * 2.5); }
   if (tongue.flick > 0){ tongue.flick += dt / 0.32; if (tongue.flick >= 1) tongue.flick = 0; }
@@ -917,51 +942,65 @@ function frame(now){
   if (ticketOn > 0) ticketOn = Math.min(1, ticketOn + dt / 1.5);
   textOn = Math.max(0, textOn - dt * 0.15);
   hunger = Math.min(1, hunger + dt * 0.01);
-  stepThings(dt); setMood();
-  if (frameAvg > 40 && rscale > 0.45){ rscale *= 0.85; frameAvg = 28; resize(); }
+}
 
-  // ---- draw ----
-  buildTube();
-  const S = SPECIES[species], lin = (h) => [1, 3, 5].map((i) => { const c = parseInt(h.substr(i, 2), 16) / 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); });
-  const cols = { uColA: lin(S.A), uColB: lin(S.B), uColC: lin(S.C) };
-  gl.viewport(0, 0, cv.width, cv.height);
+// ================= drawing =================
+const lin = (h) => [1, 3, 5].map((i) => { const c = parseInt(h.substr(i, 2), 16) / 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); });
+const linear = {}, COLS = ['uColA', 'uColB', 'uColC'];
+const colours = () => { const S = SPECIES[species]; return linear[species] || (linear[species] = { uColA: lin(S.A), uColB: lin(S.B), uColC: lin(S.C), bg0: lin(S.bg0), bg1: lin(S.bg1) }); };
+function doorUniforms(Q, view, cols, R, open){
+  gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+  gl.useProgram(Q.p);
+  gl.uniformMatrix4fv(Q.u('uVP'), false, view.vp); gl.uniform3fv(Q.u('uC'), loop.c); gl.uniform3fv(Q.u('uE1'), loop.e1); gl.uniform3fv(Q.u('uE2'), loop.e2); gl.uniform3fv(Q.u('uN'), loop.nrm);
+  gl.uniform1f(Q.u('uR'), R); gl.uniform2f(Q.u('uRes'), view.w, view.h); gl.uniform1f(Q.u('uTime'), T); gl.uniform1f(Q.u('uFov'), view.h / (2 * view.px));
+  gl.uniform1f(Q.u('uSpiral'), K.spiral); gl.uniform1f(Q.u('uHue'), hue); gl.uniform1f(Q.u('uRoll'), roll); gl.uniform1f(Q.u('uOpen'), open); gl.uniform1f(Q.u('uFly'), pfly);
+  gl.uniform1f(Q.u('uTicketOn'), ticketOn); gl.uniform3fv(Q.u('uCamPos'), view.eye);
+  for (const k of COLS) gl.uniform3fv(Q.u(k), cols[k]);
+  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, ticketTex); gl.uniform1i(Q.u('uTicket'), 1);
+}
+const pk = new Float32Array(32);
+function bodyUniforms(Q, view, lamp, cols){
+  gl.useProgram(Q.p);
+  gl.uniformMatrix4fv(Q.u('uVP'), false, view.vp); gl.uniform3fv(Q.u('uCamPos'), view.eye); gl.uniform3fv(Q.u('uLight'), lamp);
+  gl.uniform1f(Q.u('uTime'), T); gl.uniform1f(Q.u('uFoil'), K.foil); gl.uniform1f(Q.u('uGlyph'), K.glyph * (1 + squeeze)); gl.uniform1f(Q.u('uWaveSpeed'), K.waveSpeed);
+  gl.uniform1f(Q.u('uScale'), K.scale); gl.uniform1f(Q.u('uHue'), K.hueSpeed * (1 + excite)); gl.uniform1f(Q.u('uRainbow'), SPECIES[species].rainbow); gl.uniform1f(Q.u('uSqueeze'), squeeze);
+  gl.uniform1f(Q.u('uFresh'), fresh); gl.uniform1f(Q.u('uLen'), LEN); gl.uniform1f(Q.u('uGlow'), glow);
+  pokes.forEach((p, i) => { pk[i * 4] = p.s; pk[i * 4 + 1] = p.t0; pk[i * 4 + 2] = p.amp; }); gl.uniform4fv(Q.u('uPoke'), pk);
+  for (const k of COLS) gl.uniform3fv(Q.u(k), cols[k]);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, textTex); gl.uniform1i(Q.u('uText'), 0); gl.uniform1f(Q.u('uTextN'), textN); gl.uniform1f(Q.u('uTextOn'), textOn);
+}
+/** The picture for one eye, or for the page. */
+function scene(view){
+  if (xr.active){ roomScene(view); return; }
+  const cols = colours();
+  gl.bindFramebuffer(gl.FRAMEBUFFER, view.fbo); gl.viewport(view.x, view.y, view.w, view.h);
   gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
   gl.useProgram(bgP.p); gl.bindVertexArray(bgVao);
-  gl.uniform2f(bgP.u('uRes'), cv.width, cv.height); gl.uniform1f(bgP.u('uTime'), T); gl.uniform3fv(bgP.u('uCamPos'), cam.pos);
-  gl.uniformMatrix3fv(bgP.u('uCamRot'), false, [CR[0], CR[1], CR[2], CU[0], CU[1], CU[2], -CF[0], -CF[1], -CF[2]]); gl.uniform1f(bgP.u('uFov'), FOV);
-  for (const k in cols) gl.uniform3fv(bgP.u(k), cols[k]);
-  gl.uniform3fv(bgP.u('uBg0'), lin(S.bg0)); gl.uniform3fv(bgP.u('uBg1'), lin(S.bg1)); gl.uniform3fv(bgP.u('uSnake'), nodes[Math.floor(NS / 2)]); gl.uniform1f(bgP.u('uGlow'), glow);
+  gl.uniform2f(bgP.u('uRes'), view.w, view.h); gl.uniform1f(bgP.u('uTime'), T); gl.uniform3fv(bgP.u('uCamPos'), view.eye);
+  gl.uniformMatrix3fv(bgP.u('uCamRot'), false, [...view.R, ...view.U, -view.F[0], -view.F[1], -view.F[2]]); gl.uniform1f(bgP.u('uFov'), view.h / (2 * view.px));
+  for (const k of COLS) gl.uniform3fv(bgP.u(k), cols[k]);
+  gl.uniform3fv(bgP.u('uBg0'), cols.bg0); gl.uniform3fv(bgP.u('uBg1'), cols.bg1); gl.uniform3fv(bgP.u('uSnake'), nodes[Math.floor(NS / 2)]); gl.uniform1f(bgP.u('uGlow'), glow);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
-  const VP = viewProj();
   gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LESS); gl.clear(gl.DEPTH_BUFFER_BIT);
   if (loop.on && loop.k > 0.05){
-    gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
-    gl.useProgram(portP.p); gl.bindVertexArray(portVao);
-    gl.uniformMatrix4fv(portP.u('uVP'), false, VP); gl.uniform3fv(portP.u('uC'), loop.c); gl.uniform3fv(portP.u('uE1'), loop.e1); gl.uniform3fv(portP.u('uE2'), loop.e2); gl.uniform3fv(portP.u('uN'), loop.nrm);
-    gl.uniform1f(portP.u('uR'), (loop.R - 0.24) * loop.k); gl.uniform2f(portP.u('uRes'), cv.width, cv.height); gl.uniform1f(portP.u('uTime'), T); gl.uniform1f(portP.u('uFov'), FOV);
-    gl.uniform1f(portP.u('uSpiral'), K.spiral); gl.uniform1f(portP.u('uHue'), hue); gl.uniform1f(portP.u('uRoll'), roll); gl.uniform1f(portP.u('uOpen'), loop.k); gl.uniform1f(portP.u('uFly'), pfly);
-    gl.uniform1f(portP.u('uTicketOn'), ticketOn); gl.uniform3fv(portP.u('uCamPos'), cam.pos);
-    for (const k in cols) gl.uniform3fv(portP.u(k), cols[k]);
-    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, ticketTex); gl.uniform1i(portP.u('uTicket'), 1);
+    gl.enable(gl.BLEND); doorUniforms(portP, view, cols, (loop.R - 0.24) * loop.k, loop.k); gl.bindVertexArray(portVao);
     gl.drawArrays(gl.TRIANGLES, 0, DISC.length / 2);
     gl.disable(gl.BLEND);
   }
-  gl.useProgram(tubeP.p); gl.bindVertexArray(tubeVao);
-  gl.uniformMatrix4fv(tubeP.u('uVP'), false, VP); gl.uniform3fv(tubeP.u('uCamPos'), cam.pos); gl.uniform3fv(tubeP.u('uLight'), light);
-  gl.uniform1f(tubeP.u('uTime'), T); gl.uniform1f(tubeP.u('uFoil'), K.foil); gl.uniform1f(tubeP.u('uGlyph'), K.glyph * (1 + squeeze)); gl.uniform1f(tubeP.u('uWaveSpeed'), K.waveSpeed);
-  gl.uniform1f(tubeP.u('uScale'), K.scale); gl.uniform1f(tubeP.u('uHue'), K.hueSpeed * (1 + excite)); gl.uniform1f(tubeP.u('uRainbow'), S.rainbow); gl.uniform1f(tubeP.u('uSqueeze'), squeeze);
-  gl.uniform1f(tubeP.u('uFresh'), fresh); gl.uniform1f(tubeP.u('uLen'), LEN); gl.uniform1f(tubeP.u('uGlow'), glow);
-  const pk = new Float32Array(32); pokes.forEach((p, i) => pk.set([p.s, p.t0, p.amp, 0], i * 4)); gl.uniform4fv(tubeP.u('uPoke'), pk);
-  for (const k in cols) gl.uniform3fv(tubeP.u(k), cols[k]);
-  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, textTex); gl.uniform1i(tubeP.u('uText'), 0); gl.uniform1f(tubeP.u('uTextN'), textN); gl.uniform1f(tubeP.u('uTextOn'), textOn);
+  bodyUniforms(tubeP, view, light, cols); gl.bindVertexArray(tubeVao);
   gl.drawElements(gl.TRIANGLES, idx.length, gl.UNSIGNED_SHORT, 0);
   gl.bindVertexArray(null);
-
+}
+/** The flat page: one ordinary view of the tank, and the painted layer over it. */
+function frame(now){
+  if (!xr.active){ step(now); scene(flatView()); paint(); }
+  if (!window.__paused) requestAnimationFrame(frame);
+}
+function paint(){
   fctx.setTransform(dpr, 0, 0, dpr, 0, 0); fctx.clearRect(0, 0, W, H);
   drawGhosts(); drawHead(); drawDust();
   if (devMode) drawHud();
   drawTickets();
-  if (!window.__paused) requestAnimationFrame(frame);
 }
 
 // ================= bench =================
@@ -977,10 +1016,591 @@ for (const [key, label, min, max, step] of SLIDERS){
   s.oninput = () => { K[key] = +s.value; o.textContent = (+K[key]).toFixed(2); };
 }
 
+// ================= in the headset =================
+// The same serpent as long as a python, swimming round whoever wears the headset. Nothing of the flat page's pixels is used in here:
+// this path thinks in toy units, asks the kit how many of them make a metre, and has a real head, real tickets and real dust.
+const THIN = 0.8, HL = 0.64, S0 = 0.085, RA = 32;      // the body a little slimmer, the head's length, where on the spine it sits, corners round the body
+const EYE = [0.178, 0.112, 0.385], EYE_R = 0.1, HINGE = [0, -0.02, 0.16], UP = [0, 1, 0];
+const CARD_W = 0.17, CARD_H = 0.255;                   // metres: a ticket as big as a paperback, so its words can be read at arm's length
+const wrapA = (a) => a - TAU * Math.round(a / TAU), put = (o, x, y, z) => { o[0] = x; o[1] = y; o[2] = z; return o; };
+const ease = (now, goal, dt, t) => goal + (now - goal) * Math.exp(-dt / t), gap3 = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+const unit = (o) => { const l = Math.hypot(o[0], o[1], o[2]) || 1; o[0] /= l; o[1] /= l; o[2] /= l; return o; };
+const crossTo = (o, a, b) => put(o, a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]);
+
+const ROOM_TUBE_VS = `#version 300 es
+in vec2 aKJ;                                            // ring, share of the way round
+uniform mat4 uVP; uniform highp sampler2D uRings; uniform float uPeel;
+out vec3 vPos; out vec3 vNrm; out vec3 vTan; out vec2 vUv;
+void main(){
+  int k = int(aKJ.x); vec4 c = texelFetch(uRings, ivec2(k, 0), 0), u = texelFetch(uRings, ivec2(k, 1), 0), sd = texelFetch(uRings, ivec2(k, 2), 0);
+  float ph = aKJ.y * 6.2831853; vNrm = sd.xyz * cos(ph) + u.xyz * sin(ph); vTan = cross(u.xyz, sd.xyz); vUv = vec2(u.w, aKJ.y);
+  vPos = c.xyz + vNrm * c.w * (1.0 + uPeel * 0.3) + vec3(sin(uPeel * 5.0 + u.w * 9.0) * 0.12, 0.4, 0.0) * uPeel;
+  gl_Position = uVP * vec4(vPos, 1.0);
+}`;
+const SKIN_FS = `#version 300 es
+precision highp float;
+in vec3 vPos; in vec3 vNrm; in vec3 vTan; in vec2 vUv; uniform vec3 uCamPos, uColC; uniform float uPeel; out vec4 o;
+void main(){                                            // an old skin: thin as breath, bright at its rim, sewn with the dashes of the flat one
+  float rim = pow(1.0 - abs(dot(normalize(vNrm), normalize(uCamPos - vPos))), 2.0);
+  vec2 q = vec2(vUv.y * 18.0, vUv.x * 56.0); q.x += 0.5 * mod(floor(q.y), 2.0); q = abs(fract(q) - 0.5);
+  float net = smoothstep(0.42, 0.5, q.x + q.y * 1.15) * 0.12;
+  float a = (0.03 + rim * 0.6 + net) * pow(1.0 - uPeel, 1.5) * smoothstep(0.05, 0.12, vUv.x);
+  o = vec4(mix(pow(uColC, vec3(0.4545)), vec3(1.0), 0.3 + rim * 0.4) * a, a * 0.25);
+}`;
+const HEAD_VS = `#version 300 es
+in vec3 aPos; in vec3 aNrm; in vec3 aTan; in vec2 aUv; in vec4 aMore;   // more: 0 skull 1 jaw 2 fang, inside of the mouth, height over the lips, scales round it
+uniform mat4 uVP; uniform vec3 uC; uniform mat3 uB; uniform float uJaw;
+out vec3 vPos; out vec3 vNrm; out vec3 vTan; out vec2 vUv; out vec3 vLoc; out vec4 vMore;
+void main(){
+  vec3 p = aPos, n = aNrm, t = aTan;
+  if (aMore.x > 0.5 && aMore.x < 1.5){ float c = cos(uJaw), s = sin(uJaw); mat3 r = mat3(1.0, 0.0, 0.0, 0.0, c, s, 0.0, -s, c); vec3 h = vec3(${HINGE.map((v) => v.toFixed(3))}); p = r * (p - h) + h; n = r * n; t = r * t; }
+  vLoc = aPos; vMore = aMore; vUv = aUv; vPos = uC + uB * p; vNrm = uB * n; vTan = uB * t; gl_Position = uVP * vec4(vPos, 1.0);
+}`;
+// the head wears the very shader of the body, and adds sockets, nostrils, lips and what is behind them
+const HEAD_FS = TUBE_FS.replace('void main(){', 'in vec3 vLoc; in vec4 vMore; uniform float uJaw;\nvoid foil(){').replace('vec2(ar * 18.0, s * uLen / (0.1 * uScale))', `vec2((fract(ar + 0.25) - 0.5) * vMore.w, 4.76 - vLoc.z / (0.068 * uScale)); float soft = 1.0 - 0.85 * smoothstep(${(HL * 0.84).toFixed(3)}, ${(HL * 0.99).toFixed(3)}, vLoc.z)`)
+  .replace('smoothstep(0.36, 0.5, dia)', 'smoothstep(0.36, 0.5, dia) * soft').replace('(B * f.x + T * f.y) *', '(B * f.x + T * f.y) * soft *') + `
+void main(){
+  foil(); vec3 c = o.rgb, q = vec3(abs(vLoc.x), vLoc.yz), n = normalize(vNrm), L = normalize(uLight - vPos);
+  float e = length(q - vec3(${EYE.map((v) => v.toFixed(3))}));
+  c *= mix(0.12, 1.0, smoothstep(${(EYE_R * 0.98).toFixed(4)}, ${(EYE_R * 1.42).toFixed(4)}, e)); c += pow(uColC, vec3(0.4545)) * exp(-pow((e - ${(EYE_R * 1.5).toFixed(4)}) / 0.016, 2.0)) * 0.3;
+  c *= smoothstep(0.008, 0.021, length((q - vec3(0.048, 0.052, ${(HL * 0.955).toFixed(3)})) * vec3(1.0, 1.4, 0.55)));
+  if (vMore.x < 1.5) c *= mix(1.0, smoothstep(0.001, 0.013, abs(vMore.z)), smoothstep(0.17, 0.24, vLoc.z) * 0.85);
+  vec3 wet = vec3(0.95, 0.12, 0.42) * (0.16 + 0.45 * abs(dot(n, L))) * mix(0.35, 1.0, smoothstep(0.15, 0.5, vLoc.z)) + pow(max(dot(n, normalize(L + normalize(uCamPos - vPos))), 0.0), 60.0) * 0.6;
+  c = mix(c, wet, smoothstep(0.35, 0.75, vMore.y));
+  if (vMore.x > 1.5) c = vec3(1.0, 0.96, 0.86) * (0.6 + 0.4 * max(dot(n, L), 0.0));
+  o = vec4(min(c, 1.0), 1.0);
+}`;
+const EYE_VS = `#version 300 es
+in vec3 aPos; uniform mat4 uVP; uniform vec3 uC; uniform mat3 uB; uniform float uR; out vec3 vL; out vec3 vPos;
+void main(){ vL = aPos; vPos = uC + uB * aPos * uR; gl_Position = uVP * vec4(vPos, 1.0); }`;
+const EYE_FS = `#version 300 es
+precision highp float;
+in vec3 vL; in vec3 vPos; uniform mat3 uB; uniform vec3 uCamPos, uLight, uGaze, uColC; uniform float uSlit; out vec4 o;
+void main(){                                            // a ball of amber under a clear scale. The slit turns to whatever she looks at
+  vec3 n = normalize(vL), N = uB * n, V = normalize(uCamPos - vPos), L = normalize(uLight - vPos);
+  vec3 up = normalize(vec3(0.0, 1.0, 0.0) - uGaze * uGaze.y), sd = cross(up, uGaze); vec2 a = vec2(dot(n, sd), dot(n, up));
+  float ang = acos(clamp(dot(n, uGaze), -1.0, 1.0)), e = ang / 1.25, fw = fwidth(ang) + 1e-4;
+  vec3 C = pow(uColC, vec3(0.4545)), c = mix(vec3(1.0, 0.953, 0.69), C, smoothstep(0.0, 0.6, e)); c = mix(c, vec3(0.1, 0.024, 0.125), smoothstep(0.6, 1.0, e));
+  float ray = 0.5 + 0.5 * sin(atan(a.y, a.x) * 34.0 + 0.5 * sin(ang * 14.0)); c *= 0.82 + 0.24 * ray * smoothstep(0.1, 0.5, e);
+  c *= 0.45 + 0.75 * max(dot(N, L), 0.0) + 0.2 * max(dot(N, V), 0.0);
+  float slit = length(vec2(a.x / uSlit, a.y / 0.74)) - 1.0; slit *= min(uSlit, 0.3);
+  c = mix(vec3(0.03, 0.005, 0.05), c, ang > 1.55 ? 1.0 : smoothstep(-fw, fw, slit));
+  vec3 H = normalize(L + V); float f = pow(1.0 - max(dot(N, V), 0.0), 3.0);
+  c += pow(max(dot(N, H), 0.0), 220.0) * 1.2 + pow(max(dot(N, normalize(V + vec3(0.35, 0.75, 0.0))), 0.0), 60.0) * 0.55 + C * f * 0.35;
+  o = vec4(min(c, 1.0), 1.0);
+}`;
+const TONGUE_VS = `#version 300 es
+in vec3 aPos;                                           // along, which of the two tips, corner
+uniform mat4 uVP; uniform vec3 uC; uniform mat3 uB; uniform float uOut, uTime; out float vA; out vec3 vN;
+void main(){
+  float a = aPos.x, fork = max(a - 0.7, 0.0), r = 0.019 * (1.0 - 0.62 * a), ph = aPos.z;
+  vec3 p = vec3(aPos.y * (fork * 0.62 + 0.004 * step(0.7, a)), (sin(a * 4.2 - uTime * 26.0) * 0.1 * a - 0.16 * a * a + fork * 0.5), a) * vec3(uOut, uOut, uOut);
+  vN = uB * vec3(cos(ph), sin(ph), 0.0); vA = a;
+  gl_Position = uVP * vec4(uC + uB * (vec3(0.0, -0.034, ${(HL * 0.8).toFixed(3)}) + p + vec3(cos(ph) * 1.25, sin(ph) * 0.6, 0.0) * r), 1.0);
+}`;
+const TONGUE_FS = `#version 300 es
+precision highp float; in float vA; in vec3 vN; out vec4 o;
+void main(){ o = vec4(mix(vec3(0.75, 0.0, 0.42), vec3(1.0, 0.18, 0.72), vA) * (0.75 + 0.35 * normalize(vN).y), 1.0); }`;
+const CARD_VS = `#version 300 es
+in vec2 aPos; uniform mat4 uVP; uniform vec3 uC, uX, uY, uZ; uniform float uBend; out vec2 vUv; out vec3 vN; out vec3 vPos;
+void main(){
+  vec2 p = aPos; vUv = vec2(p.x + 0.5, 0.5 - p.y); float b = uBend * length(uX);
+  vPos = uC + uX * p.x + uY * p.y + uZ * b * (p.x * p.x * 4.0 - 0.33 + p.y * 0.25); vN = normalize(uZ - normalize(uX) * uBend * 8.0 * p.x); gl_Position = uVP * vec4(vPos, 1.0);
+}`;
+const CARD_FS = `#version 300 es
+precision highp float;
+in vec2 vUv; in vec3 vN; in vec3 vPos; uniform sampler2D uTicket; uniform vec3 uCamPos, uLight, uColB; uniform float uHot, uTime; out vec4 o;
+void main(){
+  vec4 t = texture(uTicket, vUv, -0.4); if (t.a < 0.3) discard;
+  vec3 V = normalize(uCamPos - vPos), n = normalize(vN); bool back = dot(n, V) < 0.0; if (back) n = -n;
+  vec3 film = 0.5 + 0.5 * cos(6.2831853 * (vec3(0.0, 0.36, 0.62) + dot(n, V) * 1.7 + (vUv.x + vUv.y) * 0.7 + uTime * 0.05));
+  vec3 c = t.rgb; if (back) c = mix(vec3(0.16, 0.05, 0.24), film, 0.18 + 0.1 * step(0.5, fract((vUv.x + vUv.y * 1.5) * 9.0)));
+  c *= 0.78 + 0.2 * max(dot(n, normalize(uLight - vPos)), 0.0); c += film * 0.07 * (1.0 - dot(n, V));
+  vec2 m = min(vUv, 1.0 - vUv) * vec2(1.0, 1.5); c = mix(c, vec3(0.91, 1.0, 0.396), uHot * smoothstep(0.05, 0.035, min(m.x, m.y)) * 0.85);
+  o = vec4(min(c, 1.0) , 1.0) * smoothstep(0.3, 0.7, t.a);
+}`;
+const DUST_VS = `#version 300 es
+in vec4 aPos; in vec4 aCol; in float aCh; uniform mat4 uVP; uniform vec3 uCamPos; uniform float uPx; out vec4 vC; flat out vec2 vCell;
+void main(){
+  float d = distance(aPos.xyz, uCamPos); gl_Position = uVP * vec4(aPos.xyz, 1.0); gl_PointSize = clamp(aPos.w * uPx / max(d, 0.01), 1.5, 90.0);
+  vC = aCol * smoothstep(0.35, 0.8, d); vCell = vec2(mod(aCh, 8.0), floor(aCh / 8.0));      // none right before the eyes
+}`;
+const DUST_FS = `#version 300 es
+precision highp float; in vec4 vC; flat in vec2 vCell; uniform sampler2D uText; out vec4 o;
+void main(){ float a = texture(uText, (vCell + 0.04 + gl_PointCoord * 0.92) / 8.0).a * vC.a; o = vec4(vC.rgb * a, a * 0.45); }`;
+// the void again, but for a window that is not symmetric and for somebody who turns round: no seam behind the back, no pinch overhead
+const SKY_VS = `#version 300 es
+in vec2 aPos; out vec2 q; void main(){ q = aPos * 0.5 + 0.5; gl_Position = vec4(aPos, 1.0, 1.0); }`;
+const SKY_FS = `#version 300 es
+precision highp float;
+in vec2 q; uniform vec4 uTan; uniform vec3 uCamPos, uR, uU, uF, uColA, uColB, uBg0, uBg1, uSnake; uniform float uTime, uGlow, uFloor; uniform int uRich;
+out vec4 o;
+${COMMON}
+void main(){
+  vec3 rd = normalize(uF + uR * mix(uTan.x, uTan.y, q.x) + uU * mix(uTan.z, uTan.w, q.y)), ro = uCamPos;
+  vec3 col = mix(uBg0, uBg1, smoothstep(-0.4, 0.8, rd.y));
+  vec3 p = rd * 2.1 + vec3(0.7, 0.2, 0.4); float n = 0.0, a = 1.0; p += 0.8 * sin(p.yzx * 1.3 + vec3(0.0, 2.0, uTime * 0.02)) + 0.35 * sin(p.zxy * 2.9 + 1.0);
+  for (int i = 0; i < uRich; i++){ n += a * sin(p.x * 1.7 + sin(p.y * 2.3 + uTime * 0.03) * 1.5) * sin(p.z * 1.9 + sin(p.x * 1.3 - uTime * 0.025) * 1.3 + p.y); p.xy = rot(0.9) * p.xy * 1.6; p.yz = rot(0.7) * p.yz * 1.2; a *= 0.55; }
+  col += mix(uColA, uColB, 0.5 + 0.5 * sin(p.x * 0.3)) * 0.06 * smoothstep(-0.05, 1.3, n);
+  if (rd.y > 0.0){                                      // stars sit on the sides of a cube, so they are round everywhere
+    vec3 ad = abs(rd); vec2 f = ad.x > ad.y && ad.x > ad.z ? rd.zy / rd.x : (ad.y > ad.z ? rd.xz / rd.y : rd.xy / rd.z);
+    vec2 sg = f * 62.0 + (ad.x > ad.y && ad.x > ad.z ? 200.0 : (ad.y > ad.z ? 400.0 : 0.0)) * sign(rd.x + rd.y * 0.3 + rd.z * 0.1), sc = floor(sg); float sh = hash21(sc);
+    if (sh > 0.984) col += vec3(0.95, 0.9, 1.0) * smoothstep(0.24, 0.05, length(fract(sg) - 0.5)) * (0.4 + 0.35 * sin(uTime * 1.3 + sh * 900.0)) * smoothstep(0.0, 0.2, rd.y);
+  }
+  float bnd = (acos(clamp(dot(rd, normalize(vec3(0.0, -0.32, -1.0))), -1.0, 1.0)) - 0.98) / 0.12;
+  if (bnd > 0.0 && bnd < 1.0) col += hsv2rgb(vec3(bnd * 0.8, 0.8, 1.0)) * 0.05 * sin(bnd * 3.14159) * smoothstep(-0.02, 0.12, rd.y);
+  if (rd.y < -0.005){
+    float t = (uFloor - ro.y) / rd.y; vec3 fp = ro + rd * t; float dist = length(fp.xz - uSnake.xz);
+    float ring = pow(0.5 + 0.5 * sin(dist * 3.0 - uTime * 1.4), 10.0);
+    vec3 fl = uBg0 * 1.5 + uColA * 0.09 * ring * exp(-dist * 0.18) + uColB * 0.1 * (0.5 + uGlow) * exp(-dist * dist * 0.2);
+    fl += vec3(0.8, 0.85, 1.0) * step(0.997, hash21(floor(fp.xz * 12.0))) * exp(-t * 0.22) * 0.5;
+    col = mix(col, fl, smoothstep(0.005, 0.09, -rd.y) * exp(-t * 0.02));
+  }
+  o = vec4(tone(col) + (hash21(gl_FragCoord.xy) - 0.5) / 255.0, 1.0);     // a grain of noise: this dark, a headset shows steps
+}`;
+
+// ---------- the head's shape: +z out of the snout, +y the crown, the neck at the origin ----------
+const HT = [0, 0.14, 0.3, 0.45, 0.6, 0.75, 0.88, 1], HW = [0.16, 0.226, 0.276, 0.282, 0.25, 0.204, 0.168, 0.142], HU = [0.155, 0.196, 0.204, 0.206, 0.186, 0.15, 0.122, 0.104], HD = [0.15, 0.18, 0.162, 0.148, 0.132, 0.112, 0.094, 0.08];
+function along(tab, t){
+  let i = 0; while (i < HT.length - 2 && t > HT[i + 1]) i++;
+  const w = HT[i + 1] - HT[i], x = (t - HT[i]) / w, sl = (k) => (tab[Math.min(k + 1, tab.length - 1)] - tab[Math.max(k - 1, 0)]) / (HT[Math.min(k + 1, HT.length - 1)] - HT[Math.max(k - 1, 0)]), x2 = x * x, x3 = x2 * x;
+  return tab[i] * (2 * x3 - 3 * x2 + 1) + sl(i) * w * (x3 - 2 * x2 + x) + tab[i + 1] * (3 * x2 - 2 * x3) + sl(i + 1) * w * (x3 - x2);
+}
+const lips = (t) => -0.036 - 0.018 * Math.sin(clamp((t - 0.3) / 0.7, 0, 1) * Math.PI) + 0.045 * (1 - ss(0.26, 0.5, t));       // the corners go up: she smiles
+function headAt(jaw, t, ph, out){
+  const c = Math.cos(ph), n = Math.sin(ph), q = Math.sign(n) * Math.pow(Math.abs(n), 0.8), end = jaw ? 0.955 : 1, from = end - 0.17, cap = t > from ? Math.sqrt(Math.max(0, 1 - ((t - from) / 0.17) ** 2)) : 1;
+  const m = lips(t); let x = along(HW, t) * cap * c * (jaw ? 0.96 : 1), y, inside = 0; const lo = along(HD, t);
+  if (jaw){
+    const mid = m - 0.03; y = n > 0 ? m - 0.004 - 0.02 * (1 - c * c) * (1 - ss(0.7, 0.9, t)) : m - 0.004 + (Math.min(-lo, m - 0.035) - m) * -q; y = mid + (y - mid) * cap;
+    if (n > 0) inside = clamp(1.1 - Math.abs(c) * 1.15, 0, 1) * 1.6;
+  } else {
+    const brow = 0.17 * Math.exp(-(((ph > Math.PI / 2 ? Math.PI - ph : ph) - 0.95) ** 2) / 0.07) * Math.exp(-(((t - 0.56) / 0.17) ** 2)) * (n > 0 ? 1 : 0);
+    y = m + 0.018 + ((n > 0 ? along(HU, t) * (1 + brow) : lo) * q - m - 0.018) * cap; x *= 1 + brow * 0.5;
+    const g = ss(0.24, 0.34, t), roof = m + 0.028 * (1 - c * c) * (1 - ss(0.7, 0.92, t)), least = -lo - 0.01 + (roof + lo + 0.01) * g;
+    if (y < least){ y = least; inside = t > 0.28 ? clamp(1.1 - Math.abs(c) * 1.15, 0, 1) * 1.6 : 0; }
+  }
+  put(out, x, y, t * HL); out[3] = inside; out[4] = y - m; return out;
+}
+function headMesh(){
+  const v = [], ix = [], nT = 40, nP = 56, a = [], b = [], c = [], d = [], e = [], nn = [0, 0, 0];
+  for (const jaw of [0, 1]){
+    const base = v.length / 15, t0 = jaw ? 0.22 : 0, t1 = jaw ? 0.955 : 1;
+    for (let i = 0; i <= nT; i++) for (let j = 0; j <= nP; j++){
+      const t = t0 + (t1 - t0) * (1 - Math.pow(1 - i / nT, 1.8)), ph = j / nP * TAU, h = 0.004; headAt(jaw, t, ph, a);
+      headAt(jaw, Math.min(t + h, t1 - 1e-4), ph, b); headAt(jaw, Math.max(t0, t - h), ph, c); headAt(jaw, Math.min(t, t1 - 0.002), ph + 0.03, d); headAt(jaw, Math.min(t, t1 - 0.002), ph - 0.03, e);
+      const T1 = [c[0] - b[0], c[1] - b[1], c[2] - b[2]], P1 = [d[0] - e[0], d[1] - e[1], d[2] - e[2]]; crossTo(nn, T1, P1); unit(nn); unit(T1);
+      if (i === nT) put(nn, 0, 0, 1);
+      v.push(a[0], a[1], a[2], nn[0], nn[1], nn[2], T1[0], T1[1], T1[2], S0 * (1 - t), j / nP, jaw, a[3], a[4], 18 * along(HW, t) / 0.184);
+      if (i < nT && j < nP){ const k = base + i * (nP + 1) + j, l = k + nP + 1; ix.push(k, l, k + 1, k + 1, l, l + 1); }
+    }
+  }
+  for (const s of [-1, 1]) for (let j = 0; j < 8; j++){   // two small fangs. A closed mouth hides them in the jaw
+    const base = v.length / 15, x = s * 0.075, z = HL * 0.83, y = lips(0.83) + 0.018;
+    for (const [an, k] of [[j / 8 * TAU, 1], [(j + 1) / 8 * TAU, 1], [(j + 0.5) / 8 * TAU, 0]]) v.push(x + Math.cos(an) * 0.0115 * k, y - 0.07 * (1 - k), z + Math.sin(an) * 0.0115 * k - 0.014 * (1 - k), Math.cos(an), 0.1, Math.sin(an), 0, 0, 1, 0.01, 0.25, 2, 0, 1, 18);
+    ix.push(base, base + 1, base + 2);
+  }
+  return { v: new Float32Array(v), ix: new Uint16Array(ix) };
+}
+
+// ---------- what the graphics chip keeps for the room, made at the first visit ----------
+const DUST_N = 260, MOTES = 40;
+let RG = null;
+function roomGear(){
+  if (RG) return RG;
+  const g = RG = {}, shape = (P, list, data, ix, stride) => {
+    const vao = gl.createVertexArray(); gl.bindVertexArray(vao); const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, data, ix === null ? gl.DYNAMIC_DRAW : gl.STATIC_DRAW); let at = 0;
+    for (const [name, size] of list){ const l = gl.getAttribLocation(P.p, name); if (l >= 0){ gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, size, gl.FLOAT, false, stride * 4, at * 4); } at += size; }
+    if (ix){ gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, ix, gl.STATIC_DRAW); }
+    gl.bindVertexArray(null); return { vao, buf, n: ix ? ix.length : data.length / stride };
+  };
+  const grid = (nu, nv, f) => { const v = [], ix = []; for (let i = 0; i <= nu; i++) for (let j = 0; j <= nv; j++){ v.push(...f(i / nu, j / nv)); if (i < nu && j < nv){ const k = i * (nv + 1) + j, l = k + nv + 1; ix.push(k, l, k + 1, k + 1, l, l + 1); } } return [new Float32Array(v), new Uint16Array(ix)]; };
+  g.tubeP = mkProg(ROOM_TUBE_VS, TUBE_FS); g.skinP = mkProg(ROOM_TUBE_VS, SKIN_FS); g.headP = mkProg(HEAD_VS, HEAD_FS); g.eyeP = mkProg(EYE_VS, EYE_FS); g.tongueP = mkProg(TONGUE_VS, TONGUE_FS);
+  g.cardP = mkProg(CARD_VS, CARD_FS); g.dustP = mkProg(DUST_VS, DUST_FS); g.skyP = mkProg(SKY_VS, SKY_FS);
+  // The same tunnel, not as deep: it can fill most of an eye. uDeep need not be whole: the last mirrors come and go little by little, and behind them it only glows.
+  // p12 is the same twelfth power as pow() without its logarithm: a seventh of the whole tunnel
+  g.portP = mkProg(PORTAL_VS, PORTAL_FS.replace('uFly;', 'uFly, uDeep;').replace('b < 16; b++){', 'b < 16; b++){ float here = uDeep - float(b); if (here <= 0.0) break; here = min(here, 1.0); rest = att;')
+    .replace('acc += col * g * att;', 'acc += col * g * att * here;').replace('* att * uTicketOn', '* att * here * uTicketOn').replace('pow(wave, 12.0)', 'p12(wave)').replace('vec3 gut(', 'float p12(float x){ x *= x; x *= x; return x * x * x; }\nvec3 gut(').replace('travel = 0.0;', 'travel = 0.0, rest = 1.0;')
+    .replace('if (att < 0.015) break;', 'rest = mix(rest, att, here); if (att < 0.015) break;').replace('return acc * 2.4;', 'return (acc + mix(uColA, uColB, 0.4) * rest * 0.08) * 2.4;'));
+  const [tv, ti] = grid(NR - 1, RA, (a, b) => [Math.round(a * (NR - 1)), b]); g.tube = shape(g.tubeP, [['aKJ', 2]], tv, ti, 2); g.skin = shape(g.skinP, [['aKJ', 2]], tv, ti, 2);
+  const h = headMesh(); g.head = shape(g.headP, [['aPos', 3], ['aNrm', 3], ['aTan', 3], ['aUv', 2], ['aMore', 4]], h.v, h.ix, 15);
+  g.eye = shape(g.eyeP, [['aPos', 3]], ...grid(18, 28, (a, b) => { const t = a * Math.PI, p = b * TAU; return [Math.sin(t) * Math.cos(p), Math.cos(t), Math.sin(t) * Math.sin(p)]; }), 3);
+  { const v = [], ix = []; for (const s of [-1, 1]){ const [a, i] = grid(18, 6, (x, y) => [x, s, y * TAU]), base = v.length / 3; v.push(...a); for (const k of i) ix.push(k + base); } g.tongue = shape(g.tongueP, [['aPos', 3]], new Float32Array(v), new Uint16Array(ix), 3); }
+  g.card = shape(g.cardP, [['aPos', 2]], ...grid(8, 4, (a, b) => [a - 0.5, b - 0.5]), 2);
+  g.tri = shape(g.skyP, [['aPos', 2]], new Float32Array([-1, -1, 3, -1, -1, 3]), undefined, 2); g.disc = shape(g.portP, [['aPos', 2]], new Float32Array(DISC), undefined, 2);
+  g.dustA = new Float32Array((DUST_N + MOTES) * 9); g.dust = shape(g.dustP, [['aPos', 4], ['aCol', 4], ['aCh', 1]], g.dustA, null, 9); g.dustN = 0;
+  g.ringA = new Float32Array(NR * 4 * 3);
+  const ringTex = () => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA32F, NR, 3); for (const k of ['MIN', 'MAG']) gl.texParameteri(gl.TEXTURE_2D, gl['TEXTURE_' + k + '_FILTER'], gl.NEAREST); return t; };
+  g.rings = ringTex(); g.skins = [0, 1].map(() => ({ tex: ringTex(), life: 9 })); g.skinI = 0;
+  g.glyphs = gl.createTexture(); g.aniso = gl.getExtension('EXT_texture_filter_anisotropic'); g.pokes = new Float32Array(32); g.basis = new Float32Array(9);
+  return g;
+}
+const crisp = (t, canvas) => { upload(t, canvas); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); if (RG.aniso) gl.texParameteri(gl.TEXTURE_2D, RG.aniso.TEXTURE_MAX_ANISOTROPY_EXT, 4); };
+function glyphSheet(){     // the letters she is dusted with, one to a cell; the first one is a plain round mote
+  const c = mk(512, 512), x = c.getContext('2d'); x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '700 50px "JetBrains Mono", ui-monospace, monospace';
+  const gr = x.createRadialGradient(32, 32, 2, 32, 32, 26); gr.addColorStop(0, '#fff'); gr.addColorStop(0.3, 'rgba(255,255,255,0.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gr; x.fillRect(0, 0, 64, 64); x.fillStyle = '#fff';
+  room.letters = Math.min(63, glyphList.length); for (let i = 0; i < room.letters; i++) x.fillText(glyphList[i], (i + 1) % 8 * 64 + 32, Math.floor((i + 1) / 8) * 64 + 34);
+  crisp(RG.glyphs, c);
+}
+
+// ---------- what she knows about the room ----------
+const room = {
+  fresh: false, m: 1, floor: 0, E: [0, 0, 0], lookAz: 0, light: [0, 0, 0], letters: 1, cards: [], hold: { left: null, right: null }, touch: { left: null, right: null }, lead: null, clench: 0, kept: null, waits: null, spot: [0, 0, 0], still: [0, 0, 0], offered: false,
+  goal: { az: 0, r: 1, y: 0, t: 0, kind: '', stay: 0 }, turns: 0, side: 1, lap: 0, chaseT: 0,
+  P: [0, 0, 0], F: [0, 0, 1], U: [0, 1, 0], X: [1, 0, 0], mouth: [0, 0, 0], look: [0, 0, 0], gaze: [[0, 0, 1], [0, 0, 1]], jaw: 0, aim: { kind: null, card: null, s: 0, t: 0 },
+  dust: Array.from({ length: DUST_N }, () => ({ p: [0, 0, 0], v: [0, 0, 0], life: 1, max: 0, ch: 0, col: [1, 1, 1], s: 1 })), dustI: 0, motes: [], fromA: new Float32Array(NS), fromR: new Float32Array(NS), fromY: new Float32Array(NS), c0: [0, 0, 0], az0: 0
+};
+const a1 = [0, 0, 0], a2 = [0, 0, 0], a3 = [0, 0, 0], a4 = [0, 0, 0];
+const rgbOf = (h) => [1, 3, 5].map((i) => parseInt(h.substr(i, 2), 16) / 255);
+const bodyR = (s) => THIN * ((s < 0.25 ? 0.21 + 0.06 * ss(0.09, 0.25, s) : 0.27 * Math.pow(clamp((1 - s) / 0.75, 0, 1), 0.75)) + 0.016);
+function roomR(s){
+  let r = bodyR(s) * ss(0.05, 0.094, s); for (let i = 0; i < bulges.length; i++){ const b = bulges[i], d = (s - b.s) / 0.036; r += b.amp * 0.17 * Math.exp(-d * d); }
+  let w = 0; for (let i = 0; i < 8; i++){ const p = pokes[i], age = T - p.t0; if (age < 0 || age > 6) continue; const x = Math.abs(s - p.s) - age * K.waveSpeed; w += p.amp * Math.exp(-age * 0.7 - x * x / 0.0016); }
+  return r * (1 + 0.11 * Math.min(1.5, w) + squeeze * 0.06);
+}
+function puff(p, n, spread = 1){
+  const S = SPECIES[species], cols = room.cols || (room.cols = {}), c = cols[species] || (cols[species] = [S.A, S.B, S.C, '#ffffff'].map(rgbOf)), m = room.m;
+  for (let k = 0; k < n; k++){
+    const d = room.dust[room.dustI]; room.dustI = (room.dustI + 1) % DUST_N; const az = Math.random() * TAU, up = Math.random() * 2 - 1, h = Math.sqrt(1 - up * up), v = (0.12 + Math.random() * 0.5) * spread * m;
+    put(d.p, p[0], p[1], p[2]); put(d.v, Math.cos(az) * h * v, up * v + 0.1 * m, Math.sin(az) * h * v); d.life = 0; d.max = 1.3 + Math.random() * 1.5; d.ch = 1 + Math.floor(Math.random() * room.letters); d.col = c[k % 4]; d.s = 0.02 + Math.random() * 0.018;
+  }
+}
+
+// ---------- tickets one can hold ----------
+function newCard(o, at, slot){
+  const c = { c: o.c, text: o.text, serial: o.serial, tex: gl.createTexture(), p: at.slice(), v: [0, 0, 0], g: slot, s: 0.02, z: [0, 0, 1], x: [1, 0, 0], y: [0, 1, 0], roll: (Math.random() - 0.5) * 1.2, state: 'float', restT: -1, wait: 16, ph: Math.random() * 6, k: 0, hot: 0, far: 0 };
+  crisp(c.tex, o.c); room.cards.push(c);
+  if (room.cards.length > 7){ const i = room.cards.findIndex((x) => x.state === 'float'); if (i >= 0) dropCard(room.cards[i]); }
+  return c;
+}
+function dropCard(c){ gl.deleteTexture(c.tex); c.state = 'gone'; const i = room.cards.indexOf(c); if (i >= 0) room.cards.splice(i, 1); if (hunting === c) hunting = null; for (const id of ['left', 'right']) if (room.hold[id] && room.hold[id].card === c) room.hold[id] = null; }
+/** A free place to hang a ticket, within reach and beside the line of sight, where neither she nor the dock is in the way. */
+function freeSlot(){
+  let best = null, far = -1;
+  for (const [az, up] of [[0.5, -0.1], [-0.5, -0.1], [0.88, -0.14], [-0.88, -0.14], [1.24, -0.12], [-1.24, -0.12], [0, 0.2]]){
+    const a = room.lookAz + az, r = 0.62 * room.m, p = [room.E[0] + Math.sin(a) * r, room.E[1] + up * room.m, room.E[2] - Math.cos(a) * r]; let d = 9; for (const c of room.cards) d = Math.min(d, gap3(c.g || c.p, p) / room.m);
+    if (d > 0.24) return p; if (d > far){ far = d; best = p; }
+  }
+  return best;
+}
+function roomShed(){
+  const g = roomGear(), sk = g.skins[g.skinI]; g.skinI = 1 - g.skinI; sk.life = 0; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, sk.tex); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, NR, 3, gl.RGBA, gl.FLOAT, g.ringA);
+  for (let k = 8; k < NR; k += 14) puff(rings[k].c, 5, 0.5);
+  const o = printOracle(Math.floor(Math.random() * 1e9)); newCard(o, rings[Math.floor(NR * 0.86)].c, freeSlot()); spat++; logged(o);
+  fresh = 1; excite = 1.5; poke(0.95, 1.2); poke(0.12, 0.8); hunger = Math.min(1, hunger + 0.2);
+}
+function roomFeed(){
+  const p = freeSlot(), o = printOracle(Math.floor(Math.random() * 1e9)), c = newCard(o, p, p.slice()); c.wait = 9; spat++; logged(o); hunger = Math.max(hunger, 0.6); releaseLoop(); chaseTail = false; puff(p, 14, 0.5);
+  xr.say('Take it, read it, give it to her mouth', 4);
+}
+function stepCards(dt){
+  const m = room.m, E = room.E;
+  for (let i = room.cards.length - 1; i >= 0; i--){
+    const c = room.cards[i]; c.hot = ease(c.hot, room.aim.card === c && c.state === 'float' ? 1 : 0, dt, 0.06);
+    if (c.state === 'gulp'){
+      c.k += dt / 0.55; const q = Math.min(1, dt * 11); for (let k = 0; k < 3; k++) c.p[k] += (room.mouth[k] - c.p[k]) * q; c.s = Math.max(0.03, 1 - ss(0.15, 1, c.k)); c.roll += dt * 3;
+      if (c.k >= 1){ bulges.push({ s: 0.07, amp: 1, tk: c, done: false }); dropCard(c); room.jawHit = 1; } continue;
+    }
+    c.s = ease(c.s, 1, dt, 0.25);
+    if (c.state === 'float'){
+      const bob = 0.012 * m * Math.sin(T * 1.3 + c.ph); let near = 0;
+      for (let k = 0; k < 3; k++){ const to = c.g[k] + (k === 1 ? bob : 0) - c.p[k]; near += to * to; c.v[k] += (to * 5 - c.v[k] * 3.4) * dt; c.p[k] += c.v[k] * dt; }
+      if (c.restT < 0 && near < 0.02 * m * m) c.restT = T;
+      for (let n = 4; n < NS; n += 2){ const N = nodes[n], d = gap3(N, c.p), need = bodyR(n / (NS - 1)) + 0.1 * m; if (d < need && d > 1e-4) for (let k = 0; k < 3; k++) c.v[k] += (c.p[k] - N[k]) / d * (need - d) * 24 * dt; }       // her body brushes it aside
+      c.roll = ease(c.roll, 0.07 * Math.sin(T * 0.9 + c.ph), dt, 0.5);
+    }
+    // it always shows its words to the eyes, late enough to feel like paper
+    put(a1, E[0] - c.p[0], E[1] - c.p[1], E[2] - c.p[2]); unit(a1); const q = 1 - Math.exp(-dt / (c.state === 'grab' ? 0.07 : 0.3)); for (let k = 0; k < 3; k++) c.z[k] += (a1[k] - c.z[k]) * q; unit(c.z);
+    crossTo(a2, UP, c.z); unit(a2); crossTo(a3, c.z, a2); const co = Math.cos(c.roll), si = Math.sin(c.roll); for (let k = 0; k < 3; k++){ c.x[k] = a2[k] * co + a3[k] * si; c.y[k] = a3[k] * co - a2[k] * si; }
+    c.far = gap3(c.p, E);
+  }
+  for (let i = 1; i < room.cards.length; i++) for (let j = i; j > 0 && room.cards[j].far > room.cards[j - 1].far; j--){ const t = room.cards[j]; room.cards[j] = room.cards[j - 1]; room.cards[j - 1] = t; }      // far ones first
+}
+
+// ---------- hands ----------
+/** What a hand points at or touches: the nearest of ticket, body and door. The answer is one object, used again and again. */
+function aimAt(h, out){
+  const m = room.m, o = h.origin, d = h.dir; out.kind = out.card = null; out.t = 6 * m; out.s = 0;
+  for (const c of room.cards){
+    if (c.state !== 'float') continue; if (gap3(h.tip, c.p) < 0.12 * m){ out.kind = 'card'; out.card = c; out.t = 0.09 * m; return out; }
+    const dn = d[0] * c.z[0] + d[1] * c.z[1] + d[2] * c.z[2]; if (Math.abs(dn) < 0.05) continue;
+    const t = ((c.p[0] - o[0]) * c.z[0] + (c.p[1] - o[1]) * c.z[1] + (c.p[2] - o[2]) * c.z[2]) / dn; if (t < 0 || t > out.t + 0.1 * m) continue;
+    put(a1, o[0] + d[0] * t - c.p[0], o[1] + d[1] * t - c.p[1], o[2] + d[2] * t - c.p[2]);
+    if (Math.abs(dot(a1, c.x)) < (CARD_W / 2 + 0.02) * m && Math.abs(dot(a1, c.y)) < (CARD_H / 2 + 0.02) * m){ out.kind = 'card'; out.card = c; out.t = t; }
+  }
+  for (let k = 4; k < NR; k += 2){
+    const R = rings[k], x = R.c[0] - o[0], y = R.c[1] - o[1], z = R.c[2] - o[2], t = x * d[0] + y * d[1] + z * d[2], r = Math.max(R.r, k < 14 ? 0.2 : 0) + 0.015 * m; if (t < 0) continue;
+    const off = x * x + y * y + z * z - t * t; if (off > r * r) continue; const e = Math.max(0.02 * m, t - Math.sqrt(r * r - off));
+    if (e < out.t){ out.kind = 'body'; out.card = null; out.t = e; out.s = k / (NR - 1); }
+  }
+  if (loop.on && loop.k > 0.9){
+    const dn = dot(d, loop.nrm), t = Math.abs(dn) < 0.05 ? -1 : (dot(loop.c, loop.nrm) - dot(o, loop.nrm)) / dn;
+    if (t > 0 && t < out.t && Math.hypot(o[0] + d[0] * t - loop.c[0], o[1] + d[1] * t - loop.c[1], o[2] + d[2] * t - loop.c[2]) < loop.R - 0.2){ out.kind = 'door'; out.card = null; out.t = t; }
+  }
+  return out;
+}
+const aimed = { kind: null, card: null, s: 0, t: 0 };
+const handDown = (h) => {
+  aimAt(h, aimed); lastTouch = T;
+  if (aimed.kind === 'card'){ const c = aimed.card; c.state = 'grab'; c.hand = h.id; c.t0 = T; room.waits = null; room.offered = false; put(room.still, c.p[0], c.p[1], c.p[2]); if (hunting === c) hunting = null; room.hold[h.id] = { mode: 'card', card: c, t0: T }; xr.buzz(h.id, 0.5, 24); return; }
+  if (aimed.kind === 'door'){ room.hold[h.id] = { mode: 'door', t0: T, turned: 0 }; return; }
+  if (aimed.kind === 'body'){ room.hold[h.id] = { mode: 'body', s: aimed.s, t0: T }; xr.buzz(h.id, 0.4, 20); return; }
+  releaseLoop(); chaseTail = false; hunting = null; room.hold[h.id] = { mode: 'lead', t0: T }; room.lead = h;
+};
+const handUp = (h) => {
+  const q = room.hold[h.id]; room.hold[h.id] = null; if (room.lead === h) room.lead = null; if (!q) return; const m = room.m, held = T - q.t0; lastTouch = T;
+  if (q.mode === 'card'){
+    const c = q.card; if (c.state !== 'grab') return; if (gap3(c.p, room.mouth) < 0.26 * m){ eat(c); return; }
+    // let go of, it hangs where it was, or drifts a little the way it was thrown, but stays within reach
+    c.state = 'float'; c.restT = -1; c.wait = 16; c.g = [0, 1, 2].map((k) => c.p[k] + clamp(h.vel[k] * 0.35, -0.6 * m, 0.6 * m)); put(c.v, h.vel[0] * 0.6, h.vel[1] * 0.6, h.vel[2] * 0.6);
+    const x = c.g[0] - room.E[0], z = c.g[2] - room.E[2], r = Math.hypot(x, z) || 1, k = clamp(r, 0.42 * m, 1.3 * m) / r; c.g[0] = room.E[0] + x * k; c.g[2] = room.E[2] + z * k; c.g[1] = clamp(c.g[1], room.floor + 0.6 * m, room.E[1] + 0.25 * m);
+  } else if (q.mode === 'body'){
+    if (held > 0.45){ roomShed(); xr.buzz(h.id, 0.8, 60); } else { poke(q.s, 1.1); puff(spineAt(q.s), 14, 0.8); if (q.s < 0.1) tongue.next = T; }
+  } else if (q.mode === 'door' && held < 0.4){ for (let k = 0; k < 4; k++) poke(k / 4 + 0.1, 0.9); excite = 1.5; puff(loop.c, 40, 1.4); xr.buzz(h.id, 0.6, 40); }
+};
+function eat(c){ if (c.state === 'gulp') return; c.state = 'gulp'; c.k = 0; if (hunting === c) hunting = null; for (const id of ['left', 'right']) if (room.hold[id] && room.hold[id].card === c){ room.hold[id] = null; xr.buzz(id, 0.7, 50); } poke(0.09, 1.0); excite = 1.5; }
+function stepHands(dt){
+  const m = room.m; let squeezed = 0; room.aim.kind = room.aim.card = null;
+  for (const h of xr.hands){
+    if (!h.on){ room.touch[h.id] = null; continue; }
+    const q = room.hold[h.id], fast = Math.hypot(h.vel[0], h.vel[1], h.vel[2]) / m; h.reach = null;
+    if (!q){ if (!h.gripping && !h.onDock && !(room.aim.kind === 'card')){ aimAt(h, room.aim); if (room.aim.kind) h.reach = room.aim.t; } }
+    else if (q.mode === 'card'){
+      const c = q.card, soon = 1 - Math.exp(-dt / (T - q.t0 < 0.4 ? 0.09 : 0.03));
+      for (let k = 0; k < 3; k++){ const to = h.tip[k] + h.dir[k] * 0.05 * m + (k === 1 ? 0.09 * m : 0); c.v[k] = h.vel[k]; c.p[k] += (to - c.p[k]) * soon; }
+      crossTo(a1, UP, c.z); c.roll = ease(c.roll, clamp(-dot(h.vel, a1) / m * 0.25, -0.35, 0.35), dt, 0.12);
+      if (gap3(c.p, room.mouth) < 0.19 * m && room.offered) eat(c);
+    } else if (q.mode === 'body' && T - q.t0 > 0.15){ const v = Math.min(1, (T - q.t0) / 1.2); squeezed = Math.max(squeezed, v); if (v > 0.25){ if (Math.random() < dt * 8){ poke(Math.random() * 0.9 + 0.1, 0.25 + v * 0.4); xr.buzz(h.id, 0.15 + v * 0.4, 18); } } }
+    else if (q.mode === 'door'){ crossTo(a1, UP, loop.nrm); loop.spin -= dot(h.vel, a1) * dt * 0.8; }
+    else if (q.mode === 'lead') h.reach = 0.42 * m;
+    if (q) lastTouch = T;
+    // the tip of a wand or a finger is a thing in the room: her body gives way to it, and she feels it
+    if (h.gripping || h.onDock || (q && q.mode === 'card')){ room.touch[h.id] = null; if (h.id === 'left') room.sideL = undefined; else room.sideR = undefined; continue; }       // a finger on the dock works the dock, not her
+    const rad = 0.03 * m; let deep = 0, at = -1;
+    for (let i = 1; i < NS; i++){
+      const N = nodes[i], s = i / (NS - 1), d = gap3(N, h.tip), need = (i < 6 ? 0.2 : bodyR(s)) + rad; if (d >= need || d < 1e-5) continue;
+      if (need - d > deep){ deep = need - d; at = s; } if (!loop.on) for (let k = 0; k < 3; k++) N[k] += (N[k] - h.tip[k]) / d * (need - d) * 0.6;
+    }
+    const was = room.touch[h.id];
+    if (at < 0){ if (was && T - was.t > 0.12) room.touch[h.id] = null; }
+    else if (!was){
+      room.touch[h.id] = { t: T, last: T }; lastTouch = T; poke(at, 0.55 + Math.min(fast, 2) * 0.4); puff(h.tip, 5, 0.5); xr.buzz(h.id, 0.35 + Math.min(fast * 0.3, 0.5), 30);
+      if (at < 0.1){ tongue.next = T; happy = Math.max(happy, 0.9); }                                    // a hand on her head she likes
+      else if (fast > 0.5){ room.clench = Math.min(1, 0.4 + fast * 0.3); for (let k = 0; k < 3; k++) headV[k] += (nodes[0][k] - h.tip[k]) * 0.8; }     // a slap makes her draw together
+    } else { was.t = T; lastTouch = T; if (fast > 0.18 && T - was.last > 0.11){ was.last = T; poke(at, 0.35 + Math.min(fast, 1.5) * 0.3); if (Math.random() < 0.6) puff(h.tip, 2, 0.35); xr.buzz(h.id, 0.12 + Math.min(fast * 0.15, 0.25), 14); } }
+    if (loop.on && loop.k > 0.9){     // an arm through the door
+      put(a1, h.tip[0] - loop.c[0], h.tip[1] - loop.c[1], h.tip[2] - loop.c[2]); const side = dot(a1, loop.nrm), l = len(a1), was2 = h.id === 'left' ? room.sideL : room.sideR;
+      if (was2 !== undefined && side * was2 < 0 && l < loop.R - 0.15 && Math.abs(side) < 0.3 * m){ for (let k = 0; k < 4; k++) poke(k / 4 + 0.1, 1.0); excite = 1.5; puff(h.tip, 26, 0.9); xr.buzz(h.id, 0.9, 70); }
+      if (h.id === 'left') room.sideL = side; else room.sideR = side;
+    }
+  }
+  room.clench = Math.max(0, room.clench - dt * 1.1); squeeze = Math.max(squeezed, room.clench);
+}
+
+// ---------- swimming ----------
+function nextGoal(){
+  const g = room.goal; g.t = T; g.stay = 0;
+  if (room.lap > 0){ room.lap--; g.kind = 'lap'; g.az += room.side * 1.05; g.r = 1.3 + 0.15 * Math.random(); g.y = -0.5 + Math.random() * 0.45; return; }
+  room.turns++;
+  if (room.turns % 4 === 1){ g.kind = 'look'; g.az = room.lookAz + room.side * 0.12; g.r = 0.98; g.y = -0.13; g.stay = 4.5; return; }       // she comes and looks
+  if (room.turns % 8 === 6){ room.lap = 6; room.side = Math.random() < 0.5 ? -1 : 1; g.az = room.lookAz; }                                    // once all the way round
+  else { room.side = -room.side; g.az = room.lookAz + room.side * (0.45 + Math.random() * 0.55); }
+  g.kind = 'swim'; g.r = 1.05 + Math.random() * 0.5; g.y = -0.62 + Math.random() * 0.62;
+}
+/** The head goes to a place, never straight through whoever is in the middle: round them on a circle, and in or out along the way. */
+function headTo(x, y, z, spd, dt){
+  const m = room.m, E = room.E, H0 = nodes[0], hx = H0[0] - E[0], hz = H0[2] - E[2], hr = Math.hypot(hx, hz) || 1e-3, ha = Math.atan2(hx, -hz), tx = x - E[0], tz = z - E[2], tr = Math.max(0.52 * m, Math.hypot(tx, tz)), da = wrapA(Math.atan2(tx, -tz) - ha);
+  const si = Math.sin(ha), co = Math.cos(ha), arc = da * (hr + tr) / 2, out = tr - hr; put(a1, co * arc + si * out, y - H0[1], si * arc - co * out);
+  const dist = len(a1), k = 1 / (dist || 1); put(a1, a1[0] * k, a1[1] * k, a1[2] * k); crossTo(a2, a1, UP); if (len(a2) < 0.2) put(a2, 1, 0, 0); else unit(a2);
+  spd *= K.speed * (reduceMotion ? 0.5 : 1) * Math.sqrt(0.44 * m); slPh += dt * (2.0 + len(headV) * 2.2);
+  const wig = Math.sin(slPh) * K.slither * 0.75, go = spd * Math.min(1, dist / (0.3 * m)), sway = wig * go * 0.8 + wig * 0.22, q = Math.min(1, dt * 4);
+  for (let i = 0; i < 3; i++) headV[i] += (a1[i] * go + a2[i] * sway - headV[i]) * q;
+  // a neck is not a hinge: she may swim ahead or aside, but not back into her own throat. So she turns in a bow
+  const V = headV, N = nodes[9], v = len(V); unit(put(a1, H0[0] - N[0], H0[1] - N[1], H0[2] - N[2])); const f = dot(V, a1), least = v * 0.6;
+  if (f < least){
+    for (let i = 0; i < 3; i++) a2[i] = V[i] - a1[i] * f; let l = len(a2); if (l < v * 0.3){ put(a2, a1[2] * room.side, 0.15, -a1[0] * room.side); l = len(a2); }
+    for (let i = 0; i < 3; i++) V[i] = a1[i] * least + a2[i] / l * v * 0.8;
+  }
+  for (let i = 0; i < 3; i++) H0[i] += V[i] * dt;
+  H0[1] = clamp(H0[1], room.floor + 0.3 * m, E[1] + 0.55 * m); return dist;
+}
+/** Nobody gets a serpent through the face, nor through the chest: every joint stays outside. */
+function keepOff(){
+  const m = room.m, E = room.E;
+  for (let i = 0; i < NS; i++){
+    const N = nodes[i], need = i < 5 ? 0.5 * m : 0.32 * m + bodyR(i / (NS - 1)), x = N[0] - E[0], y = Math.max(0, N[1] - E[1]), z = N[2] - E[2], d = Math.hypot(x, y, z); if (d >= need) continue;
+    const h = Math.hypot(x, z), goal = Math.sqrt(Math.max(0, need * need - y * y)); if (h < 1e-3) N[2] -= goal; else { N[0] = E[0] + x / h * goal; N[2] = E[2] + z / h * goal; }
+  }
+}
+function chain(ds){ for (let i = 1; i < NS; i++){ const A = nodes[i - 1], N = nodes[i], x = N[0] - A[0], y = N[1] - A[1], z = N[2] - A[2], l = Math.hypot(x, y, z); if (l > ds){ const k = ds / l; N[0] = A[0] + x * k; N[1] = A[1] + y * k; N[2] = A[2] + z * k; } } }
+/** She is as thick as an arm, so she bends in bows, not in creases: what is tighter than that is eased open a little every step. */
+function unkink(){
+  for (let i = 3; i < NS - 3; i++){
+    const N = nodes[i], A = nodes[i - 3], C = nodes[i + 3], x = (A[0] + C[0]) / 2 - N[0], y = (A[1] + C[1]) / 2 - N[1], z = (A[2] + C[2]) / 2 - N[2], d = Math.hypot(x, y, z), most = 0.062 * (1 - 0.4 * i / NS); if (d <= most) continue;
+    const k = (d - most) / d * 0.35; N[0] += x * k; N[1] += y * k; N[2] += z * k;
+  }
+}
+function roomLoop(){
+  const m = room.m, E = room.E; loop.on = true; loop.k = 0; loop.t0 = T; loop.R = LEN / TAU; room.az0 = room.lookAz; put(room.c0, E[0], E[1], E[2]);
+  put(loop.c, E[0] + Math.sin(room.az0) * 0.82 * m, Math.max(E[1] - 0.1 * m, room.floor + 0.62 * m), E[2] - Math.cos(room.az0) * 0.82 * m); doorAxes();
+  let last = 0; for (let i = 0; i < NS; i++){ const x = nodes[i][0] - E[0], z = nodes[i][2] - E[2], a = wrapA(Math.atan2(x, -z) - room.az0); last = i ? last + wrapA(a - last) : a; room.fromA[i] = last; room.fromR[i] = Math.hypot(x, z); room.fromY[i] = nodes[i][1]; }
+  put(a1, nodes[0][0] - loop.c[0], nodes[0][1] - loop.c[1], nodes[0][2] - loop.c[2]); loop.spin = Math.atan2(dot(a1, loop.e2), dot(a1, loop.e1)); room.sideL = room.sideR = undefined;
+  chaseTail = false; hunting = null; excite = 1.5; poke(0.5, 1.2); $('bLoop').setAttribute('aria-pressed', 'true');
+}
+function doorAxes(){      // the door looks at its visitor, and sways a little
+  const E = room.E, x = E[0] - loop.c[0], z = E[2] - loop.c[2], h = Math.hypot(x, z) || 1; put(loop.nrm, x / h + 0.16 * Math.sin(T * 0.23) * z / h, 0.12 + 0.08 * Math.sin(T * 0.31), z / h - 0.16 * Math.sin(T * 0.23) * x / h); unit(loop.nrm); crossTo(loop.e1, UP, loop.nrm); unit(loop.e1); crossTo(loop.e2, loop.nrm, loop.e1);
+}
+function ringStep(dt){     // she winds herself into the ring from the head on, round her visitor and not across
+  loop.k = Math.min(1, loop.k + dt / 2.4); doorAxes(); loop.spin += dt * (0.35 + excite * 0.6) * K.speed; const E = room.c0;
+  for (let i = 0; i < NS; i++){
+    const f = i / (NS - 1), e = ss(0, 1, loop.k * 1.5 - f * 0.5), a = loop.spin - f * TAU * 1.008, wob = 0.012 * Math.sin(a * 5 + T * 2), c = Math.cos(a) * (loop.R + wob), s = Math.sin(a) * (loop.R + wob), N = nodes[i];
+    put(a1, loop.c[0] + loop.e1[0] * c + loop.e2[0] * s, loop.c[1] + loop.e1[1] * c + loop.e2[1] * s, loop.c[2] + loop.e1[2] * c + loop.e2[2] * s); if (e >= 1){ put(N, a1[0], a1[1], a1[2]); continue; }
+    const x = a1[0] - E[0], z = a1[2] - E[2], ta = wrapA(Math.atan2(x, -z) - room.az0), az = room.az0 + room.fromA[i] + (ta - room.fromA[i]) * e, r = room.fromR[i] + (Math.hypot(x, z) - room.fromR[i]) * e; put(N, E[0] + Math.sin(az) * r, room.fromY[i] + (a1[1] - room.fromY[i]) * e, E[2] - Math.cos(az) * r);
+  }
+  if (T - loop.t0 > 45 && !room.hold.left && !room.hold.right) releaseLoop();
+}
+function roomMove(dt){
+  const m = room.m = 1 / xr.world.scale, E = put(room.E, xr.head.pos[0], xr.head.pos[1], xr.head.pos[2]), D = xr.head.dir;
+  xr.world.toToy(put(a1, 0, 0, 0), a2); room.floor = a2[1]; if (Math.abs(D[1]) < 0.9){ const az = Math.atan2(D[0], -D[2]); room.lookAz = room.fresh ? az : room.lookAz + wrapA(az - room.lookAz) * (1 - Math.exp(-dt / 0.35)); }
+  put(room.light, E[0] - Math.cos(room.lookAz) * 0.55 * m, E[1] + 1.0 * m, E[2] - Math.sin(room.lookAz) * 0.55 * m);
+  if (room.fresh){      // she comes in from the right, already swimming
+    room.fresh = false; for (let i = 0; i < NS; i++){ const a = room.lookAz + 0.75 + i * 0.027, r = 1.45 * m; put(nodes[i], E[0] + Math.sin(a) * r, E[1] - (0.3 + 0.1 * Math.sin(i * 0.2)) * m, E[2] - Math.cos(a) * r); }
+    put(headV, 0, 0, 0); room.turns = 0; room.side = 1; nextGoal(); put(room.look, E[0], E[1], E[2]); lastTouch = T;
+    room.motes = Array.from({ length: MOTES }, () => { const a = Math.random() * TAU, r = (0.9 + Math.random() * 2.2) * m; return { p: [E[0] + Math.sin(a) * r, room.floor + (0.3 + Math.random() * 2) * m, E[2] - Math.cos(a) * r], ph: Math.random() * 9, c: Math.floor(Math.random() * 3) }; });
+    for (const c of room.cards){ c.g = freeSlot(); c.p = c.g.slice(); }
+  }
+  stepHands(dt);
+  if (loop.on) ringStep(dt);
+  else {
+    const g = room.goal, H0 = nodes[0], asks = room.hold.left && room.hold.left.mode === 'card' ? room.hold.left.card : room.hold.right && room.hold.right.mode === 'card' ? room.hold.right.card : null;
+    if (!hunting && !room.lead && !asks && !bulges.length) for (const c of room.cards) if (c.state === 'float' && c.restT > 0 && T - c.restT > c.wait && hunger > 0.4){ hunting = c; break; }
+    if (hunting && hunting.state !== 'float') hunting = null;
+    if (!room.lead && !hunting && !asks && T - lastTouch > 45 && !bulges.length && !chaseTail){ chaseTail = true; room.chaseT = T; }
+    if (room.lead){ const h = room.lead; headTo(h.tip[0] + h.dir[0] * 0.42 * m, h.tip[1] + h.dir[1] * 0.42 * m, h.tip[2] + h.dir[2] * 0.42 * m, 3.4, dt); }
+    else if (asks){      // she waits beside the ticket, away from the hand, and lets it be read. Held out to her, she stretches for it
+      const c = asks, off = gap3(c.p, room.mouth) / m, S = room.still; let to = 0; for (let k = 0; k < 3; k++){ to += (c.p[k] - S[k]) * (room.mouth[k] - c.p[k]) / (off * m || 1); S[k] = ease(S[k], c.p[k], dt, 0.8); }
+      if (room.waits === c && off < 0.5 && to > 0.05 * m) room.offered = true; else if (off > 0.55) room.offered = false;       // it was the hand that moved it to her mouth, not she who happened by
+      if (room.offered) headTo(c.p[0], c.p[1], c.p[2], 1.6, dt);
+      else {
+        if (room.waits !== c || gap3(c.p, room.spot) > 0.65 * m){      // once she has a place she keeps it, else she would back away from every offer
+          const x = c.p[0] - E[0], z = c.p[2] - E[2], h = Math.hypot(x, z) || 1, back = 0.24 * m, by = (c.hand === 'left' ? 0.36 : -0.36) * m; put(room.spot, c.p[0] + x / h * back - z / h * by, c.p[1] + 0.04 * m, c.p[2] + z / h * back + x / h * by);
+        }
+        const d = headTo(room.spot[0], room.spot[1], room.spot[2], 2.0, dt); if (d < 0.2 * m || (d < 0.5 * m && T - c.t0 > 4)) room.waits = c;
+      }
+      if (off < 0.6) tongue.next = Math.min(tongue.next, T + 0.2);
+    } else if (hunting){ headTo(hunting.p[0], hunting.p[1], hunting.p[2], 2.2, dt); if (gap3(hunting.p, room.mouth) < 0.2 * m) eat(hunting); }
+    else if (chaseTail){ const t = nodes[NS - 1]; headTo(t[0], t[1], t[2], 2.0, dt); if (gap3(H0, t) < 0.42 || T - room.chaseT > 11) formLoop(); }
+    else {
+      const r = g.r * m * (1 + 0.5 * Math.max(0, xr.world.scale / 0.44 - 1)), d = headTo(E[0] + Math.sin(g.az) * r, Math.max(E[1] + g.y * m, room.floor + 0.55 * m), E[2] - Math.cos(g.az) * r, g.kind === 'lap' ? 2.1 : 1.45, dt);
+      if (g.stay){ if (d < 0.35 * m && (g.stay -= dt) <= 0) nextGoal(); else if (T - g.t > 14) nextGoal(); } else if (d < 0.42 * m || T - g.t > 9) nextGoal();
+    }
+    if (!loop.on){ unkink(); keepOff(); chain(DS * (1 - 0.22 * squeeze)); }
+  }
+  keepOff();
+  if (loop.on && T - loop.t0 > 3) lastTouch = Math.max(lastTouch, T - 20);
+}
+/** The rings of the body, as three rows of a texture: the chip hangs the skin on them. The same turning along the spine as buildTube(). */
+function roomRings(){
+  const A = RG.ringA, W = NR * 4;
+  for (let k = 0; k < NR; k++){
+    const x = k / (NR - 1) * (NS - 1), i = Math.min(NS - 2, Math.floor(x)), t = x - i, t2 = t * t, t3 = t2 * t, p0 = nodes[Math.max(0, i - 1)], p1 = nodes[i], p2 = nodes[i + 1], p3 = nodes[Math.min(NS - 1, i + 2)], c = rings[k].c;
+    for (let q = 0; q < 3; q++) c[q] = 0.5 * (2 * p1[q] + (p2[q] - p0[q]) * t + (2 * p0[q] - 5 * p1[q] + 4 * p2[q] - p3[q]) * t2 + (3 * p1[q] - p0[q] - 3 * p2[q] + p3[q]) * t3);
+  }
+  put(a4, 0, 1, 0);
+  for (let k = 0; k < NR; k++){
+    const R = rings[k], a = rings[Math.max(0, k - 1)].c, b = rings[Math.min(NR - 1, k + 1)].c, t = unit(put(R.t, b[0] - a[0], b[1] - a[1], b[2] - a[2])), n = dot(a4, t), w = ss(0.97, 0.75, Math.abs(t[1])) * 0.25, u = R.u;
+    unit(put(a1, a4[0] - t[0] * n, a4[1] - t[1] * n, a4[2] - t[2] * n)); unit(put(a2, -t[0] * t[1], 1 - t[1] * t[1], -t[2] * t[1])); for (let q = 0; q < 3; q++) u[q] = a1[q] + (a2[q] - a1[q]) * w; unit(u); put(a4, u[0], u[1], u[2]);
+    crossTo(R.sd, t, u); const s = k / (NR - 1), o = k * 4; R.r = roomR(s);
+    A[o] = R.c[0]; A[o + 1] = R.c[1]; A[o + 2] = R.c[2]; A[o + 3] = R.r; A[W + o] = u[0]; A[W + o + 1] = u[1]; A[W + o + 2] = u[2]; A[W + o + 3] = s; A[2 * W + o] = R.sd[0]; A[2 * W + o + 1] = R.sd[1]; A[2 * W + o + 2] = R.sd[2];
+  }
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, RG.rings); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, NR, 3, gl.RGBA, gl.FLOAT, A);
+}
+/** Where the head is, how it is turned, what the eyes rest on, how far the mouth is open. */
+function poseHead(dt){
+  const m = room.m, E = room.E, R = rings[Math.round(S0 * (NR - 1))], N = nodes[0], F = room.F, U = room.U, X = room.X, P = put(room.P, R.c[0], R.c[1], R.c[2]);
+  let food = hunting, near = 9; for (const c of room.cards) if (c.state === 'grab' || c.state === 'gulp') food = c; if (food) near = gap3(food.p, room.mouth) / m;
+  const L = food && (near < 0.9 || food.state === 'gulp') && Math.sin(T * 0.9) > -0.6 ? food.p : E, q = 1 - Math.exp(-dt / 0.09); for (let k = 0; k < 3; k++) room.look[k] += (L[k] - room.look[k]) * q;
+  // she swims where her neck points, but turns her face to whom she looks at when she has time for it
+  unit(put(a1, N[0] - P[0], N[1] - P[1], N[2] - P[2])); for (let i = 0; i < 3; i++) a1[i] -= R.t[i] * 0.7; unit(a1); unit(put(a2, room.look[0] - P[0], room.look[1] - P[1], room.look[2] - P[2]));
+  const slow = 1 - ss(0.5, 1.6, len(headV)), ahead = dot(a1, a2), k = loop.on ? 0 : (food ? 0.5 : 0.22 + 0.4 * slow) * ss(-0.75, 0.1, ahead), e = 1 - Math.exp(-dt / 0.13);
+  for (let i = 0; i < 3; i++) a3[i] = a1[i] + (a2[i] - a1[i]) * k; unit(a3); if (room.newHead){ room.newHead = false; put(F, a3[0], a3[1], a3[2]); } for (let i = 0; i < 3; i++) F[i] += (a3[i] - F[i]) * (loop.on ? 1 : e); unit(F);
+  for (let i = 0; i < 3; i++) U[i] = R.u[i] * 0.5 + (i === 1 ? 0.5 : 0); const d = dot(U, F); for (let i = 0; i < 3; i++) U[i] -= F[i] * d; unit(U); crossTo(X, U, F);
+  for (let i = 0; i < 3; i++) room.mouth[i] = P[i] + F[i] * HL * 0.88 - U[i] * 0.04;
+  for (let j = 0; j < 2; j++){     // both eyes on it, as far as each can turn
+    const sd = j ? 1 : -1, G = room.gaze[j]; for (let i = 0; i < 3; i++) a4[i] = room.look[i] - P[i] - X[i] * EYE[0] * sd - U[i] * EYE[1] - F[i] * EYE[2];
+    unit(put(a1, dot(a4, X), dot(a4, U), dot(a4, F))); unit(put(a2, 0.74 * sd, 0.26, 0.62)); const c = dot(a1, a2);
+    if (c < 0.62){ for (let i = 0; i < 3; i++) a3[i] = a1[i] - a2[i] * c; unit(a3); for (let i = 0; i < 3; i++) a1[i] = a2[i] * 0.62 + a3[i] * 0.785; } for (let i = 0; i < 3; i++) G[i] += (a1[i] - G[i]) * q; unit(G);
+  }
+  const wide = food && food.state === 'gulp' ? 0.72 : loop.on ? 0.2 * ss(0.7, 1, loop.k) : food ? 0.4 * (1 - ss(0.2, 0.55, near)) : tongue.flick > 0 ? 0.035 : 0; room.jaw = ease(room.jaw, wide, dt, wide > room.jaw ? 0.07 : 0.12);
+}
+function stepDust(dt){
+  const m = room.m, A = RG.dustA; let n = 0;
+  const point = (p, s, c, a, ch) => { const o = n * 9; A[o] = p[0]; A[o + 1] = p[1]; A[o + 2] = p[2]; A[o + 3] = s; A[o + 4] = c[0]; A[o + 5] = c[1]; A[o + 6] = c[2]; A[o + 7] = a; A[o + 8] = ch; n++; };
+  const drag = Math.exp(-1.8 * dt); for (const d of room.dust){ if (d.life >= d.max) continue; d.life += dt; for (let k = 0; k < 3; k++){ d.v[k] *= drag; d.p[k] += d.v[k] * dt; } d.v[1] -= 0.12 * m * dt; const f = d.life / d.max; point(d.p, d.s * m, d.col, Math.min(1, f * 12) * (1 - f), d.ch); }
+  if (xr.level > 0 && room.cols && room.cols[species]) for (const o of room.motes){ put(a1, o.p[0] + Math.sin(T * 0.17 + o.ph) * 0.12 * m, o.p[1] + Math.sin(T * 0.23 + o.ph * 2) * 0.1 * m, o.p[2] + Math.cos(T * 0.13 + o.ph) * 0.12 * m); point(a1, 0.011 * m, room.cols[species][o.c], 0.4 + 0.3 * Math.sin(T * 0.8 + o.ph * 3), 0); }
+  RG.dustN = n; if (n){ gl.bindBuffer(gl.ARRAY_BUFFER, RG.dust.buf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, A, 0, n * 9); }
+  for (const s of RG.skins) s.life += dt;
+}
+function roomThings(dt){ stepBulges(dt); stepCards(dt); }
+function roomBuild(dt){ roomRings(); poseHead(dt); stepDust(dt); }
+
+/** The whole room for one eye. What is solid comes first, so the void behind it is only painted where it can be seen. */
+function roomScene(view){
+  const g = RG, cols = colours(), lv = xr.level, B = g.basis; for (let i = 0; i < 3; i++){ B[i] = room.X[i]; B[3 + i] = room.U[i]; B[6 + i] = room.F[i]; }
+  const draw = (sh2) => { gl.bindVertexArray(sh2.vao); gl.drawElements(gl.TRIANGLES, sh2.n, gl.UNSIGNED_SHORT, 0); };
+  gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LESS); gl.depthMask(true); gl.colorMask(true, true, true, true); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  bodyUniforms(g.tubeP, view, room.light, cols); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, g.rings); gl.uniform1i(g.tubeP.u('uRings'), 1); gl.uniform1f(g.tubeP.u('uPeel'), 0); draw(g.tube);
+  bodyUniforms(g.headP, view, room.light, cols); gl.uniform3fv(g.headP.u('uC'), room.P); gl.uniformMatrix3fv(g.headP.u('uB'), false, B); gl.uniform1f(g.headP.u('uJaw'), room.jaw); draw(g.head);
+  const Y = g.eyeP; gl.useProgram(Y.p); gl.uniformMatrix4fv(Y.u('uVP'), false, view.vp); gl.uniform3fv(Y.u('uCamPos'), view.eye); gl.uniform3fv(Y.u('uLight'), room.light); gl.uniform3fv(Y.u('uColC'), cols.uColC); gl.uniformMatrix3fv(Y.u('uB'), false, B); gl.uniform1f(Y.u('uR'), EYE_R); gl.uniform1f(Y.u('uSlit'), 0.15 + 0.13 * (loop.on ? 0 : excite * 0.7));
+  for (let j = 0; j < 2; j++){ const sd = j ? 1 : -1; for (let i = 0; i < 3; i++) a1[i] = room.P[i] + room.X[i] * EYE[0] * sd + room.U[i] * EYE[1] + room.F[i] * EYE[2]; gl.uniform3fv(Y.u('uC'), a1); gl.uniform3fv(Y.u('uGaze'), room.gaze[j]); draw(g.eye); }
+  if (tongue.flick > 0){ const Q = g.tongueP; gl.useProgram(Q.p); gl.uniformMatrix4fv(Q.u('uVP'), false, view.vp); gl.uniform3fv(Q.u('uC'), room.P); gl.uniformMatrix3fv(Q.u('uB'), false, B); gl.uniform1f(Q.u('uTime'), T); gl.uniform1f(Q.u('uOut'), 0.1 + 0.3 * Math.pow(Math.sin(Math.PI * clamp(tongue.flick, 0, 1)), 0.6)); draw(g.tongue); }
+  if (!view.passthrough){
+    const Q = g.skyP, S = SPECIES[species]; gl.depthFunc(gl.LEQUAL); gl.depthMask(false); gl.useProgram(Q.p); gl.uniform4f(Q.u('uTan'), view.tan[0], view.tan[1], view.tan[2], view.tan[3]); gl.uniform3fv(Q.u('uCamPos'), view.eye); gl.uniform3fv(Q.u('uR'), view.R); gl.uniform3fv(Q.u('uU'), view.U); gl.uniform3fv(Q.u('uF'), view.F);
+    gl.uniform3fv(Q.u('uColA'), cols.uColA); gl.uniform3fv(Q.u('uColB'), cols.uColB); gl.uniform3fv(Q.u('uBg0'), cols.bg0); gl.uniform3fv(Q.u('uBg1'), cols.bg1); gl.uniform3fv(Q.u('uSnake'), nodes[NS >> 1]); gl.uniform1f(Q.u('uTime'), T); gl.uniform1f(Q.u('uGlow'), glow); gl.uniform1f(Q.u('uFloor'), room.floor); gl.uniform1i(Q.u('uRich'), lv > 1 ? 4 : lv ? 2 : 0);
+    gl.bindVertexArray(g.tri.vao); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.depthFunc(gl.LESS); gl.depthMask(true);
+  }
+  gl.enable(gl.BLEND);
+  const open = loop.on ? ss(0.62, 1, loop.k) : 0; if (open > 0.02){     // every mirror costs the same for every pixel, so whoever leans in, and has the door all over the eye, gets fewer of them
+    const off = ss(0.4, 1.2, gap3(room.E, loop.c) / room.m), few = lv > 1 ? 4 : lv ? 3 : 2, most = lv > 1 ? 10 : lv ? 7 : 5;
+    doorUniforms(g.portP, view, cols, (loop.R - 0.15) * open, open); gl.uniform1f(g.portP.u('uDeep'), few + (most - few) * off); gl.bindVertexArray(g.disc.vao); gl.drawArrays(gl.TRIANGLES, 0, DISC.length / 2);
+  }
+  gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+  if (room.cards.length){
+    const Q = g.cardP; gl.useProgram(Q.p); gl.uniformMatrix4fv(Q.u('uVP'), false, view.vp); gl.uniform3fv(Q.u('uCamPos'), view.eye); gl.uniform3fv(Q.u('uLight'), room.light); gl.uniform1f(Q.u('uTime'), T); gl.activeTexture(gl.TEXTURE0); gl.uniform1i(Q.u('uTicket'), 0);
+    for (const c of room.cards){ const w = CARD_W * room.m * c.s, h = CARD_H * room.m * c.s; gl.uniform3fv(Q.u('uC'), c.p); gl.uniform3f(Q.u('uX'), c.x[0] * w, c.x[1] * w, c.x[2] * w); gl.uniform3f(Q.u('uY'), c.y[0] * h, c.y[1] * h, c.y[2] * h); gl.uniform3fv(Q.u('uZ'), c.z); gl.uniform1f(Q.u('uBend'), 0.07 + 0.03 * Math.sin(T * 1.1 + c.ph)); gl.uniform1f(Q.u('uHot'), c.hot); gl.bindTexture(gl.TEXTURE_2D, c.tex); draw(g.card); }
+  }
+  gl.depthMask(false);
+  for (const s of g.skins) if (s.life < 2.8){ const Q = g.skinP; gl.useProgram(Q.p); gl.uniformMatrix4fv(Q.u('uVP'), false, view.vp); gl.uniform3fv(Q.u('uCamPos'), view.eye); gl.uniform3fv(Q.u('uColC'), cols.uColC); gl.uniform1f(Q.u('uPeel'), s.life / 2.8); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, s.tex); gl.uniform1i(Q.u('uRings'), 1); draw(g.skin); }
+  if (g.dustN){ const Q = g.dustP; gl.useProgram(Q.p); gl.uniformMatrix4fv(Q.u('uVP'), false, view.vp); gl.uniform3fv(Q.u('uCamPos'), view.eye); gl.uniform1f(Q.u('uPx'), view.px); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, g.glyphs); gl.uniform1i(Q.u('uText'), 0); gl.bindVertexArray(g.dust.vao); gl.drawArrays(gl.POINTS, 0, g.dustN); }
+  gl.depthMask(true); gl.disable(gl.BLEND); gl.bindVertexArray(null);
+}
+
+const nextSpecies = () => { const all = Object.keys(SPECIES); species = all[(all.indexOf(species) + 1) % all.length]; renderSpecies(); poke(0.05, 1.2); fresh = 1; puff(rings[90].c, 0); puff(rings[60].c, 24, 0.8); };
+const xr = !window.GooXR ? { active: false } : GooXR.create({
+  gl, canvas: cv, tick: step, draw: scene, ar: true, minScale: 0.45, maxScale: 2.2,
+  // the middle of her world is the visitor: 0.44 m to one of her units, so she is two and a half metres long
+  home: { center: [0, 0, 0], radius: 2, size: 1.76, height: 1.25, ahead: 0, yaw: 0 },
+  title: () => 'Rainbow Serpent · ' + mood.toLowerCase(),
+  hint: () => { for (const id of ['left', 'right']) if (room.hold[id] && room.hold[id].mode === 'card') return 'Give it to her mouth, or let go and it hangs in the air'; return loop.on ? 'The door is open: put an arm through' : xr.hands.some((h) => h.on && h.kind === 'hand') ? 'Hold a pinch in the air: she follows. Hold it on her: she sheds' : 'Hold the trigger in the air: she follows. Hold it on her: she sheds'; },
+  menu: () => [{ id: 'feed', label: 'Feed', press: roomFeed }, { id: 'shed', label: 'Shed', press: roomShed }, { id: 'form', label: species, press: nextSpecies }, { id: 'loop', label: 'Ouroboros', on: loop.on, press: () => { if (loop.on) releaseLoop(); else formLoop(); lastTouch = T; } }],
+  trigger: { down: handDown, up: handUp }, buttons: { a: roomFeed, x: roomShed },
+  onStart: () => {
+    if (ptr && ptr.tk) ptr.tk.state = 'float'; ptr = null; squeeze = 0; hunting = null; chaseTail = false; releaseLoop(); roomGear(); glyphSheet(); puff([0, 0, 0], 0);
+    room.kept = nodes.map((n) => n.slice()); room.R0 = loop.R; room.fresh = room.newHead = true; room.lead = room.hold.left = room.hold.right = null; room.lap = room.clench = 0; for (const d of room.dust) d.life = d.max = 1; for (const s of RG.skins) s.life = 9;
+    const mine = tickets.filter((t) => t.state !== 'gulp'); tickets = []; newest = null; for (const t of mine) newCard(t, [0, 0, 0], [0, 0, 0]);
+    xr.say('She swims round you, and follows a hand that calls her', 5);
+  },
+  onEnd: () => {       // back to the tank: she lies where she lay, and the tickets come along
+    releaseLoop(); chaseTail = false; hunting = null; squeeze = 0; loop.R = room.R0; put(headV, 0, 0, 0); lastTouch = T; room.kept.forEach((n, i) => { nodes[i] = n; }); dust.length = ghosts.length = 0;
+    resize(); const w = Math.min(W * 0.2, 120), all = room.cards.filter((c) => c.state !== 'gulp'); all.forEach((c, i) => tickets.push({ c: c.c, sh: tint(c.c, 'rgba(0,0,0,0.35)'), text: c.text, serial: c.serial, x: W * (i + 1) / (all.length + 1), y: H * 0.3, w, h: w * 1.5, s: 0.4, a: 0, vx: 0, vy: 0, va: 0, state: 'float', ph: c.ph, restT: 0 }));
+    newest = tickets[tickets.length - 1] || null; while (room.cards.length) dropCard(room.cards[0]);
+    setTimeout(() => { if (fx.previousElementSibling !== cv) tank.insertBefore(cv, fx); }, 0);       // an emulated headset borrows the canvas and lays it back on top of the painted one
+  }
+});
+
 resize(); camBasis(); renderSpecies(); buildText(backText);
 if (document.fonts && document.fonts.load) document.fonts.load('700 46px "JetBrains Mono"').then(() => { buildText(backText); textCache.clear(); }).catch(() => {});
 setTimeout(() => poke(0.05, 1.0), 500);
-if (location.search.includes('test')) window.__snake = { poke: (s) => poke(s ?? 0.4, 1.2), shed, feedNewest, loop: formLoop, release: releaseLoop, setMode, species: (n) => { species = n; renderSpecies(); }, squeeze: (v) => { squeeze = v; }, lead: (x, y) => { ptr = { mode: 'lead', last: { x, y }, start: { x, y }, t0: T, moved: true }; }, unlead: () => { ptr = null; }, state: () => ({ mood, fed, spat, tickets: tickets.map((t) => t.state), bulges: bulges.map((b) => +b.s.toFixed(2)), loop: loop.on, head: nodes[0].map((v) => +v.toFixed(2)) }) };
+if (location.search.includes('test')) window.__snake = { xr, room, nodes, rings, loop3: loop, hungry: (v) => { hunger = v; }, idle: () => { lastTouch = -99; }, poke: (s) => poke(s ?? 0.4, 1.2), shed, feedNewest, loop: formLoop, release: releaseLoop, setMode, species: (n) => { species = n; renderSpecies(); }, squeeze: (v) => { squeeze = v; }, lead: (x, y) => { ptr = { mode: 'lead', last: { x, y }, start: { x, y }, t0: T, moved: true }; }, unlead: () => { ptr = null; }, state: () => ({ mood, fed, spat, tickets: tickets.map((t) => t.state), bulges: bulges.map((b) => +b.s.toFixed(2)), loop: loop.on, head: nodes[0].map((v) => +v.toFixed(2)) }) };
 requestAnimationFrame(frame);
 })();
 </script>

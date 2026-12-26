@@ -9,6 +9,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;700&family=JetBrains+Mono:wght@400;700&family=Silkscreen&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/gooae/shell/gooae-shell.css">
 <script src="/gooae/shell/gooae-shell.js" data-toy="sunpuff-hydra" data-dev="#devBtn" data-bar="#bar" data-panel="#bench" data-frame="device"></script>
+<script src="/gooae/shell/gooae-xr.js"></script>
 <style>
 :root{--void:#07020d;--neon:#B000FF;--pink:#FF4BBF;--magenta:#F000A8;--acid:#a6ff3a;--cyan:#25D9FF;--milk:#F4E9FF;--gold:#FFCB37;--pixel:'Silkscreen',ui-monospace,monospace;--mono:'JetBrains Mono',ui-monospace,monospace}
 html,body{margin:0;height:100%;background:#07020d;color:var(--milk);font-family:Syne,system-ui,sans-serif}
@@ -117,7 +118,7 @@ const html = document.documentElement;
 const QS = new URLSearchParams(location.search);
 const TEST = QS.has('test');
 const cv = $('gl');
-const gl = cv.getContext('webgl2', { antialias: true, alpha: false, preserveDrawingBuffer: TEST, powerPreference: 'high-performance' });
+const gl = cv.getContext('webgl2', { antialias: true, alpha: false, preserveDrawingBuffer: TEST, powerPreference: 'high-performance', xrCompatible: !!navigator.xr });
 if (!gl){ $('err').textContent = 'The Sunpuff Hydra needs WebGL2. Try a current Chrome, Safari or Firefox.'; return; }
 const TAU = Math.PI * 2;
 
@@ -254,7 +255,7 @@ void main(){
 
 // soap-film dome (bubble-world), plus breath shiver and the viewer's face in the film
 const VS_DOME = VH + `in vec3 aPos;uniform mat4 uVP;uniform float uRB;out vec3 vW,vN;void main(){vN=aPos;vW=aPos*uRB;gl_Position=uVP*vec4(vW,1.);}`;
-const FS_DOME = FH + `in vec3 vW,vN;uniform float uThick,uIrid,uWobble,uDisp,uClarity,uEnv,uRB,uWall;uniform vec3 uGlowC,uFogC,uCamR,uCamU,uCamF;uniform sampler2D uVid;
+const FS_DOME = FH + `in vec3 vW,vN;uniform float uThick,uIrid,uWobble,uDisp,uClarity,uEnv,uRB,uWall,uWithin;uniform vec3 uGlowC,uFogC,uCamR,uCamU,uCamF;uniform sampler2D uVid;
 void main(){vec3 N=normalize(vN),V=normalize(uCam-vW);if(!gl_FrontFacing)N=-N;
  float tt=uTime*(.25+uBreath*1.4);vec3 q=vW*.22;
  vec3 wob=vec3(vnoise3(q+vec3(tt,0.,0.)),vnoise3(q+vec3(0.,tt*1.3,5.2)),vnoise3(q+vec3(3.1,0.,tt*.8)))-.5;
@@ -275,12 +276,13 @@ void main(){vec3 N=normalize(vN),V=normalize(uCam-vW);if(!gl_FrontFacing)N=-N;
   vec3 face=pow(texture(uVid,uvr).rgb,vec3(2.2));
   env+=face*uAR*2.2*smoothstep(-.3,.5,rc.z);
  }
- vec3 col=refl*env;float a=clamp(max(F.r,max(F.g,F.b))*.35+box*.08,0.,.6)*(1.-uClarity*.6);
+ vec3 col=refl*env;if(uWithin>0.)col+=fl*fl*fl*uWithin*(.2+swirl*swirl*1.8);      // who stands in the bubble looks straight through the film, where it mirrors nothing: there it glows by itself
+ float a=clamp(max(F.r,max(F.g,F.b))*.35+box*.08,0.,.6)*(1.-uClarity*.6);
  o=vec4(tone(col)*uWall,a*uWall);}`;
 
 // island: polar height field with baked AO, recoloured per species, caustics
 const VS_ISL = VH + `in vec3 aPos,aNor,aCol;uniform mat4 uVP;out vec3 vW,vN,vC;void main(){vW=aPos;vN=aNor;vC=aCol;gl_Position=uVP*vec4(aPos,1.);}`;
-const FS_ISL = FH + `in vec3 vW,vN,vC;uniform vec3 uMoss0,uMoss1,uRock;
+const FS_ISL = FH + `in vec3 vW,vN,vC;uniform vec3 uMoss0,uMoss1,uRock;uniform float uCaus;
 vec2 h22(vec2 p){vec3 a=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));a+=dot(a,a.yzx+33.33);return fract((a.xx+a.yz)*a.zy);}
 float vedge(vec2 p,float t){vec2 i=floor(p),f=fract(p);float d1=8.,d2=8.;
  for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 g=vec2(x,y),q=h22(i+g);q=.5+.42*sin(t+6.2831*q);vec2 r=g+q-f;float d=dot(r,r);
@@ -293,7 +295,7 @@ void main(){vec3 N=normalize(vN),V=normalize(uCam-vW);
  vec3 base=mix(mix(uMoss0,uMoss1,smoothstep(.25,.75,pat)),uRock*(.7+.8*pat),under);
  float dif=clamp((dot(N,uSun)+.3)/1.3,0.,1.);
  vec3 col=base*(.3+.9*dif)*ao;
- col+=caustic(vW.xz*1.1,uTime)*mix(uSunCol,uB,.3)*max(N.y,0.)*(1.-under)*.16*ao;
+ if(uCaus>0.)col+=caustic(vW.xz*1.1,uTime)*mix(uSunCol,uB,.3)*max(N.y,0.)*(1.-under)*.16*ao;
  col+=mix(uA,uB,.5)*pow(1.-max(dot(N,V),0.),4.)*.4;
  col+=uB*.6*under*smoothstep(.72,.95,vnoise3(vW*vec3(2.,5.,2.)+vec3(0.,uTime*.2,0.)));
  o=vec4(finish(col),1.);}`;
@@ -350,11 +352,11 @@ const VS_EYE = VH + `in vec3 aPos;in mat4 aM;in vec4 aC0,aC1;uniform mat4 uVP;un
 void main(){vObj=aPos;vec4 w=aM*vec4(aPos,1.);vW=w.xyz;
  mat3 R=mat3(normalize(aM[0].xyz),normalize(aM[1].xyz),normalize(aM[2].xyz));
  vNW=R*aPos;vVL=transpose(R)*(w.xyz-uCam);vC0=aC0;vC1=aC1;gl_Position=uVP*w;}`;
-const FS_EYE = FH + `in vec3 vObj,vW,vNW,vVL;in vec4 vC0,vC1;uniform vec3 uSkin;uniform float uRoll,uFly,uZoom,uHue,uSpiral;
+const FS_EYE = FH + `in vec3 vObj,vW,vNW,vVL;in vec4 vC0,vC1;uniform vec3 uSkin;uniform float uRoll,uFly,uZoom,uHue,uSpiral;uniform int uDeep;
 vec3 gut(vec3 p,vec3 d,float h){
  vec3 ad=abs(d);int cax=(ad.x>=ad.y&&ad.x>=ad.z)?0:(ad.y>=ad.z?1:2);
  vec3 acc=vec3(0.);float att=1.,travel=0.;const float W0=.007;
- for(int b=0;b<12;b++){
+ for(int b=0;b<12;b++){if(b>=uDeep)break;
   vec3 sd=vec3(d.x>=0.?1.:-1.,d.y>=0.?1.:-1.,d.z>=0.?1.:-1.);
   vec3 tt=(sd*h-p)/max(abs(d),vec3(1e-5))*sd;
   float T=max(min(tt.x,min(tt.y,tt.z)),0.);
@@ -416,7 +418,7 @@ void main(){
   float irisM=1.-smoothstep(ir-.015,ir+.012,r);
   float pupM=1.-smoothstep(pr-.015,pr+.012,r);
   vec3 inner;
-  if(gutF>.5){
+  if(gutF>.5&&r<ir*.9){   // further out the iris hides the vault completely, so it need not be walked
    vec3 vl=normalize(vVL);
    vec2 ea=rot2(uRoll+hue*3.)*(e/ir);
    vec3 dl=normalize(vec3(ea*(1.05/uZoom)+vl.xy*.35,-1.));
@@ -557,7 +559,7 @@ function pointVAO(stride, sizes){
 }
 const CAP = { pet: 900, cyl: 120, sph: 520, eye: 1700, pap: 1700, bub: 90 };
 const inst = {};
-for (const k of ['pet', 'cyl', 'sph', 'eye']){ inst[k] = { buf: gl.createBuffer(), data: new Float32Array(CAP[k] * IF), n: 0 }; gl.bindBuffer(gl.ARRAY_BUFFER, inst[k].buf); gl.bufferData(gl.ARRAY_BUFFER, inst[k].data.byteLength, gl.DYNAMIC_DRAW); }
+for (const k of ['pet', 'cyl', 'sph', 'eye']){ inst[k] = { cap: CAP[k], buf: gl.createBuffer(), data: new Float32Array(CAP[k] * IF), n: 0 }; gl.bindBuffer(gl.ARRAY_BUFFER, inst[k].buf); gl.bufferData(gl.ARRAY_BUFFER, inst[k].data.byteLength, gl.DYNAMIC_DRAW); }
 const SPH = sphereMesh(14, 22), SPH_HI = sphereMesh(40, 64);
 const M = {
   pet: meshVAO(petalMesh(), inst.pet.buf), cyl: meshVAO(cylMesh(12), inst.cyl.buf),
@@ -572,16 +574,20 @@ function makeTex(){ const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, 
 const vidTex = makeTex();
 
 function pushInst(I, m, c0, c1){
-  if (I.n >= CAP[I === inst.pet ? 'pet' : I === inst.cyl ? 'cyl' : I === inst.sph ? 'sph' : 'eye']) return;
+  if (I.n >= I.cap) return;
   const o = I.n * IF, d = I.data; for (let i = 0; i < 16; i++) d[o + i] = m[i];
   d[o + 16] = c0[0]; d[o + 17] = c0[1]; d[o + 18] = c0[2]; d[o + 19] = c0[3];
   d[o + 20] = c1[0]; d[o + 21] = c1[1]; d[o + 22] = c1[2]; d[o + 23] = c1[3]; I.n++;
 }
-function pushEye(pos, gaze, r, flat, c0, c1){
+// In a headset the many little balls (seeds, joints, drops) go into lists of their own, for coarser meshes: two eyes at 72 frames
+let bigAt = 19, tinyAt = 60; const small = { eye: inst.eye, tiny: inst.eye, sph: inst.sph, drop: inst.sph };
+// One that comes close to your face is no small thing any more: over about three degrees it gets the round mesh. Under two degrees nobody can count its corners
+const listFor = (p, r) => { if (!blowers) return small.eye; const d = Math.hypot(p[0] - cam.pos[0], p[1] - cam.pos[1], p[2] - cam.pos[2]); return r * bigAt > d ? inst.eye : r * tinyAt > d ? small.eye : small.tiny; };
+function pushEye(pos, gaze, r, flat, c0, c1, I = inst.eye){
   const Z = norm(gaze); let X = cross([0, 1, 0], Z); if (len(X) < 1e-3) X = [1, 0, 0]; X = norm(X); const Y = cross(Z, X);
-  pushInst(inst.eye, B4(scl(X, r), scl(Y, r), scl(Z, r * flat), pos), c0, c1);
+  pushInst(I, B4(scl(X, r), scl(Y, r), scl(Z, r * flat), pos), c0, c1);
 }
-function pushSphere(pos, sx, sy, sz, col, glow, c1){ pushInst(inst.sph, [sx,0,0,0, 0,sy,0,0, 0,0,sz,0, pos[0],pos[1],pos[2],1], [col[0], col[1], col[2], glow], c1); }
+function pushSphere(pos, sx, sy, sz, col, glow, c1, I = inst.sph){ pushInst(I, [sx,0,0,0, 0,sy,0,0, 0,0,sz,0, pos[0],pos[1],pos[2],1], [col[0], col[1], col[2], glow], c1); }
 function pushCyl(a, b, ra, col, glow, c1){
   const d = sub(b, a), L = len(d) || 1e-4, Y = scl(d, 1 / L); let X = cross(Y, [0, 0, 1]); if (len(X) < 1e-3) X = cross(Y, [1, 0, 0]); X = norm(X); const Z = cross(X, Y);
   pushInst(inst.cyl, B4(scl(X, ra), scl(Y, L), scl(Z, ra), a), [col[0], col[1], col[2], glow], c1);
@@ -610,7 +616,7 @@ function mutate(seed){
     const hd = { type, ang, tilt, S, len: (central ? 4.1 : 3.1) + rng() * 1.1 - tilt * .6,
       R: type === 'sun' ? .78 + rng() * .22 : .68 + rng() * .18, ph: rng() * TAU, writhe: .6 + rng() * .8,
       hueOff: (rng() - .5) * .7, eyeHue: rng(), spinDir: rng() < .5 ? -1 : 1, spin: rng() * TAU, spinV: 0,
-      bend: [0, 0], bendV: [0, 0], stem: [], petals: [], seeds: [], stemEyes: [], eye: newEye(rng, 0), delay: h * .22 + rng() * .25,
+      bend: [0, 0], bendV: [0, 0], air: everywhere, own: { b: 0, be: 0, wd: [0, 0, -1], by: null }, touched: false, stem: [], petals: [], seeds: [], stemEyes: [], eye: newEye(rng, 0), delay: h * .22 + rng() * .25,
       g: 0, M: null, face: [0, 0, 1], center: [0, 0, 0], stemPts: [] };
     let prev = ROOT;
     for (let k = 0; k < S; k++){ const n = addNode('stem'); link(prev, n, 1, k === 0 ? 2 : .8); hd.stem.push(n); prev = n; }
@@ -703,7 +709,8 @@ function groundAt(p){ const r = Math.hypot(p[0], p[2]); if (r > edgeR(Math.atan2
 const breath = { raw: 0, b: 0, charge: 0, be: 0, floorDb: -60, override: null, onset: false, prevB: 0, quiet: 0 };
 let actx = null, analyser = null, tbuf = null, micState = 'asleep', camState = 'off', arOn = true, sensesStarted = false;
 let vid = null, vidReady = false, vidAsp = 16 / 9, camStream = null, vidFresh = true;
-function readBreath(dt){
+/** What the microphone hears right now, 0 to 1. */
+function micLevel(dt){
   let raw = 0;
   if (breath.override != null) raw = breath.override;
   else if (analyser){
@@ -715,14 +722,42 @@ function readBreath(dt){
     else if (raw < .08) breath.floorDb += (db - breath.floorDb) * Math.min(1, dt * .08);
     breath.floorDb = clamp(breath.floorDb, -95, -28);
   }
-  breath.raw = raw;
-  breath.b += (raw - breath.b) * (raw > breath.b ? 1 - Math.exp(-dt * 22) : 1 - Math.exp(-dt * 4.5));
-  if (breath.b > .12) breath.charge = Math.min(.34, breath.charge + dt * .22 * breath.b);
-  else breath.charge = Math.max(0, breath.charge - dt * .9);
-  breath.be = Math.min(1.25, breath.b + breath.charge * (breath.b > .12 ? 1 : 0));
-  breath.onset = breath.b > LADDER.spin && breath.prevB <= LADDER.spin;
-  breath.prevB = breath.b;
-  breath.quiet = breath.b < LADDER.spin ? breath.quiet + dt : 0;
+  return raw;
+}
+/** One breath rising and falling: `w` is the page's own, or one of those in a headset. */
+function swell(w, raw, dt){
+  w.raw = raw;
+  w.b += (raw - w.b) * (raw > w.b ? 1 - Math.exp(-dt * 22) : 1 - Math.exp(-dt * 4.5));
+  if (w.b > .12) w.charge = Math.min(.34, w.charge + dt * .22 * w.b);
+  else w.charge = Math.max(0, w.charge - dt * .9);
+  w.be = Math.min(1.25, w.b + w.charge * (w.b > .12 ? 1 : 0));
+  w.onset = w.b > LADDER.spin && w.prevB <= LADDER.spin;
+  w.prevB = w.b;
+  w.quiet = w.b < LADDER.spin ? w.quiet + dt : 0;
+}
+/* The air. On the page there is one breath and it is everywhere. In a headset every hand has its own, and so has your mouth
+   (blowers, see "the headset"): each comes from somewhere and goes somewhere, and airAt() says what is left of them at a place. */
+const everywhere = { b: 0, be: 0, wd: [0, 0, -1], by: null };
+let blowers = null;
+function airAt(p, out){
+  if (!blowers) return everywhere;
+  let b = 0, be = 0, x = 0, y = 0, z = 0; out.by = null;
+  for (const w of blowers){
+    if (w.b < .004) continue;
+    const dx = p[0] - w.from[0], dy = p[1] - w.from[1], dz = p[2] - w.from[2], d = Math.hypot(dx, dy, dz) || 1e-6;
+    const aim = (dx * w.dir[0] + dy * w.dir[1] + dz * w.dir[2]) / d;
+    const k = Math.max(smooth(.88, .97, aim), 1 - smooth(w.near * .6, w.near * 1.3, d)) * (1 - smooth(w.far * .5, w.far, d));
+    if (k <= 0) continue;
+    if (w.be * k > be){ be = w.be * k; out.by = w; } b = Math.max(b, w.b * k);
+    x += (w.dir[0] + dx / d * .4) * be; y += (w.dir[1] + dy / d * .4) * be; z += (w.dir[2] + dz / d * .4) * be;
+  }
+  const l = Math.hypot(x, y, z); out.b = b; out.be = be;
+  if (l > 1e-6){ out.wd[0] = x / l; out.wd[1] = y / l; out.wd[2] = z / l; }
+  return out;
+}
+function readBreath(dt){
+  const raw = micLevel(dt);
+  if (blowers) breathe(raw, dt); else swell(breath, raw, dt);
 }
 
 async function startSenses(){
@@ -769,7 +804,7 @@ $('cue').onclick = (e) => { e.stopPropagation(); startSenses(); };
 $('bWake').onclick = () => startSenses();
 $('arBtn').onclick = () => setAR(!arOn);
 $('bAR').onclick = () => setAR(!arOn);
-function say(t){ $('live').textContent = t; }
+function say(t){ $('live').textContent = t; if (blowers) xr.say(t, 3.5); }
 
 /* gyro parallax */
 let tilt = { base: null, yaw: 0, pitch: 0 };
@@ -784,6 +819,7 @@ addEventListener('deviceorientation', (e) => {
 const cam = { yaw: .4, pitch: .2, dist: 17.5, vyaw: 0, vpitch: 0, pos: [0, 0, 17], target: [0, -.3, 0], fov: .8, R: [1,0,0], U: [0,1,0], F: [0,0,-1] };
 let devK = 0, W = 1, H = 1, dpr = 1, rscale = matchMedia('(pointer: coarse)').matches ? .7 : 1, frameAvg = 16, VP = null, invVP = null, arK = 0;
 function resize(){
+  if (blowers) return;                          // nobody looks at the page, and the canvas may belong to the headset
   dpr = Math.min(devicePixelRatio || 1, 2); W = cv.clientWidth; H = cv.clientHeight;
   let w = W * dpr * rscale, h = H * dpr * rscale; const capPx = 2.2e6; if (w * h > capPx){ const k = Math.sqrt(capPx / (w * h)); w *= k; h *= k; }
   cv.width = Math.max(2, Math.round(w)); cv.height = Math.max(2, Math.round(h));
@@ -845,7 +881,7 @@ let T = 0, state = 'grow', stateT = 0, wilt = 0, nextBreathWave = 0, mood = 'CAL
 const reduceMotion = () => (window.GooShell && GooShell.prefs) ? GooShell.prefs.reducedMotion : matchMedia('(prefers-reduced-motion: reduce)').matches;
 function attachedCount(){ let n = 0; for (const h of heads){ for (const p of h.petals) if (p.on) n++; for (const s of h.seeds) if (s.on) n++; } return n; }
 function regrow(seed){
-  mutate(seed ?? (Math.random() * 1e9) >>> 0);
+  mutate(seed ?? (Math.random() * 1e9) >>> 0); if (blowers) growAround();
   state = 'grow'; stateT = 0; wilt = 0;
   for (let i = 0; i < 4; i++) setTimeout(() => emit(ROOT, .8), 300 + i * 500);
 }
@@ -861,16 +897,19 @@ function tickEye(e, dt){
 /* ================= per-frame body pose + spawning ================= */
 const UP = [0, 1, 0];
 function windDir(){ return norm([cam.F[0], cam.F[1] * .3 - .35 * arK, cam.F[2]]); }
-function windAt(p, wd){
-  const b = breath.be, t = T;
+const airHere = { b: 0, be: 0, wd: [0, 0, -1], by: null };
+function windAt(p){
+  const { be: b, wd } = airAt(p, airHere), t = T;
   const tx = Math.sin(p[1] * 1.3 + t * 1.7) + Math.sin(p[2] * 1.1 - t * 1.3), ty = Math.sin(p[2] * 1.2 + t * 1.1) * .6 + .2, tz = Math.sin(p[0] * 1.4 - t * 1.5) + Math.cos(p[1] * .9 + t);
   const turb = (.22 + b * 1.5) * .5;
-  return [wd[0] * b * 3.2 + tx * turb, wd[1] * b * 3.2 + ty * turb + b * .7, wd[2] * b * 3.2 + tz * turb];
+  const w = [wd[0] * b * 3.2 + tx * turb, wd[1] * b * 3.2 + ty * turb + b * .7, wd[2] * b * 3.2 + tz * turb];
+  if (blowers) stir(p, w);
+  return w;
 }
 
 function updateHydra(dt){
-  const b = breath.b, be = breath.be, wd = windDir();
-  const facingWind = scl(wd, -1);
+  const b = breath.b, be = breath.be;
+  everywhere.b = b; everywhere.be = be; everywhere.wd = windDir();
   // grow / wilt timeline
   stateT += dt;
   if (state === 'grow'){ for (const h of heads) h.g = clamp((stateT - h.delay) / 2.6, 0, 1); if (stateT > 3.8){ state = 'live'; } }
@@ -884,11 +923,15 @@ function updateHydra(dt){
   if (state !== 'wilt') wilt = Math.max(0, wilt - dt * 2);
 
   // breath → waves
-  if (breath.onset) emit(ROOT, 1.3);
-  if (b > LADDER.spin && T > nextBreathWave && heads.length){ nextBreathWave = T + .28; const h = heads[Math.floor(Math.random() * heads.length)]; emit(h.hub, .45 + be * .8); }
+  const hit = blowers && breath.b > LADDER.spin ? heads.reduce((a, h) => (h.air.b > a.air.b ? h : a)) : null;   // in a headset the wave starts where the breath lands
+  if (breath.onset) emit(hit && hit.air.b > LADDER.spin ? hit.hub : ROOT, 1.3);
+  if (b > LADDER.spin && T > nextBreathWave && heads.length){ nextBreathWave = T + .28; const h = hit || heads[Math.floor(Math.random() * heads.length)]; emit(h.hub, .45 + (hit ? hit.air.be : be) * .8); }
 
   const camP = cam.pos;
   for (const h of heads){
+    if (h.M) h.air = airAt(h.center, h.own);
+    const { b, be, wd } = h.air, facingWind = scl(wd, -1);
+    if (blowers) keepClear(h, dt);
     const g = h.g, ge = easeOutBack(g), gs = .12 + .88 * ge, gOpen = smooth(.35, 1, g), R = h.R;
     // stem spring toward the wind
     const tgt = [wd[0] * be * 1.5 + Math.sin(T * 7 + h.ph) * be * .25, wd[2] * be * 1.5 + Math.cos(T * 6 + h.ph) * be * .25];
@@ -914,7 +957,8 @@ function updateHydra(dt){
     h.stemPts = pts;
     const tip = p, lastD = dirs[dirs.length - 1];
     const toCam = norm(sub(camP, tip));
-    const face = norm(add(add(scl(lastD, .5), scl(toCam, .7)), [0, -1.5 * wilt, 0]));
+    // a bud is as long as its petals. In a headset it grows up along its stem, and turns its face to you only as it opens
+    const face = norm(add(add(scl(lastD, .5), scl(toCam, blowers ? .7 * gOpen : .7)), [0, -1.5 * wilt, 0]));
     const facing = Math.max(0, dot(face, facingWind));
     h.spinV += dt * b * 9 * K.spin * (.35 + .65 * facing) * h.spinDir;
     h.spinV *= Math.exp(-dt * .9);
@@ -965,39 +1009,42 @@ function updateHydra(dt){
   for (const e of bulbEyes) tickEye(e, dt);
   if (be > LADDER.petals && T - lastHaptic > .25 && navigator.vibrate && breath.override == null && freePetals.length){ /* keep phones quiet unless tearing */ }
 
+  const ageing = blowers && isLarge() ? .4 : 1;       // when you stand among them they stay longer
   // free petals
   for (let i = freePetals.length - 1; i >= 0; i--){
     const f = freePetals[i];
     if (!f.landed){
-      const w = windAt(f.p, wd);
+      const w = windAt(f.p);
       for (let k = 0; k < 3; k++) f.v[k] += (w[k] * .85 - f.v[k]) * Math.min(1, dt * 1.1);
       f.v[1] -= .9 * dt; f.v[0] += Math.sin(T * 6 + f.seed * 20) * .7 * dt; f.v[2] += Math.cos(T * 5 + f.seed * 13) * .7 * dt;
       for (let k = 0; k < 3; k++){ f.p[k] += f.v[k] * dt; f.ang[k] += f.w[k] * dt; }
-      f.w = f.w.map((x) => x * Math.exp(-dt * .3) + (Math.random() - .5) * breath.be * 8 * dt);
+      const here = blowers ? airHere.be : breath.be; f.w = f.w.map((x) => x * Math.exp(-dt * .3) + (Math.random() - .5) * here * 8 * dt);
       keepIn(f.p, f.v, .05, .3);
       const gy = groundAt(f.p); if (f.p[1] < gy + .03){ f.p[1] = gy + .03; f.landed = true; f.life = Math.min(f.life, 7 + Math.random() * 5); }
       if (f.p[1] < -RB + .4) { f.landed = true; f.life = Math.min(f.life, 6); }
     } else {
       f.ang[0] += (-Math.PI / 2 - f.ang[0]) * Math.min(1, dt * 4); f.ang[2] += (0 - f.ang[2]) * Math.min(1, dt * 4);
-      if (breath.be > .7 && Math.random() < dt * .8){ f.landed = false; f.v = [0, 1.5, 0]; f.w = [3, 2, 4]; }
+      if ((airAt(f.p, airHere).be > .7 && Math.random() < dt * .8) || (blowers && lifted(f.p))){ f.landed = false; f.v = [0, 1.5, 0]; f.w = [3, 2, 4]; }
     }
-    f.life -= dt; if (f.life <= 0) freePetals.splice(i, 1);
+    f.life -= dt * ageing; if (f.life <= 0) freePetals.splice(i, 1);
   }
   // free seeds
   for (let i = freeSeeds.length - 1; i >= 0; i--){
     const s = freeSeeds[i];
     tickEye(s.eye, dt);
     if (!s.landed){
-      const w = windAt(s.p, wd);
+      const w = windAt(s.p);
       for (let k = 0; k < 3; k++) s.v[k] += (w[k] - s.v[k]) * Math.min(1, dt * 1.7);
       s.v[1] -= .42 * dt;
+      // one fingertip sends them all to one place, where so much light on light is only white: each drifts its own way
+      if (blowers){ const a = s.seed * 40 + T * .35; s.v[0] += Math.sin(a) * 1.5 * dt; s.v[1] += Math.sin(a * 1.7 + 2) * .6 * dt; s.v[2] += Math.cos(a) * 1.5 * dt; }
       for (let k = 0; k < 3; k++) s.p[k] += s.v[k] * dt;
       keepIn(s.p, s.v, s.eyeR, .2);
       const gy = groundAt(s.p);
       if (s.p[1] < gy + s.eyeR){ s.p[1] = gy + s.eyeR; s.landed = true; s.v = [0, 0, 0]; s.life = Math.min(s.life, 10 + Math.random() * 8); }
       if (s.p[1] < -RB + .5){ s.landed = true; s.life = Math.min(s.life, 8); }
-    } else if (breath.be > .55 && Math.random() < dt * 1.5){ s.landed = false; s.v = [0, 1.2 + breath.be, 0]; }
-    s.life -= dt; if (s.life <= 0) freeSeeds.splice(i, 1);
+    } else if ((airAt(s.p, airHere).be > .55 && Math.random() < dt * 1.5) || (blowers && lifted(s.p))){ s.landed = false; s.v = [0, 1.2 + (blowers ? airHere.be : breath.be), 0]; }
+    s.life -= dt * ageing; if (s.life <= 0) freeSeeds.splice(i, 1);
   }
   // goo drops
   for (let i = drops.length - 1; i >= 0; i--){
@@ -1016,7 +1063,7 @@ function updateHydra(dt){
   for (let i = bubbles.length - 1; i >= 0; i--){
     const u = bubbles[i];
     if (u.pop > 0){ u.pop += dt * 3.5; if (u.pop >= 1) bubbles.splice(i, 1); continue; }
-    const w = windAt(u.p, wd);
+    const w = windAt(u.p);
     for (let k = 0; k < 3; k++) u.v[k] += (w[k] * .7 - u.v[k]) * Math.min(1, dt * 1.2);
     u.v[1] += .3 * dt;
     for (let k = 0; k < 3; k++) u.p[k] += u.v[k] * dt;
@@ -1029,7 +1076,7 @@ function updateHydra(dt){
 }
 
 function petalMatrix(h, pe, gOpen){
-  const x = X[pe.node], R = h.R, b = breath.b;
+  const x = X[pe.node], R = h.R, b = h.air.b;
   const flat = pe.r === 0 ? .2 : .06;
   let lift = lerp(1.45, flat, gOpen) + x * .9 - b * .55 - wilt * .6;
   lift = clamp(lift, -.6, 1.6);
@@ -1042,9 +1089,10 @@ function detachPetal(h, pe, wd){
   const out = norm(sub(c, h.center));
   const tang = scl(cross(h.face, out), h.spinV * h.R * .8);
   if (freePetals.length > 320) freePetals.shift();
-  freePetals.push({ p: c, v: add(add(scl(wd, 1.5 + breath.be * 2), scl(out, 1.2)), add(tang, [0, .6, 0])), ang: [Math.random() * 6, Math.random() * 6, Math.random() * 6], w: [(Math.random() - .5) * 9, (Math.random() - .5) * 6, (Math.random() - .5) * 9],
+  freePetals.push({ p: c, v: add(add(scl(wd, 1.5 + h.air.be * 2), scl(out, 1.2)), add(tang, [0, .6, 0])), ang: [Math.random() * 6, Math.random() * 6, Math.random() * 6], w: [(Math.random() - .5) * 9, (Math.random() - .5) * 6, (Math.random() - .5) * 9],
     len: h.pLen * h.g, wid: h.pW * h.g, hue: h.hueOff, seed: pe.seed, life: 30, landed: false, X: X[pe.node] });
   emit(h.hub, .5);
+  if (h.air.by && h.air.by.id) xr.buzz(h.air.by.id, .55, 16);       // the finger that blew feels it let go
   if (navigator.vibrate && T - lastHaptic > .12 && breath.override == null){ lastHaptic = T; try { navigator.vibrate(6); } catch (e) {} }
 }
 function detachSeed(h, sd, wd){
@@ -1052,7 +1100,7 @@ function detachSeed(h, sd, wd){
   const gs = .12 + .88 * easeOutBack(h.g);
   const base = mp(h.M, sd.base), dirW = norm(mdir(h.M, sd.dir));
   if (freeSeeds.length > 620) freeSeeds.shift();
-  freeSeeds.push({ p: base, v: add(scl(wd, 1.2 + breath.be * 2.2), add(scl(dirW, 1.3), [0, .5, 0])), stalk: sd.stalk * gs, eyeR: sd.eyeR * gs, papR: sd.papR * gs,
+  freeSeeds.push({ p: base, v: add(scl(wd, 1.2 + h.air.be * 2.2), add(scl(dirW, 1.3), [0, .5, 0])), stalk: sd.stalk * gs, eyeR: sd.eyeR * gs, papR: sd.papR * gs,
     eye: Object.assign(newEye(Math.random, 1), { seed: sd.seed }), seed: sd.seed, life: 26 + Math.random() * 10, landed: false, hue: h.eyeHue });
 }
 function spawnDrop(p, v, r, col, tear){ if (drops.length > 170) drops.shift(); drops.push({ p, v, r, col, tear, wall: false, splat: 0, life: 9 + Math.random() * 4, seed: Math.random() }); }
@@ -1060,6 +1108,7 @@ function spawnBubble(p, v){ if (bubbles.length >= CAP.bub) bubbles.shift(); bubb
 
 /* ================= build instance data ================= */
 function buildInstances(){
+  if (blowers) thinOut();
   for (const k in inst) inst[k].n = 0; pap.n = 0; LN.n = 0; bub.n = 0;
   const b = breath.b, be = breath.be, camP = cam.pos;
   const squint = 1 - .6 * smooth(LADDER.petals, 1, be);
@@ -1070,17 +1119,18 @@ function buildInstances(){
     const n = norm([Math.cos(e.a), .25 + e.y, Math.sin(e.a)]);
     const pos = add(bulbC, [n[0] * 1.05, n[1] * .74, n[2] * 1.05]);
     const open = clamp(smooth(.03, .3, b) * squint + .12 * (Math.sin(T * .5 + e.seed * 9) > .9 ? 1 : 0), 0, 1) * (1 - blinkAmt(e)) * (1 - wilt);
-    pushEye(pos, norm(add(sub(camP, pos), scl(n, 3))), e.r * 1.2, .9, [open, e.seed, 0, b], [wetness, 0, 1, e.seed]);
+    pushEye(pos, norm(add(sub(camP, pos), scl(n, 3))), e.r * 1.2, .9, [open, e.seed, 0, b], [wetness, 0, 1, e.seed], listFor(pos, e.r * 1.2));
   }
   for (const h of heads){
     if (!h.M) continue;
+    const { b, be } = h.air, squint = 1 - .6 * smooth(LADDER.petals, 1, be), wetness = smooth(LADDER.petals, 1, be);
     const g = h.g, gs = .12 + .88 * easeOutBack(g), R = h.R, pts = h.stemPts;
     // stem
     for (let k = 0; k < pts.length - 1; k++){
       const f = k / (pts.length - 1), ra = lerp(.22, .1, f) * (.4 + .6 * gs);
       const node = h.stem[Math.min(k, h.stem.length - 1)];
       pushCyl(pts[k], pts[k + 1], ra, SP.stem, E[node] * .6, [0, .6, 1, 0]);
-      pushSphere(pts[k + 1], ra * 1.12, ra * 1.12, ra * 1.12, SP.stem, E[node] * .6, [.08, .6, 1, h.ph + k]);
+      pushSphere(pts[k + 1], ra * 1.12, ra * 1.12, ra * 1.12, SP.stem, E[node] * .6, [.08, .6, 1, h.ph + k], small.sph);
     }
     // stem eyes
     for (const se of h.stemEyes){
@@ -1090,7 +1140,7 @@ function buildInstances(){
       const pos = add(add(p0, scl(sub(p1, p0), .5)), scl(side, ra * .75));
       const wave = Math.min(1, E[h.stem[k]] * 1.4);
       const open = clamp(Math.max(smooth(.04, .32, b) * squint, wave), 0, 1) * (1 - blinkAmt(se)) * smooth(.7, 1, g) * (1 - wilt);
-      pushEye(pos, norm(add(sub(camP, pos), scl(side, 2))), se.r * gs, .85, [open, h.eyeHue + .3, 0, b], [wetness, 0, 1, se.seed]);
+      pushEye(pos, norm(add(sub(camP, pos), scl(side, 2))), se.r * gs, .85, [open, h.eyeHue + .3, 0, b], [wetness, 0, 1, se.seed], listFor(pos, se.r * gs));
     }
     // head body
     const HM = h.M;
@@ -1106,7 +1156,7 @@ function buildInstances(){
     pushEye(eyeC, gaze, eyeR, .5, [lidE, h.eyeHue, 1, be], [wetness, 0, 1, e.seed]);
     // petals
     const gOpen = smooth(.35, 1, g);
-    for (const pe of h.petals){ if (!pe.on) continue; pushInst(inst.pet, petalMatrix(h, pe, gOpen), [X[pe.node], E[pe.node], h.hueOff, pe.seed], [1, 0, 0, 0]); }
+    for (const pe of h.petals){ if (!pe.on) continue; pushInst(inst.pet, drawBack(petalMatrix(h, pe, gOpen)), [X[pe.node], E[pe.node], h.hueOff, pe.seed], [1, 0, 0, 0]); }
     // attached seeds: eyeball at the base, stalk, glitter fluff at the tip
     const sg = smooth(.45, 1, g);
     for (const sd of h.seeds){
@@ -1115,7 +1165,7 @@ function buildInstances(){
       const base = mp(HM, sd.base), tip = mp(HM, add(sd.base, scl(sd.dir, sd.stalk * (1 + x * .18) * (.05 + .95 * sg))));
       const er = sd.eyeR * gs;
       const open = clamp(.85 * squint * (1 - blinkAmt(sd.eye)) * sg * (1 - wilt), 0, 1);
-      pushEye(base, sub(camP, base), er, .95, [open, sd.seed, 0, 0], [wetness, .4, 1, sd.seed]);
+      pushEye(base, sub(camP, base), er, .95, [open, sd.seed, 0, 0], [wetness, .4, 1, sd.seed], listFor(base, er));
       addLine(base, tip, .9 * sg);
       addPap(tip, sd.papR * gs * (1 + E[sd.node] * .25) * (.2 + .8 * sg), (.42 + E[sd.node] * .6) * sg, sd.seed, h.eyeHue + x * .2);
     }
@@ -1124,7 +1174,7 @@ function buildInstances(){
   for (const f of freePetals){
     const fade = clamp(f.life / 2, 0, 1);
     const m = mulN(T4(f.p[0], f.p[1], f.p[2]), RY(f.ang[1]), RX(f.ang[0]), RZ(f.ang[2]), T4(0, -f.len * .5, 0), S4(f.wid, f.len, f.wid));
-    pushInst(inst.pet, m, [f.X * .5, .15, f.hue, f.seed], [fade, 0, 0, 0]);
+    pushInst(inst.pet, drawBack(m), [f.X * .5, .15, f.hue, f.seed], [fade, 0, 0, 0]);
   }
   // free seeds: eye dangles under the fluff
   for (const s of freeSeeds){
@@ -1133,33 +1183,44 @@ function buildInstances(){
     const tip = add(s.p, scl(up, s.stalk * 1.1));
     const look = s.eye.sacc[0] > .1 ? [Math.sin(T * .3 + s.seed * 20), .2, Math.cos(T * .3 + s.seed * 20)] : norm(sub(camP, s.p));
     const gaze = norm(add(look, [s.eye.sacc[0], s.eye.sacc[1], 0]));
-    pushEye(s.p, gaze, s.eyeR * 1.15, .95, [1 - blinkAmt(s.eye), s.seed, 0, .3], [wetness * .5, 1, fade, s.seed]);
+    pushEye(s.p, gaze, s.eyeR * 1.15, .95, [1 - blinkAmt(s.eye), s.seed, 0, .3], [wetness * .5, 1, fade, s.seed], listFor(s.p, s.eyeR));
     addLine(s.p, tip, .9 * fade);
-    addPap(tip, s.papR, .85 * fade, s.seed, s.hue + T * .05);
+    addPap(tip, s.papR, (blowers ? (isLarge() ? .42 : .6) : .85) * fade, s.seed, s.hue + T * .05);
   }
   // goo drops
   for (const d of drops){
     const fade = clamp(d.life / 1.5, 0, 1), col = d.col;
-    if (d.splat > 0){ const s = d.splat; pushSphere(d.p, d.r * (1 + s), d.r * (1 - .7 * s), d.r * (1 + s), col, .25, [.12, .8, fade, d.seed]); }
+    if (d.splat > 0){ const s = d.splat; pushSphere(d.p, d.r * (1 + s), d.r * (1 - .7 * s), d.r * (1 + s), col, .25, [.12, .8, fade, d.seed], small.drop); }
     else {
       const sp = len(d.v), Y = sp > .05 ? scl(d.v, 1 / sp) : [0, 1, 0]; let Xa = cross(Y, [0, 0, 1]); if (len(Xa) < 1e-3) Xa = [1, 0, 0]; Xa = norm(Xa); const Z = cross(Xa, Y);
       const st = 1 + Math.min(sp * .25, 2.2);
-      pushInst(inst.sph, B4(scl(Xa, d.r / Math.sqrt(st)), scl(Y, d.r * st), scl(Z, d.r / Math.sqrt(st)), d.p), [col[0], col[1], col[2], d.tear ? .6 : .25], [.1, .9, fade, d.seed]);
+      pushInst(small.drop, B4(scl(Xa, d.r / Math.sqrt(st)), scl(Y, d.r * st), scl(Z, d.r / Math.sqrt(st)), d.p), [col[0], col[1], col[2], d.tear ? .6 : .25], [.1, .9, fade, d.seed]);
     }
   }
   for (const u of bubbles){ if (bub.n >= CAP.bub) break; const o = bub.n * 7; bub.data.set([u.p[0], u.p[1], u.p[2], u.r, 1, u.seed, u.pop], o); bub.n++; }
+  if (blowers) showBreath();
+}
+/** What goes to the graphics chip once a frame, however many eyes look at it. */
+function upload(){
+  for (const k in inst){ const I = inst[k]; if (I.n){ gl.bindBuffer(gl.ARRAY_BUFFER, I.buf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, I.data, 0, I.n * IF); } }
+  for (const [o, size] of [[LN, 8], [pap, 7], [bub, 7]]) if (o.n){ gl.bindBuffer(gl.ARRAY_BUFFER, o.buf); gl.bufferData(gl.ARRAY_BUFFER, o.data.subarray(0, o.n * size), gl.DYNAMIC_DRAW); }
 }
 function addLine(a, b, al){ if (LN.n >= CAP.pap) return; const o = LN.n * 8; LN.data.set([a[0], a[1], a[2], al, b[0], b[1], b[2], al * .6], o); LN.n++; }
-function addPap(p, size, al, seed, hue){ if (pap.n >= CAP.pap) return; const o = pap.n * 7; pap.data.set([p[0], p[1], p[2], size * 2, al, seed, hue], o); pap.n++; }
+function addPap(p, size, al, seed, hue){
+  if (pap.n >= CAP.pap) return;
+  if (blowers && seed <= 1){ const k = fluffHere(p, size, seed); if (k <= 0) return; al *= k; }
+  const o = pap.n * 7; pap.data.set([p[0], p[1], p[2], size * 2, al, seed, hue], o); pap.n++; }
 
 /* ================= draw ================= */
-let pxPerUnit = 1, maxPt = 64;
+/* draw(v) draws the scene once for one camera: { fbo, x, y, w, h, vp, invVP, eye, px, passthrough } as gooae-xr.js describes it.
+   The page has one such view, a headset two, and nothing below may ask the page's own camera where it stands. */
+let maxPt = 64;
 const range = gl.getParameter(gl.ALIASED_POINT_SIZE_RANGE); if (range) maxPt = Math.min(range[1], 256);
-function common(p){
+function common(p, v){
   gl.useProgram(p); const u = p.u;
-  if (u.uVP) gl.uniformMatrix4fv(u.uVP, false, VP);
+  if (u.uVP) gl.uniformMatrix4fv(u.uVP, false, v.vp);
   if (u.uTime) gl.uniform1f(u.uTime, T);
-  if (u.uCam) gl.uniform3fv(u.uCam, cam.pos);
+  if (u.uCam) gl.uniform3fv(u.uCam, v.eye);
   if (u.uSun) gl.uniform3fv(u.uSun, norm([-.45, .8, .5]));
   if (u.uSunCol) gl.uniform3fv(u.uSunCol, SP.sun);
   if (u.uA) gl.uniform3fv(u.uA, SP.A); if (u.uB) gl.uniform3fv(u.uB, SP.B); if (u.uC) gl.uniform3fv(u.uC, SP.C);
@@ -1167,68 +1228,320 @@ function common(p){
   if (u.uFoil) gl.uniform1f(u.uFoil, K.foil);
   if (u.uBreath) gl.uniform1f(u.uBreath, breath.be);
   if (u.uAR) gl.uniform1f(u.uAR, arK);
-  if (u.uPx) gl.uniform1f(u.uPx, pxPerUnit);
+  if (u.uPx) gl.uniform1f(u.uPx, v.px);
   if (u.uMaxPt) gl.uniform1f(u.uMaxPt, maxPt);
 }
 let gutRoll = 0, gutFly = 0, gutHue = 0;
-function draw(){
-  gl.viewport(0, 0, cv.width, cv.height);
-  pxPerUnit = cv.height / (2 * Math.tan(cam.fov / 2));
-  gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+const flat = { index: 0, fbo: null, x: 0, y: 0, w: 1, h: 1, vp: null, invVP: null, eye: null, px: 1, passthrough: false };
+function flatView(){ flat.w = cv.width; flat.h = cv.height; flat.vp = VP; flat.invVP = invVP; flat.eye = cam.pos; flat.px = cv.height / (2 * Math.tan(cam.fov / 2)); return flat; }
+function draw(v){
+  const vr = blowers ? gear : null, level = vr ? xr.level : 2;
+  gl.bindFramebuffer(gl.FRAMEBUFFER, v.fbo); gl.viewport(v.x, v.y, v.w, v.h);
+  gl.depthMask(true); gl.clearColor(0, 0, 0, v.passthrough ? 0 : 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
   gl.disable(gl.DEPTH_TEST); gl.depthMask(false); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, vidTex);
   // background
-  common(P.bg); gl.uniformMatrix4fv(P.bg.u.uInvVP, false, invVP); gl.uniform3fv(P.bg.u.uBg0, SP.bg0); gl.uniform3fv(P.bg.u.uBg1, SP.bg1);
-  gl.uniform2f(P.bg.u.uAsp, W / H, vidAsp); gl.uniform1f(P.bg.u.uGrade, K.grade);
-  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, vidTex); gl.uniform1i(P.bg.u.uVid, 0);
-  gl.bindVertexArray(emptyVAO); gl.drawArrays(gl.TRIANGLES, 0, 3);
+  if (!v.passthrough){
+    common(P.bg, v); gl.uniformMatrix4fv(P.bg.u.uInvVP, false, v.invVP); gl.uniform3fv(P.bg.u.uBg0, SP.bg0); gl.uniform3fv(P.bg.u.uBg1, SP.bg1);
+    gl.uniform2f(P.bg.u.uAsp, W / H, vidAsp); gl.uniform1f(P.bg.u.uGrade, K.grade); gl.uniform1i(P.bg.u.uVid, 0);
+    gl.bindVertexArray(emptyVAO); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    if (vr) drawPool(v);
+  }
   // dome back wall
-  const domeU = (w) => { common(P.dome); const u = P.dome.u; gl.uniform1f(u.uThick, 420); gl.uniform1f(u.uIrid, .95); gl.uniform1f(u.uWobble, .35 + breath.be * .9); gl.uniform1f(u.uDisp, .6); gl.uniform1f(u.uClarity, .8 - arK * .15); gl.uniform1f(u.uEnv, .55); gl.uniform1f(u.uRB, RB); gl.uniform1f(u.uWall, w); gl.uniform3fv(u.uGlowC, SP.B); gl.uniform3fv(u.uFogC, SP.bg1); gl.uniform3fv(u.uCamR, cam.R); gl.uniform3fv(u.uCamU, cam.U); gl.uniform3fv(u.uCamF, cam.F); gl.uniform1i(u.uVid, 0); };
+  const within = vr && len(cam.pos) < RB;
+  const domeU = (w) => { const p = within ? vr.film : P.dome, u = p.u; common(p, v); gl.uniform1f(u.uThick, 420); gl.uniform1f(u.uIrid, .95); gl.uniform1f(u.uWobble, .35 + breath.be * .9); gl.uniform1f(u.uDisp, .6); gl.uniform1f(u.uClarity, .8 - arK * .15); gl.uniform1f(u.uEnv, .55); gl.uniform1f(u.uRB, RB); gl.uniform1f(u.uWall, w); gl.uniform1f(u.uWithin, within ? .22 : 0); gl.uniform3fv(u.uGlowC, SP.B); gl.uniform3fv(u.uFogC, SP.bg1); if (within) return; gl.uniform3fv(u.uCamR, cam.R); gl.uniform3fv(u.uCamU, cam.U); gl.uniform3fv(u.uCamF, cam.F); gl.uniform1i(u.uVid, 0); };
   gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.enable(gl.CULL_FACE); gl.cullFace(gl.FRONT);
   domeU(.55); gl.bindVertexArray(M.dome.vao); gl.drawElements(gl.TRIANGLES, M.dome.n, gl.UNSIGNED_SHORT, 0);
   gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE);
   // opaque
   gl.enable(gl.DEPTH_TEST); gl.depthMask(true);
-  common(P.isl); gl.uniform3fv(P.isl.u.uMoss0, SP.moss0); gl.uniform3fv(P.isl.u.uMoss1, SP.moss1); gl.uniform3fv(P.isl.u.uRock, SP.rock);
+  common(P.isl, v); gl.uniform3fv(P.isl.u.uMoss0, SP.moss0); gl.uniform3fv(P.isl.u.uMoss1, SP.moss1); gl.uniform3fv(P.isl.u.uRock, SP.rock); gl.uniform1f(P.isl.u.uCaus, level > 0 ? 1 : 0);
   gl.bindVertexArray(M.isl.vao); gl.drawElements(gl.TRIANGLES, M.isl.n, gl.UNSIGNED_SHORT, 0);
-  const drawInst = (prog, mesh, I) => { if (!I.n) return; gl.bindBuffer(gl.ARRAY_BUFFER, I.buf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, I.data, 0, I.n * IF); gl.useProgram(prog); gl.bindVertexArray(mesh.vao); gl.drawElementsInstanced(gl.TRIANGLES, mesh.n, gl.UNSIGNED_SHORT, 0, I.n); };
-  common(P.goo); drawInst(P.goo, M.cyl, inst.cyl); drawInst(P.goo, M.sph, inst.sph);
-  common(P.pet); gl.uniform3fv(P.pet.u.uPIn, SP.pIn); gl.uniform3fv(P.pet.u.uPTip, SP.pTip); drawInst(P.pet, M.pet, inst.pet);
-  common(P.eye); const ue = P.eye.u; gl.uniform3fv(ue.uSkin, SP.skin); gl.uniform1f(ue.uRoll, gutRoll); gl.uniform1f(ue.uFly, gutFly); gl.uniform1f(ue.uZoom, 1 + breath.be * .6); gl.uniform1f(ue.uHue, gutHue); gl.uniform1f(ue.uSpiral, K.spiral);
-  drawInst(P.eye, M.eye, inst.eye);
-  // additive fluff
+  const drawInst = (mesh, I) => { if (!I.n) return; gl.bindVertexArray(mesh.vao); gl.drawElementsInstanced(gl.TRIANGLES, mesh.n, gl.UNSIGNED_SHORT, 0, I.n); };
+  common(P.goo, v); drawInst(vr ? vr.cyl : M.cyl, inst.cyl); drawInst(vr ? vr.orb : M.sph, inst.sph); if (vr){ drawInst(vr.sph, small.sph); drawInst(vr.drop, small.drop); }
+  common(P.pet, v); gl.uniform3fv(P.pet.u.uPIn, SP.pIn); gl.uniform3fv(P.pet.u.uPTip, SP.pTip); drawInst(M.pet, inst.pet);
+  common(P.eye, v); const ue = P.eye.u; gl.uniform1i(ue.uDeep, vr ? [3, 5, 7][level] : 12); gl.uniform3fv(ue.uSkin, SP.skin); gl.uniform1f(ue.uRoll, gutRoll); gl.uniform1f(ue.uFly, gutFly); gl.uniform1f(ue.uZoom, 1 + breath.be * .6); gl.uniform1f(ue.uHue, gutHue); gl.uniform1f(ue.uSpiral, K.spiral);
+  drawInst(M.eye, inst.eye); if (vr){ drawInst(vr.eye, small.eye); drawInst(vr.tiny, small.tiny); }
+  // additive fluff. In a headset points and lines are little sheets in the room instead: see "the headset"
+  const flock = (page, room, o, mode, n) => { if (!o.n) return; if (vr) return drawSheets(room, o, v); common(page, v); gl.bindVertexArray(o.vao); gl.drawArrays(mode, 0, n); };
   gl.depthMask(false); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
-  if (LN.n){ common(P.lin); gl.bindBuffer(gl.ARRAY_BUFFER, LN.buf); gl.bufferData(gl.ARRAY_BUFFER, LN.data.subarray(0, LN.n * 8), gl.DYNAMIC_DRAW); gl.bindVertexArray(LN.vao); gl.drawArrays(gl.LINES, 0, LN.n * 2); }
-  if (pap.n){ common(P.pap); gl.bindBuffer(gl.ARRAY_BUFFER, pap.buf); gl.bufferData(gl.ARRAY_BUFFER, pap.data.subarray(0, pap.n * 7), gl.DYNAMIC_DRAW); gl.bindVertexArray(pap.vao); gl.drawArrays(gl.POINTS, 0, pap.n); }
+  flock(P.lin, vr && vr.lin, LN, gl.LINES, LN.n * 2); flock(P.pap, vr && vr.pap, pap, gl.POINTS, pap.n);
   gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-  if (bub.n){ common(P.bub); gl.bindBuffer(gl.ARRAY_BUFFER, bub.buf); gl.bufferData(gl.ARRAY_BUFFER, bub.data.subarray(0, bub.n * 7), gl.DYNAMIC_DRAW); gl.bindVertexArray(bub.vao); gl.drawArrays(gl.POINTS, 0, bub.n); }
-  // dome front
-  gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); domeU(1); gl.bindVertexArray(M.dome.vao); gl.drawElements(gl.TRIANGLES, M.dome.n, gl.UNSIGNED_SHORT, 0);
+  flock(P.bub, vr && vr.bub, bub, gl.POINTS, bub.n);
+  // dome front. Who stands in the bubble has all of it behind everything else
+  if (!within){ gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); domeU(1); gl.bindVertexArray(M.dome.vao); gl.drawElements(gl.TRIANGLES, M.dome.n, gl.UNSIGNED_SHORT, 0); }
   gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND); gl.depthMask(true); gl.bindVertexArray(null);
 }
 
+/* ================= the headset ================= */
+/* gooae-xr.js opens the session, holds the bubble in the hands and calls step() once a frame and draw() once an eye.
+   Here is what is the hydra's own: three breaths instead of one, hands among the heads, and sheets in place of points and lines.
+   blowers is null on the page and [left hand, right hand, mouth] inside. */
+let gear = null, onIsland = false;
+const newBlower = (id) => ({ id, from: [0, 0, 0], dir: [0, 0, -1], vel: [0, 0, 0], on: false, near: 1, far: 9, held: false, since: 0, tick: 0, motes: 0, on2: null, raw: 0, b: 0, charge: 0, be: 0, onset: false, prevB: 0, quiet: 0 });
+const isLarge = () => xr.world.scale > .22;     // the bubble is over two metres across: you are in it, not beside it
+const copy3 = (to, from) => { to[0] = from[0]; to[1] = from[1]; to[2] = from[2]; };
+
+/** In place of readBreath: every blower takes its place and its strength, and the page's breath becomes the strongest of them. */
+function breathe(raw, dt){
+  const s = xr.world.scale; let b = 0, be = 0, charge = 0, onset = false;
+  for (let i = 0; i < 3; i++){
+    const w = blowers[i], h = i < 2 ? xr.hands[i] : null; let pull = raw;
+    if (h){
+      w.on = h.on && !h.onDock;            // a finger on the dock works the dock, not the flower. on: it can be felt
+      if (h.on){ copy3(w.from, h.tip); copy3(w.dir, h.dir); copy3(w.vel, h.vel); }
+      // a wand has a trigger that knows how hard. A bare hand only knows yes, so its breath grows while the pinch lasts
+      pull = !w.held || !h.on ? 0 : h.kind === 'wand' ? Math.pow(clamp((h.trigger - .15) / .85, 0, 1), 1.2) : Math.min(1, .3 + (T - w.since) * .5);
+    } else { copy3(w.from, xr.head.pos); copy3(w.dir, xr.head.dir); w.from[1] -= .07 / s; }
+    w.near = clamp(.1 / s, .4, 1.35); w.far = Math.max(9, 1.35 / s);
+    swell(w, pull, dt);
+    b = Math.max(b, w.b); be = Math.max(be, w.be); charge = Math.max(charge, w.charge); onset = onset || w.onset;
+    if (h && w.b > .06 && (w.tick -= dt) < 0){ w.tick = .07; xr.buzz(w.id, .06 + .3 * w.be, 45); }
+  }
+  breath.raw = raw; breath.b = breath.prevB = b; breath.be = be; breath.charge = charge; breath.onset = onset;
+  breath.quiet = b < LADDER.spin ? breath.quiet + dt : 0;
+}
+/** A hand in the air: it drags along what floats near it, and what floats goes round it. */
+function stir(p, w){
+  const r = clamp(.45 / xr.world.scale, .5, 1.7);
+  { const e = xr.head.pos, far = Math.min(.5 / xr.world.scale, 3), dx = p[0] - e[0], dy = p[1] - e[1], dz = p[2] - e[2], d = Math.hypot(dx, dy, dz) || 1; if (d < far){ const k = 14 * (1 - d / far) / d; w[0] += dx * k; w[1] += dy * k; w[2] += dz * k; } }      // not into the eyes
+  for (let i = 0; i < 2; i++){
+    const o = blowers[i]; if (!o.on) continue;
+    const dx = p[0] - o.from[0], dy = p[1] - o.from[1], dz = p[2] - o.from[2], d = Math.hypot(dx, dy, dz); if (d < 1e-4) continue;
+    if (d > r){ if (isLarge() && d < r * 4){ const k = .7 * (1 - d / r / 4) / d; w[0] -= dx * k; w[1] -= dy * k - .1; w[2] -= dz * k; } continue; }       // from further off they come to see whose hand that is
+    const f = (1 - d / r) * (1 - d / r) * 2, v = Math.min(1, 5 / (Math.hypot(o.vel[0], o.vel[1], o.vel[2]) + 1e-6)), out = (.45 - d / r) * 1.6;
+    w[0] += f * (o.vel[0] * v + dz / d * 1.1 + dx / d * out); w[1] += f * (o.vel[1] * v + .55 + dy / d * out); w[2] += f * (o.vel[2] * v - dx / d * 1.1 + dz / d * out);
+  }
+}
+/** Things that lie on the moss fly up when a hand sweeps over them. */
+function lifted(p){
+  const s = xr.world.scale, r = clamp(.3 / s, .4, 1.2);
+  for (let i = 0; i < 2; i++){ const o = blowers[i]; if (o.on && Math.hypot(p[0] - o.from[0], p[1] - o.from[1], p[2] - o.from[2]) < r && Math.hypot(o.vel[0], o.vel[1], o.vel[2]) * s > .22) return true; }
+  return false;
+}
+/** Heads lean away from hands that push them, and out of your face: as far as their petals reach toward it, whichever way they point just now. */
+function keepClear(h, dt){
+  if (!h.M) return; const s = xr.world.scale;
+  const lean = (from, r, push) => { const x = h.center[0] - from[0], y = h.center[1] - from[1], z = h.center[2] - from[2], d = Math.hypot(x, y, z); if (d >= r) return; const l = Math.hypot(x, z) || 1, k = push * (1 - d / r) * dt; h.bendV[0] += x / l * k; h.bendV[1] += z / l * k; };
+  let reach = h.R * 1.5;
+  if (h.petals.length){
+    const to = Math.acos(clamp(dot(h.face, norm(sub(xr.head.pos, h.center))), -1, 1)), lift = lerp(1.45, .06, smooth(.35, 1, h.g));
+    reach = Math.max(reach, (.12 + .88 * easeOutBack(h.g)) * (h.R * .72 * Math.sin(to) + h.pLen * 1.12 * Math.max(0, Math.sin(lift + to))));
+  }
+  lean(xr.head.pos, Math.min(.55 / s, 3) + reach, 110);
+  for (let i = 0; i < 2; i++) if (blowers[i].on && !xr.hands[i].gripping) lean(blowers[i].from, h.R * 1.15, 45);
+}
+/** A new body leaves its widest gap to whoever stands in the bubble, instead of growing a stem through them. */
+function growAround(){
+  const e = xr.head.pos; if (!isLarge() || Math.hypot(e[0], e[2]) < .5 || len(e) > RB) return;
+  const turn = Math.atan2(e[2], e[0]) - widestGap(); for (const h of heads) h.ang += turn;
+}
+/** Last resort for the eyes: a petal that would still come nearer than a hand's length folds back to where it grows. In a bubble one holds they are small, and one may look at them from close by. */
+function drawBack(m){
+  if (!blowers) return m;
+  const e = xr.head.pos, x = e[0] - m[12], y = e[1] - m[13], z = e[2] - m[14], l2 = m[4] * m[4] + m[5] * m[5] + m[6] * m[6], t = clamp((x * m[4] + y * m[5] + z * m[6]) / l2, 0, 1);
+  const d = Math.hypot(x - m[4] * t, y - m[5] * t, z - m[6] * t), far = Math.min(.45 / xr.world.scale, .6 * Math.sqrt(l2)); if (d >= far) return m;
+  const k = Math.max(1e-3, smooth(.5, 1, d / far)); for (let i = 0; i < 12; i++) m[i] *= k; return m;
+}
+/* Fluff over fluff is what costs a headset most: after a gust the loose seeds and the new body's lie over each other, a dozen deep.
+   So their size in the eye is added up, and when it is too much some leave, little by little and always the same ones first, and the rest shine a bit more. */
+let fluffAll = 0, fluffKeep = 1;
+function thinOut(){
+  // a few hundred eyes round your face: the smallest of them get by with fewer corners
+  bigAt = clamp(bigAt + ([10, 12, 15][xr.level] - inst.eye.n) * .015, 7, 19); tinyAt = clamp(tinyAt + ([90, 120, 150][xr.level] - small.eye.n) * .004, 22, 60);
+  const most = [2.5, 4, 6][xr.level], goal = Math.min([.35, .6, 1][xr.level], most / Math.max(fluffAll, 1e-3)); fluffKeep += (goal - fluffKeep) * .08; fluffAll = 0;
+}
+function fluffHere(p, size, seed){
+  const x = p[0] - cam.pos[0], y = p[1] - cam.pos[1], z = p[2] - cam.pos[2]; fluffAll += Math.min(1, size * size / (x * x + y * y + z * z + 1e-6));
+  return clamp((fluffKeep * 1.125 - (seed * 7.13) % 1) * 8, 0, 1) * (1 + .25 * Math.min(1, (1 - fluffKeep) * 2.5));
+}
+/** The tap of the page: a fingertip or a wand that comes to a head, a stem or a seed sends a ripple from there. Once, until it has left. */
+function poke(){
+  const lim = clamp(.02 / xr.world.scale, .1, .3);
+  for (let i = 0; i < 2; i++){
+    const w = blowers[i], h = xr.hands[i]; let head = null, node = -1, best = 1e9;
+    if (w.on && !h.gripping) for (const hd of heads){
+      if (!hd.M) continue; const c = hd.center, dc = Math.hypot(c[0] - w.from[0], c[1] - w.from[1], c[2] - w.from[2]);
+      const at = (n, r) => { const d = Math.hypot(nodePos[n * 3] - w.from[0], nodePos[n * 3 + 1] - w.from[1], nodePos[n * 3 + 2] - w.from[2]); if (d < r && d < best){ best = d; node = n; head = hd; } };
+      const more = w.on2 === hd ? 1.5 : 1;
+      for (const n of hd.stem) at(n, (lim + .12) * more);
+      if (dc < hd.R * 3){ at(hd.hub, hd.R * .62 * more); for (const p of hd.petals) if (p.on) at(p.node, (lim + .1) * more); for (const q of hd.seeds) if (q.on) at(q.node, lim * more); }
+    }
+    if (head && head !== w.on2){ emit(node, 1.35); head.eye.blinkT = T; startle(.35); xr.buzz(w.id, .5, 24); }
+    w.on2 = head;
+    // the beam ends on the head it points at
+    let reach = null;
+    if (h.on) for (const hd of heads){ const x = sub(hd.center, h.origin), t = dot(x, h.dir); if (t > 0 && Math.sqrt(Math.max(0, dot(x, x) - t * t)) < hd.R * .8 && (reach === null || t < reach)) reach = t; }
+    h.reach = reach;
+  }
+}
+
+/* The breath itself, to be seen: glitter out of the fingertip. Speeds and sizes are metres, whatever size the bubble has. */
+let motes = [];
+function blowMotes(dt){
+  const s = xr.world.scale, most = [40, 90, 150][xr.level];
+  for (const w of blowers){
+    if (w.b < .05) continue; w.motes += dt * 150 * w.b * (xr.level > 0 ? 1 : .4);
+    for (; w.motes >= 1; w.motes--){
+      if (motes.length >= most) continue;
+      const r = () => (Math.random() - .5) * .34, v = (.7 + 1.5 * w.b) * (.75 + Math.random() * .5) / s;
+      motes.push({ p: add(w.from, scl(w.dir, Math.random() * .05 / s)), v: scl(norm(add(w.dir, [r(), r(), r()])), v), life: .9 + Math.random() * .5, t: 0, size: (.007 + .015 * Math.random()) / s, seed: Math.random() });
+    }
+  }
+  const drag = Math.exp(-dt * 1.5);
+  motes = motes.filter((m) => (m.t += dt) < m.life);
+  for (const m of motes) for (let k = 0; k < 3; k++){ m.v[k] = m.v[k] * drag + Math.sin(T * 5 + m.seed * 40 + k * 2 + m.p[k]) * .25 * dt / s; m.p[k] += m.v[k] * dt; }
+}
+function showBreath(){ for (const m of motes){ const f = m.t / m.life; addPap(m.p, m.size * (.5 + f), 1.1 * Math.min(1, f * 9) * (1 - f), 1.001 + m.seed, m.seed + T * .2); } }
+
+/* A point is a square of pixels: it stays upright on the lens when the head tilts, vanishes when its middle leaves the picture and cannot
+   grow past what the chip allows. A line is a pixel wide, a hair in a headset. So in there both are sheets that stand in the room and turn to the head. */
+function makeGear(){
+  const SHEET = VH + `in vec3 aPos;in vec4 aP;uniform mat4 uVP;uniform vec3 uHead;out vec4 vP;out vec2 vQ;
+void main(){vP=aP;vQ=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;
+ vec3 z=normalize(uHead-aPos+vec3(1e-5,0.,0.)),x=normalize(cross(vec3(0.,1.,0.),z)),y=cross(z,x);
+ gl_Position=uVP*vec4(aPos+(x*vQ.x+y*vQ.y)*SIZE,1.);
+ float n=smoothstep(.07,.3,(uVP*vec4(aPos,1.)).w);if(n<=0.)gl_Position=vec4(2.,2.,2.,1.);vP.y*=n;}`;       // w is metres: nothing that glows comes into the eyes
+  const onSheet = (fs) => fs.replace('in vec4 vP;', 'in vec4 vP;in vec2 vQ;').replace('gl_PointCoord*2.-1.', 'vQ');
+  const LINE = VH + `in vec4 aP0;in vec4 aP1;uniform mat4 uVP;uniform vec3 uCam;uniform float uPx;out float vA;out float vS;
+void main(){float e=float(gl_VertexID>>1);vec3 p=mix(aP0.xyz,aP1.xyz,e),to=uCam-p;vS=float(gl_VertexID&1)*2.-1.;
+ float w=max(.0075,.75*length(to)/uPx);vA=mix(aP0.w,aP1.w,e)*min(1.,.011/w);
+ gl_Position=uVP*vec4(p+normalize(cross(aP1.xyz-aP0.xyz,to)+vec3(1e-7))*vS*w,1.);vA*=smoothstep(.07,.3,gl_Position.w);}`;
+  const POOL = VH + `uniform mat4 uVP;uniform vec3 uMid,uAx,uAz;out vec2 vQ;void main(){vQ=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;gl_Position=uVP*vec4(uMid+uAx*vQ.x+uAz*vQ.y,1.);}`;
+  const FS_POOL = FH + `in vec2 vQ;uniform float uGlow;
+` + FS_ISL.slice(FS_ISL.indexOf('vec2 h22'), FS_ISL.indexOf('void main')) + `void main(){float r=length(vQ);if(r>1.)discard;
+ float wob=vnoise3(vec3(vQ*2.5,uTime*.2))-.5,ring=r+wob*.1,soft=1.-r;
+ vec3 c=mix(uA,uB,.35)*.10*soft*soft;
+ vec3 k=(ring-vec3(.5,.44,.38))/vec3(.11);c+=exp(-k*k)*.07*(.6+.8*vnoise3(vec3(vQ*4.,uTime*.25+4.)));     // the film bends the colours apart: red outside, blue inside
+ c+=caustic(vQ*3.4,uTime*.8)*mix(uSunCol,uB,.3)*.11*smoothstep(.62,.1,r)*(1.+uBreath);
+ c*=uGlow;c+=(h21(gl_FragCoord.xy)-.5)/255.;o=vec4(max(c,0.),0.);}`;                   // the noise keeps so dark a glow from showing steps
+  // FS_DOME for whoever stands in the bubble, where the film is all they see. It bends slowly, so its waves are worked out at the corners of the
+  // mesh and not in every pixel, and it mirrors no window: straight through, there is next to nothing to be seen of one.
+  // e4, e5, e6 are the page's pow(e, 5 - 1.08 and on), nearly
+  const VS_FILM = VH + `in vec3 aPos;uniform mat4 uVP;uniform float uRB,uTime,uBreath;out vec3 vW,vN,vWob;out float vSwirl;
+` + FH.slice(FH.indexOf('float h31'), FH.indexOf('vec3 hueRot')) + `void main(){vN=aPos;vW=aPos*uRB;gl_Position=uVP*vec4(vW,1.);float tt=uTime*(.25+uBreath*1.4);vec3 q=vW*.22;
+ vWob=vec3(vnoise3(q+vec3(tt,0.,0.)),vnoise3(q+vec3(0.,tt*1.3,5.2)),vnoise3(q+vec3(3.1,0.,tt*.8)))-.5;vSwirl=vnoise3(vW*.12+vec3(0.,-uTime*(.05+uBreath*.4),0.)+vWob*2.);}`;
+  const FS_FILM = FH + `in vec3 vW,vN,vWob;in float vSwirl;uniform float uThick,uIrid,uWobble,uClarity,uEnv,uRB,uWall,uWithin;uniform vec3 uGlowC,uFogC;
+void main(){vec3 V=normalize(uCam-vW),N=normalize(vWob*uWobble*.6-normalize(vN));float c=clamp(abs(dot(N,V)),0.,1.);
+ float d=uThick*(.35+.85*(.55+.45*(.5-.5*vW.y/uRB))*(.7+.6*vSwirl));vec3 fl=film(d,c);
+ float e=1.-c,e2=e*e,e4=e2*e2;vec3 F=.04+.96*vec3(e4,e4*e,e4*e2),env=uGlowC*.3*smoothstep(0.,-.6,reflect(-V,N).y)+uFogC*.3+uEnv;
+ vec3 col=mix(F,fl*F*2.2,uIrid)*env+fl*fl*fl*uWithin*(.2+vSwirl*vSwirl*1.8);
+ float a=clamp(max(F.r,max(F.g,F.b))*.35,0.,.6)*(1.-uClarity*.6);o=vec4(tone(col)*uWall,a*uWall);}`;
+  // attributes of a list, one step a thing instead of one step a corner
+  const sheets = (o, step, sizes) => { const vao = gl.createVertexArray(); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, o.buf); let off = 0; sizes.forEach((n, i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, step * 4, off * 4); gl.vertexAttribDivisor(i, 1); off += n; }); gl.bindVertexArray(null); return vao; };
+  const list = (cap) => { const I = { cap, buf: gl.createBuffer(), data: new Float32Array(cap * IF), n: 0 }; gl.bindBuffer(gl.ARRAY_BUFFER, I.buf); gl.bufferData(gl.ARRAY_BUFFER, I.data.byteLength, gl.DYNAMIC_DRAW); return I; };
+  ATTR.aP0 = 0; ATTR.aP1 = 1;
+  // FS_PAP once, into a picture: spokes, tips, core and flare. Hundreds of puffs lie over each other in there, and the picture's smaller
+  // copies also keep the thin spokes from glittering when the head moves
+  const puff = makeTex(), size = 256, fb = gl.createFramebuffer(), bake = program(VS_TRI, VH + `in vec2 vUV;out vec4 o;void main(){vec2 q=vUV*2.-1.;float r=length(q),a=atan(q.y,q.x),k=.5+.5*cos(a*15.),e=smoothstep(1.,.9,r);
+ o=vec4(pow(k,22.)*smoothstep(1.,.25,r)*smoothstep(0.,.12,r),smoothstep(.12,0.,abs(r-.85))*pow(k,6.),exp(-r*r*45.),(exp(-abs(q.x)*28.)*exp(-abs(q.y)*2.5)+exp(-abs(q.y)*28.)*exp(-abs(q.x)*2.5))*.5)*e;}`);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, size, size, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, puff, 0); gl.viewport(0, 0, size, size);
+  gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.useProgram(bake); gl.bindVertexArray(emptyVAO); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.bindVertexArray(null);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteFramebuffer(fb); gl.deleteProgram(bake);
+  gl.bindTexture(gl.TEXTURE_2D, puff); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+  // a seed number over 1 is a mote of breath: too small for spokes, so a soft spark
+  const FS_PUFF = FH + `in vec4 vP;in vec2 vQ;in vec3 vT;uniform sampler2D uPuff;
+void main(){float r=length(vQ);if(r>1.)discard;vec3 fl=.5+.5*cos(6.283*(vP.w+r*.8+vec3(0.,.33,.67))),c;
+ if(vP.z>1.)c=mix(vec3(1.),fl,.65)*(exp(-r*r*8.)*smoothstep(1.,.6,r));
+ else{vec4 t=texture(uPuff,vT.xy);c=vec3(.95,.92,1.)*(t.r*.3+t.b*.22+t.g*.35)+fl*(t.a*2.*vT.z*1.8+t.r*.18+t.g*.28);}
+ o=vec4(c*vP.y,0.);}`;
+  inst.eyes = list(CAP.eye); inst.dots = list(CAP.eye); inst.balls = list(CAP.sph); inst.drips = list(CAP.sph);
+  return {
+    eye: meshVAO(sphereMesh(7, 12), inst.eyes.buf), tiny: meshVAO(sphereMesh(4, 8), inst.dots.buf), sph: meshVAO(sphereMesh(10, 16), inst.balls.buf), drop: meshVAO(sphereMesh(6, 10), inst.drips.buf), orb: meshVAO(sphereMesh(26, 40), inst.sph.buf), cyl: meshVAO(cylMesh(20), inst.cyl.buf),
+    puff,
+    pap: { p: program(SHEET.replace('SIZE', 'aP.x*.5').replace('out vec2 vQ;', 'out vec2 vQ;out vec3 vT;uniform float uTime;').replace(/\}$/, 'float s=aP.z,a=s*1.3333,c=cos(a),n1=sin(a);vT=vec3((vQ*mat2(c,n1,-n1,c))*.5+.5,pow(.5+.5*sin(uTime*(3.+s*5.)+s*40.),24.));}'), FS_PUFF), vao: sheets(pap, 7, [3, 4]) },
+    bub: { p: program(SHEET.replace('SIZE', 'aP.x*(1.+aP.w*.8)'), onSheet(FS_BUB)), vao: sheets(bub, 7, [3, 4]) },
+    lin: { p: program(LINE, FS_LIN.replace('in float vA;', 'in float vA;in float vS;').replace('vA*.55', 'vA*.55*smoothstep(1.,.25,abs(vS))')), vao: sheets(LN, 8, [4, 4]) },
+    pool: program(POOL, FS_POOL), film: program(VS_FILM, FS_FILM),
+  };
+}
+function drawSheets(s, o, v){ common(s.p, v); if (s.p.u.uHead) gl.uniform3fv(s.p.u.uHead, cam.pos); if (s.p.u.uPuff){ gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, gear.puff); gl.uniform1i(s.p.u.uPuff, 1); gl.activeTexture(gl.TEXTURE0); } gl.bindVertexArray(s.vao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, o.n); }
+/** The light the bubble throws on the floor, so that it hangs over something. Gone when you stand in it, and in your own room. */
+function drawPool(v){
+  const s = xr.world.scale, glow = 1 - smooth(.13, .24, s); if (glow <= 0) return;
+  const c = xr.world.toRoom([0, 0, 0]), r = RB * s * 2.3, mid = xr.world.toToy([c[0], .002, c[2]]), u = gear.pool.u; if (c[1] < 0) return;
+  common(gear.pool, v); gl.uniform1f(u.uGlow, glow); gl.uniform3fv(u.uMid, mid); gl.uniform3fv(u.uAx, sub(xr.world.toToy([c[0] + r, .002, c[2]]), mid)); gl.uniform3fv(u.uAz, sub(xr.world.toToy([c[0], .002, c[2] + r]), mid));
+  gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.bindVertexArray(emptyVAO); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); gl.disable(gl.BLEND);
+}
+
+/** Where it hangs: a globe within reach, or the island as a place to stand on, facing the widest gap between two stems. */
+const STAND = 2.55, TALL = .5;                  // toy units from the bulb, metres in a unit
+/** The middle of the widest gap between two stems, as an angle round the bulb. */
+function widestGap(){
+  const a = heads.filter((h) => h.tilt > .1).map((h) => ((h.ang % TAU) + TAU) % TAU).sort((x, y) => x - y); let mid = Math.PI / 2, gap = -1;
+  a.forEach((x, i) => { const g = i + 1 < a.length ? a[i + 1] - x : a[0] + TAU - x; if (g > gap){ gap = g; mid = x + g / 2; } });
+  return mid;
+}
+function home(){
+  if (!onIsland) return { center: [0, 0, 0], radius: RB, size: .8, height: 1.47, ahead: 1 };
+  const mid = widestGap(), x = Math.cos(mid), z = Math.sin(mid), ground = islandH(x * STAND, z * STAND);
+  return { center: [0, ground + 1.15 / TALL, 0], radius: RB, size: 2 * RB * TALL, height: 1.15, ahead: STAND * TALL, yaw: -Math.atan2(x, z) };
+}
+let cameraWas = 0;
+const xr = window.GooXR ? GooXR.create({
+  gl, canvas: cv, tick: (now) => { step(now); }, draw, home, minScale: .3, maxScale: 9, ar: true,
+  title: () => SP.name,
+  hint: () => (xr.hands[0].kind === 'hand' && xr.hands[0].on ? 'Pinch to blow, longer is harder. Touch a head. Both hands hold the bubble.' : 'Trigger blows, harder is a gust. Touch a head. Grip holds the bubble.'),
+  menu: () => [
+    { id: 'species', label: 'Next species', press: () => { applySpecies(speciesI + 1); emit(ROOT, 1.4); xr.say(SP.name); } },
+    { id: 'mutate', label: 'Mutate', press: () => { regrow(); xr.say(heads.length + ' heads'); } },
+    { id: 'regrow', label: 'Regrow', press: () => { regrow(mutationSeed); } },
+    { id: 'stand', label: onIsland ? 'Hold it again' : 'Stand on it', on: onIsland, press: () => { onIsland = !onIsland; xr.home(); } },
+  ],
+  trigger: {
+    down: (h) => { const w = blowers[h.id === 'left' ? 0 : 1]; w.held = true; w.since = T; },
+    up: (h) => { if (blowers) blowers[h.id === 'left' ? 0 : 1].held = false; },
+  },
+  onStart: () => {
+    if (!gear) gear = makeGear();
+    small.eye = inst.eyes; small.tiny = inst.dots; fluffAll = 0; fluffKeep = 1; bigAt = 19; tinyAt = 60; small.sph = inst.balls; small.drop = inst.drips;
+    blowers = [newBlower('left'), newBlower('right'), newBlower(null)]; motes = []; onIsland = false;
+    pointers.clear(); cam.vyaw = cam.vpitch = 0;
+    // the front camera is the page's world, not this one: it neither shows nor films in here
+    cameraWas = arK; arK = 0; if (camStream) for (const t of camStream.getTracks()) t.enabled = false;
+    $('halo').style.opacity = '0';
+  },
+  onEnd: () => {
+    if (!blowers) return;
+    const m = blowers[2]; blowers = null; Object.assign(breath, { b: m.b, be: m.be, charge: m.charge, prevB: m.b });
+    small.eye = small.tiny = inst.eye; small.sph = small.drop = inst.sph; motes = []; for (const h of heads) h.air = everywhere;
+    arK = cameraWas; if (camStream) for (const t of camStream.getTracks()) t.enabled = true;
+    prev = performance.now(); frameAvg = 20; resize();
+  },
+}) : null;
+
 /* ================= loop ================= */
-let prev = performance.now(), acc = 0, paused = false;
-function frame(now){
-  if (paused) return;
+let prev = performance.now(), acc = 0, paused = false, loop = 0;
+const nextFrame = () => { cancelAnimationFrame(loop); loop = requestAnimationFrame(frame); };
+/** Everything but the picture. Returns the seconds that went by for the hydra. */
+function step(now){
   let dt = Math.min((now - prev) / 1000, .05); prev = now;
   frameAvg = frameAvg * .95 + dt * 1000 * .05;
   if (reduceMotion()) dt *= .35;
   T += dt;
   readBreath(dt);
   // video
-  const camLive = arOn && vidReady && vid && vid.readyState >= 2;
+  const camLive = !blowers && arOn && vidReady && vid && vid.readyState >= 2;
   if (camLive && vidFresh){ gl.bindTexture(gl.TEXTURE_2D, vidTex); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); try { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, vid); vidAsp = (vid.videoWidth || 16) / (vid.videoHeight || 9); } catch (e) {} if (vid.requestVideoFrameCallback) vidFresh = false; }
   arK += ((camLive ? 1 : 0) - arK) * Math.min(1, dt * 2.5);
-  updateCamera(dt);
+  if (blowers){ copy3(cam.pos, xr.head.pos); copy3(cam.F, xr.head.dir); } else updateCamera(dt);       // whoever looks is who all those eyes look at
   acc += dt; let steps = 0; while (acc >= 1 / 240 && steps < 14){ simStep(1 / 240); acc -= 1 / 240; steps++; } if (steps >= 14) acc = 0;
   updateHydra(dt);
+  if (blowers){ poke(); blowMotes(dt); }
   gutRoll += dt * (.15 + breath.be * 1.2); gutFly += dt * (.09 + breath.be * .6); gutHue += dt * (.2 + breath.be * 2.5);
-  buildInstances();
-  draw();
+  buildInstances(); upload();
+  return dt;
+}
+function frame(now){
+  if (paused) return;
+  if (xr && xr.active){ nextFrame(); return; }       // somebody is inside: the headset's own loop calls step() and draw(), and keeps the time
+  const dt = step(now);
+  draw(flatView());
   ui(dt);
   if (frameAvg > 40 && rscale > .45){ rscale *= .88; frameAvg = 28; resize(); }
   else if (frameAvg < 18 && rscale < 1){ rscale = Math.min(1, rscale * 1.05); frameAvg = 24; resize(); }
-  requestAnimationFrame(frame);
+  nextFrame();
 }
 
 /* ================= UI ================= */
@@ -1270,7 +1583,7 @@ function updateRecipe(){
 /* ================= shell hooks, test hooks, boot ================= */
 if (window.GooShell){
   GooShell.onPause(() => { paused = true; if (actx) actx.suspend().catch(() => {}); });
-  GooShell.onResume(() => { if (!paused) return; paused = false; prev = performance.now(); if (actx) actx.resume().catch(() => {}); requestAnimationFrame(frame); });
+  GooShell.onResume(() => { if (!paused) return; paused = false; prev = performance.now(); if (actx) actx.resume().catch(() => {}); nextFrame(); });
 }
 if (TEST){
   window.__bloom = {
@@ -1283,7 +1596,7 @@ if (TEST){
 applySpecies(0);
 mutate(QS.has('seed') ? +QS.get('seed') : 5555);
 resize();
-requestAnimationFrame(frame);
+nextFrame();
 })();
 </script>
 </body>
