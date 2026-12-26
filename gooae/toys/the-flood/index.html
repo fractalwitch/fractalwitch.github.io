@@ -1,0 +1,921 @@
+<!doctype html>
+<html lang="en" data-mode="toy">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="/gooae/shell/gooae-shell.css">
+<script src="/gooae/shell/gooae-shell.js" data-toy="the-flood" data-bar="#bar" data-panel=".dev" data-frame="full"></script>
+<script src="/gooae/shell/gooae-sound.js"></script>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>The Flood</title>
+<meta name="description" content="Stand inside a living medium of goo-light that answers your whole body: a WebXR piece for Quest headsets and bare hands, and for mouse and touch.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700&family=Silkscreen&family=Nunito:wght@400;700&display=swap">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js"}}</script>
+<script>if (/OculusBrowser|Quest|PicoBrowser|Wolvic/i.test(navigator.userAgent)) document.documentElement.classList.add('worn');</script>
+<style>
+:root {
+  --void: #0C0414; --plum: #1B0A2A; --milk: #F6E9FF; --violet: #8A2BFF; --magenta: #FF12A8; --cyan: #12D4FF; --rose: #FF7A52;
+  --title: "Cinzel Decorative", Georgia, serif; --label: Silkscreen, ui-monospace, monospace; --body: Nunito, ui-rounded, system-ui, sans-serif;
+  color-scheme: dark;
+}
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: var(--void); color: var(--milk); font: 16px/1.5 var(--body); -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+html[data-mode="dev"] .dev { -webkit-user-select: text; user-select: text; }
+[hidden] { display: none !important; }
+#flood { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: none; -webkit-tap-highlight-color: transparent; }
+#flood:focus-visible { box-shadow: inset 0 0 0 2px rgba(18, 212, 255, .5); }
+@media (pointer: fine) { #flood { cursor: none; } }
+
+/* 💋 the kiss that led the flat flood leads this one too */
+#kiss { position: fixed; left: 0; top: 0; font-size: 26px; line-height: 1; pointer-events: none; margin: -13px 0 0 -13px; filter: drop-shadow(0 0 9px rgba(255, 0, 255, .9)); opacity: 0; transition: opacity .3s; will-change: transform; }
+#phrase { position: fixed; left: 50%; top: 40%; transform: translate(-50%, -50%); font: 700 clamp(22px, 5.4vw, 58px)/1.2 var(--title); letter-spacing: .06em; text-align: center; color: #FFD9F6; text-shadow: 0 0 22px rgba(255, 0, 255, .95), 0 0 60px rgba(138, 43, 255, .9); opacity: 0; pointer-events: none; white-space: nowrap; }
+#phrase.say { animation: say 2.6s ease-out both; } @keyframes say { 0% { opacity: 0; letter-spacing: .5em; } 18% { opacity: .92; } 100% { opacity: 0; letter-spacing: -.12em; } }
+
+#intro { position: fixed; left: 50%; bottom: calc(118px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); width: min(92vw, 600px); text-align: center; pointer-events: none; transition: opacity .8s, transform .8s; text-shadow: 0 1px 2px #0C0414, 0 0 14px #0C0414, 0 0 28px #0C0414; }
+#intro::before { content: ""; position: absolute; z-index: -1; inset: -12px -8px -14px; border-radius: 34px; background: rgba(12, 4, 20, .62); box-shadow: 0 0 26px 14px rgba(12, 4, 20, .62); }
+#intro.gone { opacity: 0; transform: translate(-50%, 12px); visibility: hidden; transition: opacity .8s, transform .8s, visibility 0s .8s; }
+#intro h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }   /* the medium itself spells it */
+#intro p { margin: 0 auto 4px; max-width: 54ch; text-wrap: balance; } #intro .how { font-size: 15px; color: #E9C7FF; }
+#intro .go { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-top: 12px; }
+.jelly { pointer-events: auto; min-height: 52px; padding: 0 26px; border: 0; border-radius: 999px; cursor: pointer; font: 400 16px/1 var(--label); letter-spacing: .06em; text-transform: uppercase; color: #fff;
+  background: radial-gradient(circle at 26% 18%, rgba(255, 255, 255, .75), rgba(255, 255, 255, 0) 30%), linear-gradient(150deg, var(--magenta), var(--violet)); box-shadow: 0 5px 0 #4A0E8C, 0 8px 34px rgba(255, 18, 168, .5); transition: transform .14s; }
+.jelly:hover { transform: translateY(-2px); } .jelly:active { transform: translateY(3px); }
+.jelly.quiet { background: rgba(12, 4, 20, .78); border: 2px solid rgba(246, 233, 255, .55); }
+.mouse, .touch, .wand { display: none; } @media (pointer: fine) { .mouse { display: block; } } @media (pointer: coarse) { .touch { display: block; } }
+.worn .mouse, .worn .touch { display: none; } .worn .wand { display: block; }
+
+/* the flat dock: the same six beads that float in the headset */
+#dock { position: fixed; left: 50%; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); display: flex; align-items: flex-start; gap: clamp(2px, 1vw, 10px); padding: 8px clamp(6px, 1.4vw, 14px) 6px; border-radius: 30px; background: rgba(12, 4, 20, .62); border: 1px solid rgba(255, 150, 240, .22); max-width: calc(100vw - 12px); }
+.bead { --hue: var(--magenta); width: clamp(42px, 11.4vw, 72px); padding: 0; border: 0; background: none; color: var(--milk); cursor: pointer; font: 400 10px/1.2 var(--label); text-transform: uppercase; display: grid; justify-items: center; gap: 5px; -webkit-tap-highlight-color: transparent; }
+.bead i { width: 44px; height: 44px; max-width: 100%; border-radius: 50%; display: grid; place-items: center; box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--hue) 75%, transparent), inset 0 -8px 16px color-mix(in srgb, var(--hue) 45%, transparent); background: radial-gradient(circle at 32% 22%, rgba(255, 255, 255, .5), rgba(255, 255, 255, 0) 26%), rgba(40, 10, 62, .9); transition: transform .16s, box-shadow .16s; }
+.bead:hover i { transform: translateY(-2px) scale(1.05); }
+.bead[aria-pressed="true"] i { box-shadow: 0 0 20px var(--hue), inset 0 0 0 2px #fff; background: radial-gradient(circle at 32% 22%, rgba(255, 255, 255, .75), rgba(255, 255, 255, 0) 28%), var(--hue); }
+.bead svg { width: 25px; height: 25px; fill: none; stroke: #fff; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.bead span { max-width: 100%; overflow-wrap: anywhere; text-align: center; } @media (max-width: 620px) { .bead span { display: none; } .bead { width: clamp(36px, 11.6vw, 52px); } .bead i { width: 40px; height: 40px; } }
+.sep { width: 1px; align-self: stretch; margin: 6px 2px; background: rgba(255, 190, 245, .25); }
+.bead:focus-visible, .jelly:focus-visible, .btn:focus-visible { outline: 3px solid var(--cyan); outline-offset: 3px; border-radius: 18px; }
+@media (max-height: 460px) { .bead span { display: none; } #intro { bottom: 78px; } #intro .how { font-size: 13px; } }
+
+.gs-extras button[hidden] { display: none !important; } .gs-bar .gs-pill:not([aria-pressed="true"]), .gs-bar .gs-extras button { background-color: rgba(12, 4, 20, .62); }
+html[data-gs-preview] #intro, html[data-gs-preview] #dock, html[data-gs-preview] #kiss, html[data-gs-preview] #phrase { display: none; }
+.dev { display: none; }
+html[data-mode="dev"] .dev { display: flex; flex-direction: column; gap: 8px; position: fixed; right: calc(12px + env(safe-area-inset-right, 0px)); top: calc(68px + env(safe-area-inset-top, 0px)); width: min(300px, calc(100vw - 24px)); max-height: calc(100% - 190px); overflow: auto; padding: 14px 16px; border-radius: 20px; background: rgba(12, 4, 20, .88); border: 1px solid rgba(255, 255, 255, .16); font-size: 14px; }
+.dev h2 { margin: 0; font: 400 13px/1.4 var(--label); letter-spacing: .1em; text-transform: uppercase; color: #FF8FE0; }
+#stats, #meters { margin: 0; font: 12px/1.6 ui-monospace, Menlo, Consolas, monospace; color: #E3C4FF; white-space: pre; overflow-x: auto; }
+.dev label { display: flex; gap: 8px; align-items: center; min-height: 32px; }
+#lost { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px; padding: 24px; text-align: center; background: var(--void); }
+@media (prefers-reduced-motion: reduce) { #intro, .jelly, .bead i { transition: none; } #phrase.say { animation-duration: 2.6s; animation-timing-function: linear; letter-spacing: .06em; } }
+</style>
+</head>
+<body>
+<canvas id="flood" tabindex="0" aria-label="A living medium of goo-light. Move to part it, drag to splash, tap to open a black hole. Keys 1 to 6 change the mode, Q to P are the ten gestures, Tab goes on to the buttons."></canvas>
+<div id="phrase" aria-hidden="true"></div><div id="kiss" aria-hidden="true">💋</div>
+
+<section id="intro" aria-label="How to begin">
+  <h1>THE FLOOD</h1>
+  <p class="how mouse">Move to part it, drag to splash, tap or hold for Black Hole Vore. Right-drag turns, the wheel steps back. Keys Q to P are ten gestures.</p>
+  <p class="how touch">One finger parts it, two are two hands. Tap or hold for Black Hole Vore.</p>
+  <p class="how wand">Bare hands first. Palms up, spread, press, pinch, pour. Look into your palm for the beads, clap for the next mode, two fists swallow it all.</p>
+  <div class="go"><button type="button" class="jelly" id="goVoid" hidden>Enter the void</button><button type="button" class="jelly quiet" id="goRoom" hidden>Flood my room</button></div>
+</section>
+
+<nav id="dock" aria-label="Modes"></nav>
+<nav id="bar" aria-label="Ways in"><button type="button" id="help" aria-label="How to touch it">?</button></nav>
+
+<aside class="dev" aria-label="Dev">
+  <h2>What it costs</h2><p id="stats"></p>
+  <h2>What it feels</h2><p id="meters"></p>
+  <label><input type="checkbox" id="pure"> Plain VR session (no room switch, a little lighter)</label>
+</aside>
+
+<div id="lost" hidden><p>The flood could not be loaded. It needs its 3D library from the network, and a browser from 2023 or later.</p><button type="button" class="jelly" onclick="location.reload()">Reload</button></div>
+<noscript><p style="position:fixed;inset:40% 0 auto;text-align:center">The flood is made of JavaScript and light. It needs both.</p></noscript>
+<script>addEventListener('error', function (e) { if (e.target && e.target.tagName === 'SCRIPT') document.getElementById('lost').hidden = false; }, true);
+if (!(window.HTMLScriptElement && HTMLScriptElement.supports && HTMLScriptElement.supports('importmap'))) document.getElementById('lost').hidden = false;</script>
+<script type="module">
+// ♾️ THE FLOOD: a substance to stand inside. One file, no build step; three.js comes from jsdelivr.
+//
+//   shaders     the medium: a stateful particle simulation (position and velocity live in textures), its droplets, gems and ribbons
+//   hands       one 25-joint skeleton for everybody: bare hands, controllers, mouse, touch and the ghost all move the same bones
+//   gestures    continuous weights read from that skeleton, never triggers. They become pools, streams, waves and vortices for the simulation
+//   the rest    vore, modes, docks, sound, headset sessions, the quality ladder
+//
+// World space is the headset's own floor space in metres: nobody is ever moved, the medium comes to the body.
+let THREE;
+try { THREE = await import('three'); } catch (e) { console.warn('[flood]', e.message); document.getElementById('lost').hidden = false; throw e; }
+
+const HALF_BEAT = 0.42;                                       // 🌀 how late the tide answers its moon, in seconds
+const MODES = [['celestial', 'Celestial', '#B04BFF'], ['mirror', 'Mirror', '#12D4FF'], ['tesseract', 'Tesseract', '#7A3BFF'], ['orb', 'Orb', '#FF7A52'], ['triskelion', 'Triskelion', '#FF12A8'], ['vore', 'Vore', '#E0004F']];
+const VORE = 5, TAU = Math.PI * 2;
+const ROOM = [1.75, 1.45, 1.75];                                // half sizes of the mirror chamber
+
+// ═══════════════════════════════════════════════════════════════ 💦 shaders ═══
+const HEAD = `precision highp float; precision highp int; precision highp sampler2D;
+#define TAU 6.2831853
+`;
+const PAL = `
+vec3 pal(float t){ // violet, magenta, rose-gold, magenta, violet, cyan: no neighbours that turn to grey between them
+  float x=fract(t)*6.; int i=int(x); float f=smoothstep(.12,.88,fract(x));
+  vec3 V=vec3(.45,.05,1.),M=vec3(1.,.02,.60),R=vec3(1.,.40,.20),C=vec3(0.,.74,1.);
+  vec3 a=i==0||i==4?V:i==1||i==3?M:i==2?R:C, b=i==3||i==5?V:i==0||i==2?M:i==1?R:C; return mix(a,b,f); }`;
+const RND = `
+uvec4 pcg(uvec4 v){ v=v*1664525u+1013904223u; v.x+=v.y*v.w; v.y+=v.z*v.x; v.z+=v.x*v.y; v.w+=v.y*v.z; v^=v>>16u; v.x+=v.y*v.w; v.y+=v.z*v.x; v.z+=v.x*v.y; v.w+=v.y*v.z; return v; }
+vec4 rnd(int id,int k){ return vec4(pcg(uvec4(uint(id),uint(k),uint(id*7+k),91u)))*(1./4294967296.); }`;
+
+/** Everything array-like that the body tells the medium, in one small texture: no phone runs out of uniforms. Rows of it: */
+const ROW = { joints: 0, vels: 2, tide: 4, sinks: 5, segs: 6, waves: 8, palms: 9 }, BW = 32, BH = 10;
+
+const SIM = `${HEAD}
+layout(location=0) out vec4 oP; layout(location=1) out vec4 oV;
+uniform sampler2D tP,tV,tB,tT;
+uniform int uW,uModeA,uModeB,uSinks,uSegs,uWaves,uFresh;
+uniform float uMorph,uT,uDt,uEye,uYawPhase,uStill,uHeart,uLift,uVore,uHoleR,uFlood,uSettle,uBreath,uTitle,uStiff,uGust,uHalf;
+uniform vec3 uC,uHeadP,uChest,uHole,uHoleN,uRoom,uRoomC,uPlane,uRide,uWind,uTitleP,uTitleR; uniform vec4 uDock;
+uniform vec4 uVortA[2],uVortB[2]; uniform vec2 uInside; uniform vec4 uFlower; uniform vec3 uFx,uFy,uFz; uniform float uFlowerW;
+${RND}
+#define B(x,y) texelFetch(tB,ivec2(x,y),0)
+vec3 abc(vec3 p,float t){ return vec3(sin(p.z+t)+cos(p.y*1.1-t*.7),sin(p.x-t*.8)+cos(p.z*.9+t*.6),sin(p.y+t*.5)+cos(p.x*1.1-t)); }
+mat2 rot(float a){ float c=cos(a),s=sin(a); return mat2(c,s,-s,c); }
+vec3 ball(vec4 h){ float z=h.x*2.-1.,a=TAU*h.y,r=sqrt(1.-z*z); return vec3(r*cos(a),z,r*sin(a)); }
+float tri(float x){ return abs(fract(x*.5)*2.-1.); }
+
+// 💕 the home of the medium: eleven currents that wind round the body, and what drifts between them
+vec3 river(vec4 a,vec4 b,float t){
+  if(a.w<.17){ float r=.55+3.0*pow(a.z,.85),th=TAU*a.y+t*.05*(1.-a.x); return vec3(cos(th)*r,uEye*(.04+1.85*b.x)+.15*sin(t*.3+a.x*20.),sin(th)*r); }
+  float j=floor(a.x*11.),k1=fract(j*.618+.13),k2=fract(j*.381+.07),dir=mod(j,2.)<.5?1.:-1.;
+  float s=a.y+dir*t*(.012+.014*k2),th=TAU*s+j*2.4;
+  float R=(.74+2.45*pow(k1,1.2))*(1.+.17*sin(th*2.+j+t*.11)+.09*sin(th*3.-t*.17+j*2.));
+  float y=uEye*(.10+1.42*k2)+(.14+.32*k1)*sin(th*(1.+mod(j,3.))+j*1.7+t*.13);
+  float w=(.045+.10*k1)*(1.+.55*sin(th+t*.23+j))*(1.+.35*uBreath);
+  float g=TAU*b.x+th*3.+t*.3,q=w*sqrt(-2.*log(b.y*.985+.01))*.72; vec3 o=vec3(cos(th),0.,sin(th));
+  return o*(R+cos(g)*q)+vec3(0.,y+sin(g)*q,0.);
+}
+// 🕷️ a hypercube turning through four dimensions: its edges, its faces, and itself again, larger and smaller
+vec3 tesser(vec4 a,vec4 b,float t){
+  float e=floor(a.x*32.),ax=floor(e/8.); int m=int(mod(e,8.)); vec4 v=vec4(m&1,(m>>1)&1,(m>>2)&1,0.)*2.-1.;
+  float s=tri(a.y*2.+t*.035)*2.-1.; s=sin(s*1.5708); vec4 h;
+  if(ax<.5) h=vec4(s,v.xyz); else if(ax<1.5) h=vec4(v.x,s,v.yz); else if(ax<2.5) h=vec4(v.xy,s,v.z); else h=vec4(v.xyz,s);
+  if(a.w<.20){ float q=b.w*2.-1.; if(ax<.5) h.y=q; else if(ax<1.5) h.z=q; else if(ax<2.5) h.w=q; else h.x=q; }
+  h.xw=rot(t*.19)*h.xw; h.yz=rot(t*.11)*h.yz; h.zw=rot(t*.14)*h.zw; h.xz=rot(t*.05)*h.xz;
+  float D=2.75,k=D/(D-h.w),S=(.80+.10*uBreath); vec3 p=h.xyz*k*S;
+  float g=TAU*b.x,q=(a.w<.20?.012:.018+.016*b.z)*sqrt(-2.*log(b.y*.98+.015)); p+=ball(b.xzyw)*q;
+  if(a.z>.80) p*=2.15; else if(a.z<.13){ p*=.36; p.xz=rot(-t*.4)*p.xz; }
+  return p+vec3(0.,uEye*.72,0.);
+}
+// ✨ seven tilted orbits, their planets, and the shell they all hang in. uPlane tips every orbit with the body
+vec3 orb(vec4 a,vec4 b,float t){
+  float j=floor(a.x*7.),R=.62+.40*j,k=fract(j*.618+.2),om=(mod(j,2.)<.5?1.:-1.)*.55/(.5+R*.75);
+  vec3 n=normalize(vec3(sin(j*2.4)*(.22+1.05*k),1.,cos(j*2.4)*(.22+1.05*k))+uPlane*(.5+.35*j)),u=normalize(cross(n,vec3(.3,.1,1.))),w=cross(n,u);
+  vec3 c=vec3(0.,uEye*.84,0.);
+  if(a.w<.13) return c+ball(vec4(a.y,fract(b.x+t*.004),0.,0.))*3.5;
+  if(a.w<.44){ float th=t*om+j*1.9,r=.075+.15*fract(j*.77+.3); vec3 q=ball(vec4(b.x,fract(b.y+t*.11),0.,0.)); q=normalize(q+.12*abc(q*3.,t)); return c+(u*cos(th)+w*sin(th))*R+q*r*(1.+.08*uBreath)*mix(.35,1.,step(.25,b.z)); }
+  float th=TAU*a.y+t*om; float g=TAU*b.x,q=(.012+.030*fract(a.y*5.+j*.3))*sqrt(-2.*log(b.y*.98+.015));
+  return c+(u*cos(th)+w*sin(th))*(R+cos(g)*q)+n*sin(g)*q;
+}
+// 🔥 three arms leave the middle and each curls up into a spiral of its own
+vec2 arm(float u,float k){
+  float ph=k*TAU/3.; vec2 L=1.75*vec2(cos(ph),sin(ph)),d=normalize(L),n=vec2(-d.y,d.x),J=L-d*.92; vec2 p;
+  if(u<.24){ float s=u/.24; vec2 q=J-n*.62; p=2.*(1.-s)*s*q+s*s*J; }
+  else { float v=(u-.24)/.76,r=.92*pow(1.-v,.86)+.03,al=ph+TAU*.5-v*TAU*2.05; p=L+r*vec2(cos(al),sin(al)); }
+  return p; }
+vec3 triskel(vec4 a,vec4 b,float t,out float f){
+  float k=floor(a.x*3.),u=fract(a.y+t*.03*(1.+.0*k)); f=smoothstep(0.,.04,u)*smoothstep(1.,.95,u);
+  if(a.w<.10){ f=1.; float r=.3+3.*sqrt(a.z),th=TAU*a.y-t*.2/(.4+r*.4); return vec3(cos(th)*r,uEye*(.40+.62*b.x*b.x),sin(th)*r); }
+  vec2 p=arm(u,k)-uRide.xz; float w=.028+.085*sin(3.1416*pow(u,.7)),g=TAU*b.x,q=w*sqrt(-2.*log(b.y*.98+.015))*.75;
+  p=rot(uRide.y)*p; float r=length(p+uRide.xz*0.); p+=normalize(p+1e-4)*cos(g)*q;
+  float y=.075*pow(r,1.75)+sin(g)*q*.8+.05*sin(r*3.-t*1.1); return a.z>uInside.y?vec3(-p.x,uEye*1.62-.8*y,p.y):vec3(p.x,uEye*.50+y,p.y);   // the one on the floor, and its reflection for a sky
+}
+float fold(float x,float h){ return abs(mod(x-h,4.*h)-2.*h)-h; }
+vec4 tide(float late){ float x=clamp(late/.1+uYawPhase-1.,0.,30.); int i=int(x); return mix(B(i,${ROW.tide}),B(i+1,${ROW.tide}),fract(x)); }
+
+void main(){
+  ivec2 c=ivec2(gl_FragCoord.xy); int row=c.y*uW,id=row+c.x;
+  vec4 P=texelFetch(tP,c,0),Q=texelFetch(tV,c,0); vec3 p=P.xyz,v=Q.xyz; float heat=Q.w,vis=P.w;
+#ifdef ROPE
+  const bool tail=false; int rid=c.y+900001; vec4 a=rnd(rid,1),b=rnd(rid,2),g=rnd(rid,3); b.y=.35+.65*b.y; a.w=.5+.5*a.w; a.z=.14+.66*a.z; b.z=1.; float along=float(c.x);
+#else
+  const bool tail=false; vec4 a=rnd(id,1),b=rnd(id,2),g=rnd(id,3);
+#endif
+  bool fresh=id>=uFresh; float dt=uDt;
+  // the wave that turns one mode into the next runs through the hashes: at any moment part of the medium still belongs to the old one
+  int mode=g.x<uMorph?uModeB:uModeA; float t=uT,fade=1.,stiff,flow;
+  float r0=length(p.xz-uC.xz),late=uHalf*(.55+.45*r0); vec4 S=tide(late),S1=tide(late+dt);
+  vec3 T,G=vec3(0.);                                        // G: how fast its place in the figure is moving, so that figures stay crisp while they turn
+#ifdef ROPE
+  a.y+=t*(mode==0||mode==1?.006:.0)-along*(mode<2?.0052:mode==2?.0125:mode==3?.0105:.0062);
+#endif
+  if(mode==0){ T=river(a,b,t); stiff=2.3; flow=.38; }
+  else if(mode==1){ T=river(a,b,t); T.xz*=1.12; stiff=2.8; flow=.25; }
+  else if(g.w>uInside.x){ T=river(a,b,t); stiff=2.3; flow=.38; }            // ♾️ in every figure some of the flood stays weather: nobody ever stands in an empty room
+  else if(mode==2){ T=tesser(a,b,t); G=T-tesser(a,b,t-.05); stiff=13.; flow=.05; }
+  else if(mode==3){ T=orb(a,b,t); G=T-orb(a,b,t-.05); stiff=13.; flow=.05; }
+  else { float x; T=triskel(a,b,t,fade); G=T-triskel(a,b,t-.05,x); stiff=11.; flow=.06; }
+  G/=.05; G*=min(1.,2.5/(length(G)+1e-4))*uSettle; if(fade<.02&&vis<.12&&vis>=0.&&uVore<.01){ p=T+uC; v=G; }
+  stiff*=uStiff;
+  T.xz=rot(S.w)*T.xz; T+=S.xyz+uC;                          // the lean and the turn, a half-beat ago, later the further out
+  if(mode==1){ vec3 q=T-uRoomC; T=uRoomC+vec3(fold(q.x,uRoom.x),fold(q.y,uRoom.y),fold(q.z,uRoom.z))*.985; }
+  if(!fresh&&!tail){ p+=S.xyz-S1.xyz; vec2 o=p.xz-uC.xz; p.xz=uC.xz+rot(S.w-S1.w)*o; v.xz=rot(S.w-S1.w)*v.xz; }
+
+  // stillness: it settles round the feet and lies down on the shoulders
+  if(g.y<.40){ float q=uStill*(mode<2?.92:.5); vec3 F;
+    if(g.y<.27){ float th=TAU*a.y+t*.10,r=.16+.95*sqrt(a.z); F=vec3(uC.x+cos(th)*r,.02+.05*b.y*b.y+.02*sin(r*11.-t*1.3),uC.z+sin(th)*r); }
+    else { float th=TAU*a.y+t*.05; F=uHeadP+vec3(cos(th)*(.19+.12*a.z),-.27-.16*a.z*a.z-.05*b.y,sin(th)*(.15+.12*a.z)); }
+    T=mix(T,F,q); stiff=mix(stiff,3.,q); }
+  // arms up lift the weather, arms down sink it
+  T.y+=max(uLift,0.)*(.12+.65*a.z*a.z); T.y=mix(T.y,.04+T.y*.42,max(-uLift,0.)*.85);
+  // hands to heart: the whole field comes in and holds its breath
+  { vec3 d=T-uChest; float l=length(d)+1e-4; T=mix(T,uChest+d/l*(.30+.42*a.z+.02*sin(t*2.+l)),uHeart*.94); stiff=mix(stiff,7.,uHeart); flow*=1.-.9*uHeart; }
+
+  vec3 F=vec3(0.); float add=0.,held=0.,glint=-1.;
+#ifndef ROPE
+  // 💦 pools the hands ask for
+  for(int i=0;i<uSinks;i++){ vec4 s=B(i*2,${ROW.sinks}),q=B(i*2+1,${ROW.sinks}); if(g.z<q.y||g.z>=q.z) continue;
+    float h=(g.z-q.y)/(q.z-q.y),l=length(p-s.xyz),w=q.x*smoothstep(2.6,.7,l); vec3 o=ball(vec4(a.x,a.y,0.,0.))*pow(h,.45); o.xz=rot(q.w*t+o.y*2.)*o.xz; o.y*=.8;
+    T=mix(T,s.xyz+o*s.w,w); stiff=mix(stiff,34.,w); add+=w*smoothstep(.5,.0,l)*.22; held=max(held,w); fade=mix(fade,1.,w); }
+  // and streams from one place to another
+  for(int i=0;i<uSegs;i++){ int x=(i%10)*3,y=${ROW.segs}+i/10; vec4 A=B(x,y),E=B(x+1,y),q=B(x+2,y); if(g.z<q.y||g.z>=q.z) continue;
+    vec3 d=E.xyz-A.xyz; float L=length(d)+1e-4,s=fract(b.z+t*E.w/L),l=length(p-mix(A.xyz,E.xyz,clamp(dot(p-A.xyz,d)/(L*L),0.,1.))),w=q.x*smoothstep(2.2,.5,l);
+    vec3 X=A.xyz+d*s; X.y+=q.w*4.*s*(1.-s); X+=ball(a)*A.w*sqrt(-log(b.y*.97+.02))*(.6+.8*sin(3.1416*s));
+    if(w>.3&&s*L<abs(E.w)*dt*1.5){ p=A.xyz+ball(a)*A.w; v=normalize(d)*E.w; }
+    T=mix(T,X,w); stiff=mix(stiff,46.,w); add+=w*.5; held=max(held,w); fade=mix(fade,1.,w); }
+  // 🌸 the flower that opens between two hands
+  if(uFlowerW>.01&&g.z>=.30&&g.z<.66){ float h=(g.z-.30)/.36,op=uFlower.w; vec3 X;
+    if(h>.86){ X=uFlower.xyz+ball(a)*.035*(1.+op)*pow(b.x,.4)+uFz*.03*op; }
+    else { float ly=floor(h*3.488),k=ly<.5?5.:ly<1.5?8.:13.,s=sqrt(a.y),th=TAU*a.x; float pet=abs(cos(th*k*.5+ly*.9)); float R=(.10+.52*op)*(1.-.24*ly)*s*(.34+.66*pow(pet,.7));
+      float cup=mix(1.35,.18+.38*ly,smoothstep(0.,.8,op)); X=uFlower.xyz+(uFx*cos(th+t*.12)+uFy*sin(th+t*.12))*R*cos(cup*s)+uFz*(R*sin(cup*(.4+.6*s))+.004*sin(s*20.-t*4.)); X=mix(uFlower.xyz+ball(a)*.045*sqrt(b.x),X,smoothstep(.0,.14,op)); }
+    float w=uFlowerW*smoothstep(2.8,.8,length(p-uFlower.xyz)); T=mix(T,X,w); stiff=mix(stiff,44.,w); held=max(held,w); glint=h>.86?1.1:.95*pow(abs(cos(a.x*TAU*(h<.287?2.5:h<.573?4.:6.5)+floor(h*3.488)*.9)),6.)*a.y+.25*(1.-a.y); if(w<.5) glint=-1.; fade=mix(fade,1.,w); }
+  // the title, spelled by the medium itself
+  if(uTitle>.001&&g.w<.62){ vec4 q=texelFetch(tT,ivec2(id&63,(id>>6)&63),0); T=mix(T,uTitleP+uTitleR*q.x+vec3(0.,q.y,0.)+(b.xyz-.5)*.012,uTitle); stiff=mix(stiff,26.,uTitle); flow*=1.-uTitle*.9; fade=mix(fade,1.,uTitle); if(uTitle>.3) glint=.55; }
+#endif
+  if(fresh&&!tail){ p=T; v=vec3(0.); vis=0.; heat=0.; }
+
+  F+=(T-p)*stiff*mix(1.,.0,uVore)*uSettle; float fm=length(F); F*=min(1.,mix(16.,34.,smoothstep(12.,44.,stiff))/(fm+1e-4));
+  F+=(abc(p*1.25+a.xyz*.6,t*.33)+.5*abc(p*2.7,-t*.5))*flow*(1.+1.6*uGust)*(1.-.7*uStill)+uWind;
+
+  // 🫦 the hands themselves: every joint parts it, drags it and is clung to
+  for(int h=0;h<2;h++){ vec4 O=B(h*2,${ROW.palms}),W=B(h*2+1,${ROW.palms}); if(O.w<.02) continue; vec3 d=p-O.xyz; float l2=dot(d,d),l=sqrt(l2)+1e-4,sp=W.w; if(l>1.3) continue;
+    F-=d/l*exp(-l2*2.6)*O.w*smoothstep(.03,.18,sp)*smoothstep(1.1,.35,sp)*1.7;      // slow: it comes closer, curious
+    F+=(W.xyz*(1.3+1.2*b.w)+cross(W.xyz,d)*5.)*exp(-l2*13.)*O.w*2.4*smoothstep(.25,1.2,sp);      // fast: the wake rolls up behind
+    if(l<.36){ vec3 sv=vec3(0.),pu=vec3(0.),nd=vec3(0.); float sw=0.,nl=9.;
+      for(int i=0;i<25;i++){ vec3 e=p-B(i,${ROW.joints}+h).xyz; float m2=dot(e,e); if(m2>.03) continue; float m=sqrt(m2)+1e-4,w=exp(-m2*520.); sv+=B(i,${ROW.vels}+h).xyz*w; pu+=e/m*w; sw+=w; if(m<nl){ nl=m; nd=e/m; } }
+      float n=min(sw,1.)*O.w; F+=(sv/max(sw,1.)-v*min(sw,1.))*22.*O.w+pu*(2.4+9.*min(sp,2.))*O.w;
+      if(g.w<.42) F-=nd*(nl-.019-.01*a.x)*exp(-nl*nl*70.)*150.*O.w*smoothstep(1.5,.3,sp);         // some of it clings
+      add+=n*min(sp,2.5)*1.6+.35*exp(-nl*nl*900.)*O.w; } }
+  for(int i=0;i<2;i++){ float s=uVortB[i].w; if(abs(s)<.01) continue; vec3 d=p-uVortA[i].xyz,ax=uVortB[i].xyz; float al=dot(d,ax); vec3 q=d-ax*al; float l=length(q)+1e-4,w=exp(-l*l*3.5-al*al*2.2); F+=(cross(ax,q/l)*s*4.6-q/l*abs(s)*2.6*smoothstep(.05,.3,l)-ax*al*abs(s)*.8)*w; add+=abs(s)*w*.5; }
+  for(int i=0;i<uWaves;i++){ vec4 s=B(i*3,${ROW.waves}),q=B(i*3+1,${ROW.waves}),n=B(i*3+2,${ROW.waves}); vec3 d=p-s.xyz; float l=length(d)+1e-4,x=(l-s.w*q.x)/q.z,w=exp(-x*x)*exp(-s.w*q.x*q.w); if(n.w>0.) w*=exp(-pow(dot(d,n.xyz)/(.10+l*.3),2.)*n.w); F+=d/l*w*q.y*(.6+.8*b.w); add+=w*abs(q.y)*.12; }
+
+  float drag=mix(1.25+.95*sqrt(stiff*uSettle),.55,uVore)*(1.+.9*uStill+1.5*uHeart);
+  // 💀 the mouth of infinity: it turns what it eats, but never fast enough to stay up
+  if(uVore>.001){ vec3 d=uHole-p; float l=length(d)+1e-4; vec3 e=d/l; float h=dot(d,uHoleN); float pull=1.9+1.35/(l*l+.10); F+=uVore*(e*pull+normalize(cross(uHoleN,e)+1e-5)*drag*.66*sqrt(l*pull)+uHoleN*h*2.4/(l+.3)*smoothstep(1.6,.4,l)); add+=uVore*smoothstep(1.1,.2,l)*2.6; if(l<uHoleR*1.04&&vis>=0.){ vis=-1.; } }
+  F+=G*drag*(1.-uVore)*clamp(1.-uStill*.5-uHeart,0.,1.); v+=F*dt; v*=exp(-dt*drag); float sp=length(v),lim=mix(4.5,7.,uVore); v*=min(1.,lim/(sp+1e-4)); p+=v*dt;
+
+  vec3 hd=p-uHeadP; float hl=length(hd)+1e-4; if(hl<.36){ p+=hd/hl*(.36-hl)*min(1.,dt*9.); }      // never in the eyes
+  if(uDock.w>0.){ vec3 d=p-uDock.xyz; d.y*=1.6; float l=length(d)+1e-4; if(l<uDock.w) v+=d/l*(uDock.w-l)*dt*60.; }
+  if(p.y<.012){ p.y=.012; v.y=abs(v.y)*.25; }
+#ifdef ROPE
+  if(!fresh&&vis>=0.){ int l=c.x; vec4 A=texelFetch(tP,ivec2(max(l-1,0),c.y),0),Z=texelFetch(tP,ivec2(min(l+1,uW-1),c.y),0); if(A.w>.02&&Z.w>.02){ vec3 m=(A.xyz+Z.xyz)*.5; if(l==0) m=Z.xyz; else if(l==uW-1) m=A.xyz; else if(distance(A.xyz,Z.xyz)<.8) p=mix(p,m,1.-exp(-dt*9.)); } }
+#endif
+  if(vis<0.){ // eaten. Nothing is lost: it waits in the dark until the flood comes back
+    if(uFlood>g.y&&!tail){ vec3 n=ball(vec4(b.x,b.y,0.,0.)); p=uHole+n*.05; v=(n+vec3(0.,.25,0.))*(2.2+4.2*b.z*b.z); vis=0.; heat=1.5; } else { p=uHole; v=vec3(0.); } }
+  else vis+=(fade*(1.-.42*held)-vis)*(1.-exp(-dt*5.));
+  heat=min(1.7,heat*exp(-dt*1.7)+add*dt*2.4); if(glint>=0.) heat=mix(heat,glint,1.-exp(-dt*5.)); if(!(dot(p,p)<900.)){ p=T; v=vec3(0.); }
+  oP=vec4(p,vis); oV=vec4(v,heat);
+}`;
+const TRIANGLE = `${HEAD} in vec3 position; void main(){ gl_Position=vec4(position,1.); }`;
+
+/** Shared by everything the mirrors repeat: `cell` is a room of the lattice, `w` its distance in walls. */
+const CELL = `
+uniform vec3 uRoom,uRoomC; uniform float uMirror;
+vec3 mirrored(vec3 p,vec3 n){ vec3 q=p-uRoomC,o=mod(abs(n),2.); return uRoomC+n*2.*uRoom+mix(q,-q,o); }
+vec3 mirroredDir(vec3 d,vec3 n){ return mix(d,-d,mod(abs(n),2.)); }
+float reach(float w){ return smoothstep(w-1.,w,uMirror*5.); }`;
+const DROP_V = (gem) => `${HEAD}
+in vec4 position;
+#ifdef IMAGES
+in vec4 cell;
+#endif
+uniform sampler2D tP,tV; uniform mat4 viewMatrix,projectionMatrix; uniform vec3 uHole,uTitleR; uniform int uW; uniform float uSize,uT,uLum,uDeep,uHoleR,uPx,uVore,uThin,uTitle,uMorph; uniform int uModeA,uModeB;
+out vec2 q; out vec4 vC; flat out float vK;
+${RND}${PAL}${CELL}
+void main(){
+  int id=gl_VertexID>>2; ivec2 c=ivec2(id%uW,id/uW); vec4 P=texelFetch(tP,c,0),V=texelFetch(tV,c,0); vec4 a=rnd(id,1),b=rnd(id,2),s=rnd(id,5);
+  q=position.xy; vec3 p=P.xyz,v=V.xyz; float k=1.;
+#ifdef IMAGES
+  p=mirrored(p,cell.xyz); v=mirroredDir(v,cell.xyz); k=reach(cell.w);
+#endif
+  vec4 m=viewMatrix*vec4(p,1.); float d=-m.z,near=smoothstep(.10,.40,d); vec3 w=mat3(viewMatrix)*v; float sp=length(w.xy);
+  bool letter=uTitle>.01&&rnd(id,3).w<.62; if(letter) k*=mix(1.,${gem ? '.10' : '.26'}*length(uTitleR),uTitle);
+  ${gem ? 'float z=(.0085+.017*s.x*s.x*s.x)*uSize*(1.+.25*V.w);' : 'float z=(.0074+.0100*s.x+.026*step(.95,s.y))*uSize*(1.+.55*min(V.w,1.4));'}
+  z*=clamp(P.w,0.,1.)*k*mix(.45,1.,near); float hole=mix(1.,smoothstep(uHoleR*.8,uHoleR*2.4,length(P.xyz-uHole)),step(.01,uHoleR)); z*=mix(.25,1.,hole);
+  float e=max(d*uPx*${gem ? '1.6' : '1.25'},1e-5),thin=min(1.,z/e); z=min(max(z,e),d*${gem ? '.045' : '.055'}); if(P.w<.02||k<.01||d<.06){ gl_Position=vec4(2.,2.,2.,1.); vC=vec4(0.); vK=0.; return; }
+  float st=1.+min(sp*${gem ? '.55' : '1.15'},${gem ? '1.4' : '3.2+3.*uVore'}); vec2 x=sp>.02?w.xy/sp:vec2(1.,0.),y=vec2(-x.y,x.x); m.xy+=(x*q.x*st+y*q.y/sqrt(st*${gem ? '1.' : '.7'}+${gem ? '0.' : '.3'}))*z;
+  gl_Position=projectionMatrix*m;
+  // one colour law for every mode: which current it was born in, where it is, and how fast it goes (the flat flood's own hue + speed * 20)
+  int M=rnd(id,3).x<uMorph?uModeB:uModeA; float born=M<2?fract(floor(a.x*11.)*.27):M==2?floor(a.x*32.)*.113:M==3?floor(a.x*7.)*.29:floor(a.x*3.)*.335+a.y*.16; float hue=born+.13*(b.z-.5)+uT*.011+sp*.06+P.y*.10+V.w*.05-uDeep*.10; vec3 C=pal(hue); C=mix(C,C*C*vec3(.75,.5,1.)*1.1,uDeep*.85);
+  float L=min((.34+.72*s.z*s.z+.52*min(V.w,1.3))*uLum,1.4); if(letter) C=mix(C,vec3(1.,.34+.22*s.y,.42),.72*uTitle); else L*=1.-.35*uTitle;      // while the medium spells its name the rest of it hushes
+#ifdef IMAGES
+  L*=1.25*exp(-max(0.,length(p-uRoomC)-2.)*.085); float grow=uThin; 
+#endif
+  vC=vec4(C*L,thin*near*${gem ? '1.' : '(.55+.45*s.w)'}); vK=hue;
+}`;
+const GLOW_F = `${HEAD} in vec2 q; in vec4 vC; flat in float vK; out vec4 o; uniform float uCover;
+void main(){ float r=dot(q,q); if(r>1.) discard; float g=1.-r; g*=g; float c=smoothstep(.20,.02,r);
+  vec3 C=vC.rgb*(g*.72+c*.75)+vC.rgb*vC.rgb*c*.35; o=vec4(C,(g*.66+c*.55)*uCover)*vC.a; }`;
+// 💎 goo as jewellery: one drop of coloured glass, lit from above, thin film on its skin
+const GEM_F = `${HEAD} in vec2 q; in vec4 vC; flat in float vK; out vec4 o;
+${PAL}
+void main(){ float r=dot(q,q); if(r>1.) discard; vec3 n=vec3(q,sqrt(1.-r)); float f=1.-n.z,L=dot(n,vec3(-.36,.72,.59)); vec3 film=pal(vK+.30+.42*f+.10*n.y);
+  float lum=max(vC.r,max(vC.g,vC.b)); vec3 C=vC.rgb*(.20+.34*max(L,0.))+vC.rgb*1.1*pow(max(dot(n,vec3(.30,-.62,.72)),0.),4.)+film*lum*(f*f*1.25)+mix(film,vec3(1.,.86,.96),.72)*(pow(max(L,0.),46.)*1.05*lum+.25*pow(max(L,0.),9.)*lum);
+  float w=fwidth(r)+1e-4,A=smoothstep(1.,1.-2.2*w,r)*vC.a; o=vec4(C*A,A); }`;
+const RIBBON_V = `${HEAD}
+in vec3 position; uniform sampler2D tP,tV; uniform mat4 viewMatrix,projectionMatrix; uniform float uT,uLum,uDeep,uHoleR,uSize,uTitle; uniform vec3 uHole; uniform int uLen,uModeB;
+#ifdef IMAGES
+in vec4 cell;
+#endif
+out vec3 vQ; out vec3 vC; out float vA; out float vK;
+${RND}${PAL}${CELL}
+vec3 at(int i,int r){ return texelFetch(tP,ivec2(clamp(i,0,uLen-1),r),0).xyz; }
+void main(){ int i=int(position.x+.5),r=int(position.z+.5); vec4 P=texelFetch(tP,ivec2(i,r),0),V=texelFetch(tV,ivec2(i,r),0),s=rnd(r+31,5),a=rnd(r+900001,1); vec3 p=P.xyz,t=at(i+1,r)-at(i-1,r); float k=1.;
+#ifdef IMAGES
+  p=mirrored(p,cell.xyz); t=mirroredDir(t,cell.xyz); k=reach(cell.w);
+#endif
+  vec4 m=viewMatrix*vec4(p,1.); vec3 T=mat3(viewMatrix)*t; vec3 n=cross(T,m.xyz); float l=length(n); n=l>1e-6?n/l:vec3(0.,1.,0.);
+  float u=float(i)/float(uLen-1),d=-m.z,near=smoothstep(.16,.52,d),w=(.0075+.020*s.x*s.x)*sin(3.1416*pow(u*.97+.015,.6))*(1.+.35*sin(u*17.-uT*2.2+s.y*20.))*(1.+.4*V.w)*uSize*k*smoothstep(0.,.8,P.w)*mix(.3,1.,near)*smoothstep(.0,.012,length(t));
+  
+#ifdef VEIL
+  w=(.05+.17*s.z)*sin(3.1416*pow(u*.97+.015,.75))*(1.+.4*sin(u*7.-uT*.9+s.y*20.))*uSize*smoothstep(0.,.8,P.w)*k*smoothstep(.0,.03,length(t)); near=smoothstep(.35,1.1,d); w=min(w,d*.22)*mix(1.,
+#else
+  w=min(w,d*.03)*mix(1.,
+#endif
+smoothstep(uHoleR,uHoleR*3.,length(P.xyz-uHole)),step(.01,uHoleR)); m.xyz+=n*position.y*w; gl_Position=projectionMatrix*m; if(P.w<.02||k<.01) gl_Position=vec4(2.,2.,2.,1.);
+  float hue=(uModeB<2?fract(floor(a.x*11.)*.27):uModeB==2?floor(a.x*32.)*.113:uModeB==3?floor(a.x*7.)*.29:floor(a.x*3.)*.335)+uT*.011+u*.16+P.y*.10+.1*V.w-uDeep*.1; vC=pal(hue); vC=mix(vC,vC*vC*vec3(.75,.5,1.)*1.1,uDeep*.85)*(.72+.5*min(V.w,1.2))*uLum*(1.-.55*uTitle); vK=hue; vQ=vec3(position.y,u,s.w*31.); vA=near*k;
+#ifdef IMAGES
+  vC*=exp(-max(0.,length(p-uRoomC)-2.)*.11);
+#endif
+}`;
+const RIBBON_F = `${HEAD} in vec3 vQ; in vec3 vC; in float vA; in float vK; out vec4 o; uniform float uCover;
+${PAL}
+void main(){ float x=vQ.x,z=sqrt(max(0.,1.-x*x)),f=1.-z; float lum=max(vC.r,max(vC.g,vC.b)); vec3 C=vC*(.30+.5*z)+pal(vK+.3+.4*f)*lum*f*f*1.2+vec3(1.,.85,.97)*lum*exp(-pow((x+.42)*6.5,2.))*.62;
+  float e=1.-smoothstep(.80,1.,abs(x)),A=e*.80*vA; o=vec4(C*A,A*mix(.55,1.,uCover)); }`;
+
+// the body of the current: a sheet of light with threads running along it
+const VEIL_F = `${HEAD} in vec3 vQ; in vec3 vC; in float vA; in float vK; out vec4 o; uniform float uT,uCover;
+${PAL}
+void main(){ float x=vQ.x,u=vQ.y,e=1.-x*x; e*=e; float n=x*2.6+.55*sin(u*9.-uT*.8+vQ.z)+.3*sin(u*23.+uT*.5+x*4.),a=.5+.5*sin(n*7.+u*5.),b=.5+.5*sin(n*17.-u*11.+uT*.6); float th=pow(a,5.)*.75+pow(b,9.)*.6; vec3 C=vC*(.26+th*1.15)+pal(vK+.17+.12*x)*th*.6;
+  float A=e*vA*smoothstep(0.,.12,u)*smoothstep(1.,.8,u); o=vec4(C*A*.85,A*(.10+.40*th)*uCover); }`;
+// capsules between two joints, for the hands and for the body in the mirrors
+const BONE = (get, extra = '') => `${HEAD}
+in vec3 position; in vec4 bone; uniform mat4 viewMatrix,projectionMatrix; uniform float uHull; out vec3 vN,vV; out float vL; ${extra}
+void main(){ vec4 cellN=vec4(0.); float k=1.; ${get}
+  vec3 y=b.xyz-a.xyz; float l=length(y); y=l>1e-5?y/l:vec3(0.,1.,0.); vec3 x=normalize(cross(y,abs(y.x)<.8?vec3(1.,0.,0.):vec3(0.,0.,1.))),z=cross(x,y); vec3 n=x*position.x+y*position.y+z*position.z; vec4 e=mix(a,b,bone.z);
+  vec3 p=e.xyz+n*(e.w*bone.w+uHull)*k; WARP vec4 m=viewMatrix*vec4(p,1.); vN=mat3(viewMatrix)*n; vV=-m.xyz; vL=p.y; gl_Position=k<.01?vec4(2.,2.,2.,1.):projectionMatrix*m; }`;
+const GLOVE_V = BONE('vec4 a=uJ[int(bone.x+.5)],b=uJ[int(bone.y+.5)];', 'uniform vec4 uJ[25];').replace('WARP', '');
+const BODY_V = BONE(`k=cell.w<.5?uSelf:reach(cell.w); float late=max(0.,cell.w-1.)*uHalf,f=late/.05-uPhase; int i=int(bone.x+.5),j=int(bone.y+.5); int r0,r1; float mixr;
+  if(f<0.){ r0=uRow; r1=uRow-1; mixr=clamp(late/max(.05*uPhase,1e-3),0.,1.); } else { r0=uRow-1-int(f); r1=r0-1; mixr=fract(f); } r0=(r0+128)&63; r1=(r1+128)&63;
+  vec4 a=mix(texelFetch(tH,ivec2(i,r0),0),texelFetch(tH,ivec2(i,r1),0),mixr),b=mix(texelFetch(tH,ivec2(j,r0),0),texelFetch(tH,ivec2(j,r1),0),mixr); vFlip=mod(abs(cell.x)+abs(cell.y)+abs(cell.z),2.); vFog=cell.w<.5?1.:1.9*exp(-cell.w*.24);`,
+  `in vec4 cell; uniform sampler2D tH; uniform int uRow; uniform float uPhase,uSelf,uHalf; out float vFog; flat out float vFlip; ${CELL}`).replace('WARP', 'if(cell.w>.5){ p=mirrored(p,cell.xyz); n=mirroredDir(n,cell.xyz); }');
+const SKIN_F = (fog) => `${HEAD} in vec3 vN,vV; in float vL; out vec4 o; uniform float uT,uSolid,uGlow,uHull; ${fog ? 'in float vFog; flat in float vFlip;' : ''}
+${PAL}
+void main(){ ${fog ? 'if((gl_FrontFacing!=(vFlip>.5))==(uHull>0.)) discard;' : ''} vec3 n=normalize(vN),v=normalize(vV); float nv=abs(dot(n,v)),f=pow(1.-nv,1.7); vec3 film=pal(uT*.03+vL*.55+nv*.55); float top=.5+.5*n.y;
+  vec3 C=vec3(.085,.018,.15)*(.5+top)+film*(f*mix(1.05,.42,uSolid)+.10*top)+vec3(1.,.8,.95)*pow(max(dot(n,normalize(v+vec3(-.3,.9,.3))),0.),40.)*.5+film*uGlow*.35; ${fog ? 'C*=vFog;' : ''}
+  if(uHull>0.) C=film*(1.05+uGlow*.4)${fog ? '*vFog' : ''}; float A=mix(clamp(f*1.1+.05,0.,1.),1.,uSolid); o=vec4(C*mix(A,1.,uSolid),A); }`;
+const LINE_V = `${HEAD}
+in vec3 position; in vec4 tang; in vec4 color; uniform mat4 viewMatrix,projectionMatrix; out vec4 vC; out float vS;
+void main(){ vec4 m=viewMatrix*vec4(position,1.); vec3 n=cross(mat3(viewMatrix)*tang.xyz,m.xyz); float l=length(n); n=l>1e-7?n/l:vec3(0.,1.,0.); float w=abs(tang.w),d=-m.z; w=max(w,d*.0011); m.xyz+=n*sign(tang.w)*w; vC=color*smoothstep(.10,.22,d); vS=sign(tang.w); gl_Position=projectionMatrix*m; }`;
+const LINE_F = `${HEAD} in vec4 vC; in float vS; out vec4 o; void main(){ float x=vS*vS,g=(1.-x)*(1.-x),c=smoothstep(.14,.0,x); vec3 C=vC.rgb; o=vec4((C*g*1.05+mix(C,vec3(1.,.80,.95),.5)*c*.75)*vC.a,(g*.5+c*.5)*vC.a); }`;
+const FRAME_V = `${HEAD}
+in vec3 position; in vec4 cell; uniform mat4 viewMatrix,projectionMatrix; out vec3 vC; out float vS; uniform float uT; ${CELL}${PAL}
+void main(){ int ax=int(position.x+.5); vec3 e=ax==0?vec3(1.,0.,0.):ax==1?vec3(0.,1.,0.):vec3(0.,0.,1.); float k=reach(cell.w); vec3 c=uRoomC+cell.xyz*2.*uRoom+uRoom*mix(vec3(1.),vec3(-1.),e)*1.; vec3 p=c+e*uRoom*2.*position.y*k*vec3(1.); vec4 m=viewMatrix*vec4(p,1.); vec3 n=normalize(cross(mat3(viewMatrix)*e,m.xyz)+1e-6);
+  float d=length(m.xyz); m.xyz+=n*position.z*max(.007,d*.0012); vS=position.z; vC=pal(p.y*.12+p.x*.05+p.z*.05+uT*.02)*1.5*exp(-d*.13)*k*smoothstep(.25,.9,d); gl_Position=k<.01?vec4(2.,2.,2.,1.):projectionMatrix*m; }`;
+const FRAME_F = `${HEAD} in vec3 vC; in float vS; out vec4 o; void main(){ float g=1.-vS*vS; o=vec4(vC*(g*.55+g*g*g*.6),g*.35*max(vC.r,max(vC.g,vC.b))); }`;
+// the other place: void plum that breathes, and black water to stand in
+const DOME_V = `${HEAD}
+in vec3 position; uniform mat4 viewMatrix,projectionMatrix; uniform vec3 uHeadP; uniform float uT,uLum,uDeep,uYawNow,uMirror; out vec3 vC;
+${PAL}
+void main(){ vec3 d=position; float c=cos(uYawNow*.25),s=sin(uYawNow*.25); d.xz=mat2(c,s,-s,c)*d.xz; float n=0.,a=.5; vec3 q=d*1.7+vec3(0.,uT*.012,uT*.02); for(int i=0;i<4;i++){ q+=.55*sin(q.yzx*1.6+uT*.03); n+=a*(.5+.5*sin(q.x+q.y*1.3)*cos(q.z*1.1)); a*=.5; q*=1.9; }
+  n=smoothstep(.34,.86,n); float h=1.-abs(d.y); vec3 base=mix(vec3(.026,.006,.050),vec3(.085,.016,.145),h*h); vC=base+pal(.02+.2*d.x+.15*d.y+uT*.004)*n*n*(.16+.13*h)*(.6+.5*uLum)*(1.-.45*uDeep)*(1.-.6*uMirror); vec4 m=viewMatrix*vec4(uHeadP+position*40.,1.); gl_Position=projectionMatrix*m; }`;
+const DOME_F = `${HEAD} in vec3 vC; out vec4 o; uniform float uVoid; void main(){ float r=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)-.5; float A=mix(.34,1.,uVoid); o=vec4((vC+r*.012)*mix(.6,1.,uVoid),A); }`;
+const WATER_V = `${HEAD}
+in vec3 position; uniform mat4 viewMatrix,projectionMatrix; uniform vec3 uC; out vec2 vP; out vec3 vW; void main(){ vec3 p=vec3(position.x+uC.x,0.,position.z+uC.z); vP=position.xz; vec4 m=viewMatrix*vec4(p,1.); vW=vec3(transpose(mat3(viewMatrix))*m.xyz); gl_Position=projectionMatrix*m; }`;
+const WATER_F = `${HEAD} in vec2 vP; in vec3 vW; out vec4 o; uniform float uT,uLum,uVoid,uStill,uGust,uDeep,uMirror; ${PAL}
+void main(){ float r=length(vP),edge=smoothstep(6.5,1.2,r); vec3 v=normalize(vW); float w=sin(r*8.5-uT*1.25+sin(vP.x*2.1+uT*.4)*1.3)*.5+sin(dot(vP,vec2(2.9,3.7))+uT*.7)*.3+sin(dot(vP,vec2(-4.1,2.3))-uT*.6)*.3; float f=pow(1.-abs(v.y),3.);
+  float line=pow(clamp(w*.5+.5,0.,1.),7.)*(.25+.5*uGust+.5*uStill); vec3 C=vec3(.030,.006,.055)+pal(.05+r*.09+w*.05-uT*.01)*(line*(.42+.4*exp(-r*1.1))+f*.16+exp(-r*r*1.8)*(.05+.22*uStill))*uLum; float A=edge*mix(.30,.82,uVoid)*(1.-.75*uMirror); o=vec4(C*A*1.15,A); }`;
+const HOLE_V = `${HEAD} in vec3 position; uniform mat4 viewMatrix,projectionMatrix; uniform vec3 uHole; uniform float uHoleR; out vec2 q; void main(){ q=position.xy*4.6; vec4 m=viewMatrix*vec4(uHole,1.); m.xy+=q*uHoleR; gl_Position=projectionMatrix*m; }`;
+const HOLE_F = `${HEAD} in vec2 q; out vec4 o; uniform float uT; ${PAL}
+void main(){ float r=length(q),a=atan(q.y,q.x); if(r>4.6) discard; float in1=smoothstep(1.02,.97,r),ring=exp(-pow((r-1.07)*13.,2.)),halo=exp(-(r-1.)*1.7)*step(.97,r),sw=.5+.5*sin(a*3.+log(r+.05)*7.+uT*5.),lens=exp(-pow((r-1.42)*5.,2.))*(.4+.6*sw);
+  vec3 C=mix(vec3(1.,.55,.38),vec3(1.,.9,.95),.35)*ring*1.25+pal(.24+.12*sw+a*.0)*halo*(.35+.75*sw)*.8+vec3(1.,.03,.5)*lens*.75; float fade=smoothstep(4.6,2.6,r); o=vec4(C*fade,max(in1,clamp(ring+halo*.55+lens*.4,0.,1.)*fade)); }`;
+const BEAD_V = `${HEAD} in vec3 position; in vec2 uv; uniform mat4 modelViewMatrix,projectionMatrix; out vec2 q; void main(){ q=uv*2.-1.; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`;
+const BEAD_F = `${HEAD} in vec2 q; out vec4 o; uniform sampler2D tIcon; uniform vec2 uIcon; uniform vec3 uTint; uniform float uOn,uNear,uA,uT;
+void main(){ float R=length(q),r=R/.80; float halo=smoothstep(1.,.78,R)*step(1.,r)*(.18+.6*uNear+.4*uOn); if(r>1.){ o=vec4(uTint*halo,halo*.4)*uA; return; } float z=sqrt(1.-r*r),f=1.-z; vec3 n=vec3(q/.80,z); float L=dot(n,vec3(-.36,.72,.59));
+  vec3 C=mix(vec3(.10,.025,.17),uTint*.85,uOn*.9)*(.55+.5*L)+uTint*(f*1.15+.35*uNear)+vec3(1.,.88,.97)*pow(max(L,0.),36.)*.85; vec2 p=(q/.80)*(1.-.12*z)*.80+.5; float ic=texture(tIcon,(uIcon+vec2(p.x,1.-p.y))/4.).a*step(0.,p.x)*step(p.x,1.)*step(0.,p.y)*step(p.y,1.); C=mix(C,vec3(1.,.97,1.),ic); float e=smoothstep(1.,.95,r); o=vec4(C*e,e*.96)*uA; }`;
+
+// ═══════════════════════════════════════════════════════════════ 🕷️ small maths ═══
+const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V3(0, 1, 0);
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), mix = (a, b, k) => a + (b - a) * k, ss = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
+const ease = (a, b, dt, tau) => a + (b - a) * (1 - Math.exp(-dt / tau)), wrapPi = (a) => a - TAU * Math.round(a / TAU);
+const STOPS = [[0.45, 0.05, 1], [1, 0.02, 0.6], [1, 0.4, 0.2], [1, 0.02, 0.6], [0.45, 0.05, 1], [0, 0.74, 1]];
+function pal(t, out) { const x = (t - Math.floor(t)) * 6, i = Math.floor(x) % 6, f = ss(0.12, 0.88, x - Math.floor(x)), a = STOPS[i], b = STOPS[(i + 1) % 6]; for (let k = 0; k < 3; k++) out[k] = mix(a[k], b[k], f); return out; }
+
+// ═══════════════════════════════════════════════════════════════ 💕 hands ═══
+// WebXR's own order of joints: wrist 0, thumb 1-4, index 5-9, middle 10-14, ring 15-19, little 20-24; the last of each is the tip.
+const JOINTS = 25, TIPS = [4, 9, 14, 19, 24], RADII = [0.021, 0.019, 0.014, 0.012, 0.010, 0.018, 0.012, 0.010, 0.009, 0.008, 0.018, 0.012, 0.010, 0.009, 0.008, 0.018, 0.011, 0.009, 0.008, 0.008, 0.016, 0.010, 0.008, 0.007, 0.007];
+function makeHand(id) {
+  return { id, sgn: id === 'left' ? -1 : 1, kind: null, live: false, blind: 9, on: 0, j: new Float32Array(75), was: new Float32Array(75), v: new Float32Array(75), r: Float32Array.from(RADII), young: true,
+    palm: V3(), vel: V3(), F: V3(0, 0, -1), A: V3(-1, 0, 0), wasA: V3(), N: V3(0, -1, 0), speed: 0, ext: [1, 1, 1, 1, 1], fist: 0, pinch: 0, spread: 0, pp: V3(), hard: 0, point: 0, mute: false };
+}
+const _a = V3(), _b = V3(), _c = V3(), _d = V3(), _e = V3(), _q = new THREE.Quaternion();
+const jointAt = (h, i, out) => out.set(h.j[i * 3], h.j[i * 3 + 1], h.j[i * 3 + 2]), putJoint = (h, i, p) => { h.j[i * 3] = p.x; h.j[i * 3 + 1] = p.y; h.j[i * 3 + 2] = p.z; };
+const SIDE = [0.027, 0.008, -0.012, -0.031], AHEAD = [0.030, 0.033, 0.027, 0.016], BONES = [[0.040, 0.024, 0.021], [0.045, 0.027, 0.022], [0.041, 0.025, 0.021], [0.031, 0.019, 0.019]], FAN = [0.24, 0.05, -0.15, -0.38];
+/** 🌀 A whole hand from a few words: where the palm is, where the fingers point (F), where the palm looks (N), how far each finger is curled, fanned and pinched.
+ *  Controllers, mouse, touch and the ghost borrow their bones here, so the medium never needs to know who is touching it. */
+function poseHand(h, palm, F, N, { curl = 0.12, curls = null, spread = 0.2, pinch = 0 } = {}) {
+  const f = _a.copy(F).normalize(), n = _b.copy(N).addScaledVector(f, -N.dot(f)).normalize(), a = _c.crossVectors(f, n).multiplyScalar(h.sgn), p = _d, d = _e;
+  putJoint(h, 0, p.copy(palm).addScaledVector(f, -0.07));
+  for (let k = 0; k < 4; k++) {
+    const c = curls ? curls[k + 1] : curl, base = 5 + k * 5, fan = FAN[k] * (0.25 + spread * 1.1);
+    putJoint(h, base, p.copy(palm).addScaledVector(f, -0.035).addScaledVector(a, SIDE[k] * 0.6)); p.copy(palm).addScaledVector(f, AHEAD[k]).addScaledVector(a, SIDE[k]); putJoint(h, base + 1, p);
+    let bend = 0; const sx = Math.sin(fan), sf = Math.cos(fan);
+    for (let b = 0; b < 3; b++) { bend += c * [1.25, 1.75, 1.05][b]; d.copy(f).multiplyScalar(Math.cos(bend) * sf).addScaledVector(a, sx * Math.cos(bend)).addScaledVector(n, Math.sin(bend)); p.addScaledVector(d, BONES[k][b]); putJoint(h, base + 2 + b, p); }
+  }
+  const c = curls ? curls[0] : curl; p.copy(palm).addScaledVector(f, -0.045).addScaledVector(a, 0.020).addScaledVector(n, 0.008); putJoint(h, 1, p);
+  const out = 0.95 - c * 0.75 + spread * 0.15; d.copy(a).multiplyScalar(Math.sin(out)).addScaledVector(f, Math.cos(out)).addScaledVector(n, 0.25 + c * 0.7).normalize();
+  for (let b = 0; b < 3; b++) { p.addScaledVector(d, [0.040, 0.033, 0.026][b]); putJoint(h, 2 + b, p); d.addScaledVector(n, c * 0.4).normalize(); }
+  if (pinch > 0) { const t = jointAt(h, 4, V3()), i = jointAt(h, 9, V3()), m = V3().copy(palm).addScaledVector(f, 0.075).addScaledVector(a, 0.028).addScaledVector(n, 0.045); putJoint(h, 4, t.lerp(m, pinch)); m.addScaledVector(f, 0.006); putJoint(h, 9, i.lerp(m, pinch)); putJoint(h, 3, jointAt(h, 3, t).lerp(m, pinch * 0.4)); putJoint(h, 8, jointAt(h, 8, i).lerp(m, pinch * 0.45)); }
+}
+/** Reads the shape of a hand off its joints: the same numbers whoever moved them. */
+function readHand(h, dt) {
+  if (h.live) { h.blind = 0; h.on = Math.min(1, h.on + dt * 6); } else { h.blind += dt; if (h.blind > 0.9) h.on = Math.max(0, h.on - dt * 2.5); h.vel.multiplyScalar(Math.exp(-dt * 6)); h.v.fill(0); h.speed = h.vel.length(); h.young = h.blind > 0.25; return; }   // hands hide behind each other: for a moment they are simply still there
+  const J = h.j; jointAt(h, 10, _a); jointAt(h, 11, _b); _c.copy(h.palm); h.palm.copy(_a).lerp(_b, 0.62);
+  const leap = h.young || h.palm.distanceTo(_c) > 0.45;
+  if (leap) { h.was.set(J); h.v.fill(0); h.vel.set(0, 0, 0); } else {
+    const k = 1 - Math.exp(-dt / 0.035); for (let i = 0; i < 75; i++) { h.v[i] += (clamp((J[i] - h.was[i]) / dt, -6, 6) - h.v[i]) * k; h.was[i] = J[i]; }
+    _d.copy(h.palm).sub(_c).divideScalar(dt); h.vel.lerp(_d, k);
+  }
+  h.speed = h.vel.length();
+  h.F.copy(_b).sub(jointAt(h, 0, _d)).normalize(); h.wasA.copy(h.A); h.A.copy(jointAt(h, 6, _d)).sub(jointAt(h, 21, _e)); h.A.addScaledVector(h.F, -h.A.dot(h.F)).normalize(); h.N.crossVectors(h.A, h.F).multiplyScalar(h.sgn); if (leap) h.wasA.copy(h.A); h.young = false;
+  let open = 0;
+  for (let k = 0; k < 5; k++) { const b = k * 5 + 1 - (k ? 0 : 0), first = k ? k * 5 + 1 : 2, tip = TIPS[k]; let len = 0; for (let i = first; i < tip; i++) len += Math.hypot(J[i * 3] - J[i * 3 + 3], J[i * 3 + 1] - J[i * 3 + 4], J[i * 3 + 2] - J[i * 3 + 5]); h.ext[k] = Math.hypot(J[first * 3] - J[tip * 3], J[first * 3 + 1] - J[tip * 3 + 1], J[first * 3 + 2] - J[tip * 3 + 2]) / (len + 1e-5); if (k) open += h.ext[k] / 4; }
+  h.point = ss(0.8, 0.92, h.ext[1]) * (1 - ss(0.55, 0.8, (h.ext[2] + h.ext[3] + h.ext[4]) / 3)); h.fist = 1 - ss(0.50, 0.74, Math.max(open, h.ext[1] * 0.9)); jointAt(h, 4, _a); jointAt(h, 9, _b); h.pp.copy(_a).add(_b).multiplyScalar(0.5); h.pinch = Math.max(h.hard, 1 - ss(0.016, 0.040, _a.distanceTo(_b))) * (1 - ss(0.55, 0.9, h.fist));
+  let fan = 0; for (let k = 1; k < 4; k++) { jointAt(h, TIPS[k], _a).sub(jointAt(h, k * 5 + 1, _d)).normalize(); jointAt(h, TIPS[k + 1], _b).sub(jointAt(h, k * 5 + 6, _d)).normalize(); fan += Math.acos(clamp(_a.dot(_b), -1, 1)) / 3; }
+  h.spread = ss(0.125, 0.215, fan) * ss(0.80, 0.93, Math.min(h.ext[1], h.ext[2], h.ext[3], h.ext[4]));
+}
+
+// ---- 🔥 the ten gestures as a choreography ---- places are beside, above and before the eyes, in metres. The ghost dances them, the keys Q to P hold them
+const DANCES = ['offer', 'spread', 'flower', 'tide', 'trail', 'cup', 'strand', 'roll', 'heart', 'touch'];
+const two = (x, y, z, F, N, o = {}) => [-1, 1].map((s) => ({ p: [s * x, y, z], F: [s * F[0], F[1], F[2]], N: [s * N[0], N[1], N[2]], ...o }));
+const DANCE = {
+  offer: (t) => two(0.2, -0.40 + 0.03 * Math.sin(t * 1.3), 0.44, [-0.1, 0.05, 1], [0, 1, 0], { curl: 0.16, spread: 0.3 }),
+  spread: (t) => two(0.19 + 0.02 * Math.sin(t), -0.22, 0.50, [0.1, 1, 0.1], [0, 0, 1], { curl: 0.0, spread: 0.55 + 0.45 * Math.sin(t * 1.4 - 1) }),
+  flower: (t) => { const u = t % 9, g = u < 1.2 ? 0.026 : u < 5 ? mix(0.026, 0.27, ss(1.2, 5, u)) : u < 6.2 ? 0.27 : mix(0.27, 0.026, ss(6.2, 8.4, u)); return two(g, -0.24, 0.48, [0, 0.85, 0.5], [-1, 0, 0], { curl: 0.05, spread: 0.1 + g }); },
+  tide: (t) => { const y = 0.33 * Math.sin(t * 0.75 + 0.6); return [-1, 1].map((s) => ({ p: [s * 0.30, -0.22 + s * y, 0.46], F: [s * 0.2, 0.3, 1], N: [-s * 0.5, -0.6, 0.3], curl: 0.1, spread: 0.3 })); },
+  trail: (t) => { const u = t * 0.95, jab = ss(3.05, 3.12, t % 3.6) - ss(3.14, 3.32, t % 3.6); return [{ p: [-0.30, -0.52, 0.30], F: [0, -0.4, 1], N: [0, -1, 0], curl: 0.3 }, { p: [0.05 + 0.24 * Math.sin(u), -0.16 + 0.15 * Math.sin(u * 2), 0.46 + 0.09 * jab], F: [-0.05, 0.25, 1], N: [-0.3, -1, 0.2], curls: [0.7, 0, 0.75, 0.8, 0.85], spread: 0 }]; },
+  cup: (t) => { const u = t % 8; if (u < 4.4) { const up = ss(3, 3.38, u); return two(0.05, -0.46 + 0.42 * up, 0.42, [-0.25, 0.15, 1], [-0.45, 0.9, 0], { curl: 0.24 * (1 - up), spread: 0.1 }); }
+    const w = ss(5.6, 6.4, u); return [{ p: [-0.13, -0.42, 0.42], F: [0.1, 0.05, 1], N: [0.2, 1, 0], curl: 0.22 }, { p: [0.16, -0.40 + 0.26 * ss(4.4, 5.4, u), 0.42], F: [-0.1, 0.05, 1], N: [-w * 1.0, 1 - w * 1.5, 0], curl: 0.2 }]; },
+  strand: (t) => { const u = t % 6, g = u < 1 ? 0.03 : u < 4.4 ? mix(0.03, 0.38, ss(1, 4.4, u)) : mix(0.38, 0.72, ss(4.4, 4.75, u)); return two(g, -0.20, 0.48, [-0.35, 0.35, 1], [-0.8, -0.3, 0.3], { curls: [0.2, 0.3, 0.3, 0.4, 0.45], pinch: u < 5.1 ? 1 : 0 }); },
+  roll: (t) => { const u = t % 9, a = u < 4.5 ? u * 3.4 : (9 - u) * 3.4; return [-1, 1].map((s) => ({ p: [s * 0.24, -0.24, 0.48], F: [0, 0.1, 1], N: [Math.sin(a) * s, -Math.cos(a), 0], curl: 0.18, spread: 0.3 })); },
+  heart: (t) => { const u = t % 8, k = ss(0, 0.9, u) - ss(4, 6.2, u); return two(mix(0.52, 0.055, k), mix(-0.24, -0.38, k), mix(0.36, 0.15, k), [mix(0.5, -0.8, k), 0.3, mix(0.6, 0, k)], [mix(0.1, 0, k), mix(0.9, 0, k), mix(0.2, -1, k)], { curl: 0.1, spread: 0.3 }); },
+  touch: (t) => { const g = 0.005 + 0.05 * Math.max(0, Math.sin(t * 1.5)); return two(0.128 + g, -0.22, 0.50, [-1, 0.12, 0.15], [0, 0, -1], { curls: [0.3, 0.02, 0.35, 0.5, 0.6], spread: 0 }); },
+  raise: () => two(0.36, 0.30, 0.30, [0.1, 1, 0.1], [0, 0, 1], { curl: 0.05, spread: 0.25 }), lower: () => two(0.30, -0.72, 0.30, [0, 0, 1], [0, -1, 0], { curl: 0.05, spread: 0.1 }),
+  splash: (t) => two(0.30 + 0.25 * Math.sin(t * 9), -0.20, 0.48, [0, 0.4, 1], [-1, 0, 0], { curl: 0.05 }), fists: () => two(0.16, -0.24, 0.45, [0, 0.2, 1], [0, -1, 0], { curl: 1, spread: 0 }),
+  clap: (t) => two(Math.max(0.022, 0.24 - 1.7 * Math.max(0, t - 0.5)), -0.22, 0.45, [0, 0.5, 1], [-1, 0, 0], { curl: 0.02, spread: 0 }),
+  palm: () => [{ p: [-0.04, -0.14, 0.36], F: [0, 1, 0.1], N: [0.1, 0.15, -1], curl: 0.05, spread: 0.2 }, { p: [0.32, -0.55, 0.3], F: [0, 0, 1], N: [0, -1, 0] }],
+  rest: () => two(0.24, -0.72, 0.10, [0, -1, 0.15], [-0.9, 0, -0.3], { curl: 0.25 })
+};
+/** One moment of a dance in the world, seen from eyes at `eye` that look along `yaw`. */
+function dance(name, t, hands, eye, yaw, lift = 0, push = 0, blend = 1) {
+  const fx = -Math.sin(yaw), fz = -Math.cos(yaw), turn = (v, out) => out.set(v[0] * -fz + v[2] * fx, v[1], v[0] * fx + v[2] * fz), poses = DANCE[name](t), rest = DANCE.rest();
+  poses.forEach((o, i) => { const h = hands[i], p = turn(o.p, V3()); if (blend < 1) p.lerp(turn(rest[i].p, V3()), 1 - blend); p.add(eye); p.y += lift; p.x += fx * push; p.z += fz * push; h.hard = 0; poseHand(h, p, turn(o.F, V3()), turn(o.N, V3()), o); h.live = true; });
+}
+
+// ═══════════════════════════════════════════════════════════════ ✨ sound ═══ the orchestra is literal
+function makeSound() {
+  let AC = null, out, hum, lp, bend = [], water, wet, sub, subG, on = true, last = 0, root = 0, held = 0, chord = [];
+  const ROOTS = [55, 61.74, 65.41, 73.42, 49], SCALE = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];
+  function make() {
+    if (AC || !(window.AudioContext || window.webkitAudioContext)) return; AC = new (window.AudioContext || window.webkitAudioContext)(); const G = (v, to) => { const g = AC.createGain(); g.gain.value = v; g.connect(to); return g; };
+    const press = AC.createDynamicsCompressor(); press.connect(AC.destination); out = G(0, press);
+    const n = Math.floor(AC.sampleRate * 2.6), ir = AC.createBuffer(2, n, AC.sampleRate); for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 2.6); }
+    const room = AC.createConvolver(); room.buffer = ir; room.connect(G(0.5, out)); wet = G(0.8, room); wet.connect(out);
+    lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 260; lp.Q.value = 1.2; hum = G(0.16, wet); lp.connect(hum);
+    for (const [type, k, g] of [['sawtooth', 1, 0.34], ['sawtooth', 1.005, 0.34], ['triangle', 1.5, 0.30], ['sine', 0.5, 0.5]]) { const o = AC.createOscillator(); o.type = type; o.frequency.value = ROOTS[0] * k; o.connect(G(g, lp)); o.start(); bend.push([o, k]); }
+    for (const s of [0, 4, 7, 11, 14]) { const o = AC.createOscillator(); o.type = 'sine'; o.frequency.value = ROOTS[0] * 4 * Math.pow(2, s / 12); const g = G(0, wet); o.connect(g); o.start(); chord.push([o, g, s]); }
+    const nb = AC.createBuffer(1, AC.sampleRate * 2, AC.sampleRate), d = nb.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    const noise = AC.createBufferSource(); noise.buffer = nb; noise.loop = true; const bp = AC.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 500; bp.Q.value = 0.8; water = G(0, wet); noise.connect(bp); bp.connect(water); water.bp = bp; noise.start();
+    sub = AC.createOscillator(); sub.frequency.value = 60; subG = G(0, out); sub.connect(subG); sub.start();
+  }
+  const to = (p, v, tau = 0.08) => p.setTargetAtTime(v, AC.currentTime, tau);
+  function ping(step, vol, delay = 0, oct = 8) { const t = AC.currentTime + delay, f = ROOTS[root] * oct * Math.pow(2, step / 12), o = AC.createOscillator(), m = AC.createOscillator(), mg = AC.createGain(), g = AC.createGain(); o.frequency.value = f; m.frequency.value = f * 2.76; mg.gain.setValueAtTime(f * 1.1, t); mg.gain.exponentialRampToValueAtTime(1, t + 0.5); m.connect(mg); mg.connect(o.frequency); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.5); o.connect(g); g.connect(wet); o.start(t); m.start(t); o.stop(t + 1.6); m.stop(t + 1.6); }
+  return {
+    get ctx() { return AC; }, get on() { return on; }, wake() { if (on && !preview) { make(); if (AC && AC.state !== 'running') AC.resume().catch(() => {}); } }, set(v) { on = v; if (v) this.wake(); if (AC) to(out.gain, v ? 0.5 : 0, 0.1); }, hush() { if (AC && AC.state === 'running') AC.suspend().catch(() => {}); },
+    root(i) { root = clamp(i, 0, 4); }, chimes(n, vol) { if (!AC || !on || AC.currentTime - last < 0.11) return; last = AC.currentTime; for (let i = 0; i < n; i++) ping(SCALE[Math.floor(Math.random() * SCALE.length)], vol * (0.6 + Math.random() * 0.5) * 0.10, i * 0.045 * (0.6 + Math.random()), Math.random() < 0.3 ? 16 : 8); },
+    step(g) { if (!AC || !on || AC.state !== 'running') return; to(out.gain, 0.5, 0.6); const cents = clamp(g.sway * 260 + g.lift * 90, -320, 320); for (const [o, k] of bend) { to(o.frequency, ROOTS[root] * k * (1 - 0.35 * g.vore), 0.25); to(o.detune, cents, 0.10); }
+      to(lp.frequency, 230 + 900 * Math.max(0, g.lift) + 700 * Math.min(1.5, g.speed) + 260 * g.press - 130 * g.heart, 0.12); to(hum.gain, 0.15 + 0.10 * Math.max(0, g.lift) - 0.09 * g.heart, 0.3); to(water.gain, Math.min(0.16, g.speed * 0.07) + 0.10 * g.vore, 0.07); to(water.bp.frequency, 380 + 900 * Math.min(2, g.speed), 0.07);
+      held = g.still; chord.forEach(([o, c, s], i) => { to(o.frequency, ROOTS[root] * 4 * Math.pow(2, s / 12), 0.4); to(c.gain, 0.030 * Math.max(held, g.bloom) * (i > 2 ? 0.7 : 1), 0.5); }); to(subG.gain, 0.5 * g.vore, 0.2); to(sub.frequency, 64 - 34 * g.vore, 0.8); }
+  };
+}
+
+// 🕷️ the quality ladder, after Spectral Shimmer's: down is quick, up is slow, a rung that broke is not tried again soon
+const RUNGS = [
+  { n: 9000, gems: 420, ropes: 30, veils: 14, cells: 26, img: 620, sharp: 0.7 }, { n: 14000, gems: 650, ropes: 40, veils: 18, cells: 26, img: 820, sharp: 0.8 }, { n: 20000, gems: 900, ropes: 52, veils: 24, cells: 26, img: 1100, sharp: 0.9 }, { n: 28000, gems: 1250, ropes: 64, veils: 30, cells: 26, img: 1500, sharp: 1 },
+  { n: 40000, gems: 1700, ropes: 80, veils: 40, cells: 74, img: 1200, sharp: 1 }, { n: 56000, gems: 2300, ropes: 96, veils: 52, cells: 74, img: 1800, sharp: 1 }, { n: 90000, gems: 3200, ropes: 112, veils: 72, cells: 74, img: 3600, sharp: 1 }, { n: 138000, gems: 4200, ropes: 128, veils: 90, cells: 146, img: 4200, sharp: 1 }];
+function makeLadder({ start, top, bad = 1.12, good = 1.05, learns = false }) {
+  let at = Math.min(start, top), sum = 0, n = 0, slow = 0, smooth = 0, stuck = 0, own = 0, climb = 3, climbed = 99, quiet = 2; const go = (to) => { at = to; sum = n = slow = smooth = 0; quiet = 0.6; };
+  return { top, get level() { return at; }, set level(v) { go(clamp(v, 0, top)); }, frozen: false, get rung() { return RUNGS[at]; }, grace(s) { quiet = Math.max(quiet, s); sum = n = 0; },
+    step(gap, frame) {
+      if (this.frozen || !(gap > 0) || gap > 0.25) return; climbed += gap; if (quiet > 0) { quiet -= gap; return; } sum += gap; n++; if (sum < 0.5) return;
+      const took = sum / n; sum = n = 0; if (own && took < own * 0.9) own = 0; const mean = took / Math.max(frame, own); stuck = learns && mean > bad && at === 0 ? stuck + 1 : 0; if (stuck > 5) { stuck = 0; own = took; return; }
+      if (mean > bad) { smooth = 0; if (++slow >= 2 && at > 0) { if (climbed < 12) climb = Math.min(240, climb * 4); go(at - 1); } } else { slow = 0; smooth = mean < good ? smooth + 0.5 : 0; if (smooth >= climb && at < top) { climbed = 0; go(at + 1); } } } };
+}
+
+// one drawing of each bead, for the page and for the headset
+const spiral = (() => { let s = ''; for (let k = 0; k < 3; k++) { const p = k * TAU / 3 - Math.PI / 2, x = 12 + 5.6 * Math.cos(p), y = 12.6 + 5.6 * Math.sin(p); s += 'M12 12.6'; for (let i = 0; i <= 22; i++) { const v = i / 22, r = 4.1 * (1 - v) + 0.5, a = p + Math.PI + v * TAU * 1.4; s += `L${(x + r * Math.cos(a)).toFixed(2)} ${(y + r * Math.sin(a)).toFixed(2)}`; } } return s; })();
+const ICONS = { celestial: 'M15 3.5a8.6 8.6 0 1 0 5.6 12.2A7.2 7.2 0 0 1 15 3.5zM18.5 5v4M16.5 7h4M8 13c1.5-1.3 3 1.3 4.500 0', mirror: 'M3.500 3.500h17v17h-17zM7.500 7.500h9v9h-9zM10.500 10.500h3v3h-3zM3.500 3.500l4 4M20.500 3.500l-4 4M3.500 20.500l4-4M20.500 20.500l-4-4', tesseract: 'M12 2l8.700 5v10L12 22l-8.700-5V7zM12 8l3.600 2v4L12 16l-3.600-2v-4zM12 2v6M20.700 7l-5.100 3M20.700 17l-5.100-3M12 22v-6M3.300 17l5.100-3M3.300 7l5.100 3',
+  orb: 'M12 8.200a3.800 3.800 0 1 0 0 7.600a3.800 3.800 0 1 0 0-7.600zM3.600 16.400C1.600 13.500 6 8.400 11 6.200s9.600-1.900 9.900 1-3.500 7.300-8.700 9.500-7.600 1.500-8.600-.3zM18.800 15.500a1.300 1.300 0 1 0 .1 0', triskelion: spiral, vore: 'M2.500 11.500C5 10.200 7.600 6.800 9.600 6.800c1 0 1.600.8 2.400.8s1.400-.8 2.400-.8c2 0 4.600 3.400 7.100 4.700C19.600 15.400 16.200 18 12 18s-7.600-2.600-9.500-6.500zM2.500 11.500c3.500.6 6 .2 9.500.2s6-.4 9.500-.2M9 14.500c2 .7 4 .7 6 0',
+  room: 'M3.500 11.500L12 4l8.500 7.500M6 9.800V20h12V9.800M10 20v-5.500h4V20', sound: 'M9 18V5.500l10-2V16M9 18a2.600 2.600 0 1 1-5.200 0a2.600 2.600 0 1 1 5.200 0zM19 16a2.600 2.600 0 1 1-5.200 0a2.600 2.600 0 1 1 5.200 0z', dance: 'M8 13V6.200a1.500 1.500 0 0 1 3 0V11M11 11V4.500a1.500 1.500 0 0 1 3 0V11M14 11V6a1.500 1.500 0 0 1 3 0v8c0 4-2.500 6.500-6 6.500-3 0-4.500-1.500-6-4.500l-1.500-3.200c-.6-1.400 1.200-2.300 2.100-1.100L8 14.500', hide: 'M5 9l7 7 7-7', exit: 'M6 6l12 12M18 6L6 18' };
+
+// ═══════════════════════════════════════════════════════════════ ♾️ the flood ═══
+const query = new URLSearchParams(location.search), shell = window.GooShell, preview = !!(shell && shell.isPreview), $ = (id) => document.getElementById(id), page = document.documentElement, canvas = $('flood');
+const coarse = matchMedia('(pointer: coarse)').matches, worn = page.classList.contains('worn'), light = coarse || worn || preview;   // phones, tablets and the headset's own browser start soft and sharpen
+try { open(); } catch (e) { console.warn('[flood]', e); if (shell) shell.glFail(); }
+
+function open() {
+  const wish = { alpha: true, antialias: !light, depth: true, stencil: false, powerPreference: 'high-performance' }, context = navigator.xr ? canvas.getContext('webgl2', { ...wish, xrCompatible: true }) : null;
+  const renderer = new THREE.WebGLRenderer({ canvas, context, ...wish }), gl = renderer.getContext(); canvas.__gsOwnLoss = false;
+  renderer.setClearColor(0, 0); renderer.autoClear = false; renderer.xr.enabled = true; renderer.xr.setReferenceSpaceType('local-floor'); renderer.xr.setFoveation(1);
+  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(70, 1, 0.04, 120); camera.position.y = 1.6; scene.add(camera);
+  const W = 256, ROWS = Math.ceil(RUNGS[light ? 5 : 7].n / W), LEN = 32, ROPES = light ? 96 : 128, half = !renderer.extensions.has('EXT_color_buffer_float');
+  const U = {}; const u = (k, v) => (U[k] = { value: v });              // one set of uniforms that every material shares by reference
+  let calm = !!(shell && shell.prefs.reducedMotion);
+
+  // ---- the state of the medium ----
+  const target = (w, h) => new THREE.WebGLRenderTarget(w, h, { count: 2, type: half ? THREE.HalfFloatType : THREE.FloatType, format: THREE.RGBAFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false, stencilBuffer: false, generateMipmaps: false });
+  const drops = { a: target(W, ROWS), b: target(W, ROWS), was: 0 }, ropes = { a: target(LEN, ROPES), b: target(LEN, ROPES), was: 0 };
+  const data = new Float32Array(BW * BH * 4), tB = new THREE.DataTexture(data, BW, BH, THREE.RGBAFormat, THREE.FloatType); tB.needsUpdate = true;
+  const words = new Float32Array(64 * 64 * 4), tT = new THREE.DataTexture(words, 64, 64, THREE.RGBAFormat, THREE.FloatType); tT.needsUpdate = true;
+  const POINTS = 27, past = new Float32Array(POINTS * 64 * 4), tH = new THREE.DataTexture(past, POINTS, 64, THREE.RGBAFormat, THREE.FloatType); tH.needsUpdate = true;
+  for (const [k, v] of Object.entries({ tB, tT, tH, uModeA: 0, uModeB: 0, uSinks: 0, uSegs: 0, uWaves: 0, uMorph: 1, uT: 40, uDt: 0.016, uEye: 1.6, uYawPhase: 0, uStill: 0, uHeart: 0, uLift: 0, uVore: 0, uHoleR: 0, uFlood: 0, uSettle: 1, uBreath: 0, uTitle: 0, uStiff: 1, uGust: 0, uHalf: HALF_BEAT, uFlowerW: 0,
+    uLum: 1, uDeep: 0, uSize: 1, uPx: 0.001, uThin: 1, uCover: 1, uMirror: 0, uVoid: 1, uYawNow: 0, uSolid: 1, uGlow: 0, uHull: 0, uRow: 0, uPhase: 0, uSelf: 0, uLen: LEN })) u(k, v);
+  for (const k of ['uC', 'uHeadP', 'uChest', 'uHole', 'uHoleN', 'uRoomC', 'uPlane', 'uRide', 'uWind', 'uTitleP', 'uTitleR', 'uFx', 'uFy', 'uFz']) u(k, V3()); u('uRoom', V3(...ROOM)); u('uInside', new THREE.Vector2(0.93, 0.80)); U.uHoleN.value.set(0.25, 1, 0.35).normalize(); U.uRoomC.value.set(0, ROOM[1], 0);
+  for (const k of ['uDock', 'uFlower']) u(k, new THREE.Vector4()); for (const k of ['uVortA', 'uVortB']) u(k, [new THREE.Vector4(), new THREE.Vector4()]);
+
+  const raw = (v, f, more = {}, own = {}) => new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: v, fragmentShader: f, uniforms: { ...U, ...own }, ...more });
+  const over = { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor };
+  const tri = new THREE.BufferGeometry(); tri.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
+  const lab = new THREE.Scene(), eye0 = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), swim = { transparent: false, depthTest: false, depthWrite: false, blending: THREE.NoBlending };
+  const simOwn = (w) => ({ tP: { value: null }, tV: { value: null }, uW: { value: w }, uFresh: { value: 0 } });
+  const simDrops = raw(TRIANGLE, SIM, swim, simOwn(W)), simRopes = raw(TRIANGLE, SIM, { ...swim, defines: { ROPE: 1 } }, simOwn(LEN)), bench = new THREE.Mesh(tri, simDrops); bench.frustumCulled = false; lab.add(bench);
+  function swimOn(s, material, w, rows, n) {
+    const to = s.b, m = material.uniforms; m.tP.value = s.a.textures[0]; m.tV.value = s.a.textures[1]; m.uFresh.value = s.was; s.was = n; to.viewport.set(0, 0, w, rows); to.scissor.set(0, 0, w, rows); to.scissorTest = true;
+    bench.material = material; renderer.setRenderTarget(to); renderer.render(lab, eye0); s.b = s.a; s.a = to;
+  }
+
+  // ---- what is drawn ----
+  const add = (g, m, order) => { const o = new THREE.Mesh(g, m); o.frustumCulled = false; o.renderOrder = order; scene.add(o); return o; };
+  const corners = new Int8Array(W * ROWS * 16), quads = new Uint32Array(W * ROWS * 6); for (let i = 0; i < W * ROWS; i++) { corners.set([-1, -1, 0, 0, 1, -1, 0, 0, 1, 1, 0, 0, -1, 1, 0, 0], i * 16); quads.set([0, 1, 2, 0, 2, 3].map((k) => i * 4 + k), i * 6); }
+  const cornerA = new THREE.BufferAttribute(corners, 4), quadI = new THREE.BufferAttribute(quads, 1), cells = [];
+  for (let x = -3; x <= 3; x++) for (let z = -3; z <= 3; z++) for (let y = -1; y <= 1; y++) if (x || y || z) cells.push([x, y, z, Math.max(Math.abs(x), Math.abs(z), Math.abs(y)) * 0.6 + (Math.abs(x) + Math.abs(z) + Math.abs(y)) * 0.4]); cells.sort((a, b) => Math.max(...a.slice(0, 3).map(Math.abs)) - Math.max(...b.slice(0, 3).map(Math.abs)) || a[3] - b[3]);
+  const cellA = new THREE.InstancedBufferAttribute(new Float32Array(cells.flat()), 4), cellAll = new THREE.InstancedBufferAttribute(new Float32Array([0, 0, 0, 0, ...cells.flat()]), 4);
+  const dropGeo = (images) => { const g = images ? new THREE.InstancedBufferGeometry() : new THREE.BufferGeometry(); g.setAttribute('position', cornerA); g.setIndex(quadI); if (images) { g.setAttribute('cell', cellA); g.instanceCount = 0; } return g; };
+  const seen = () => ({ tP: { value: null }, tV: { value: null }, uW: { value: W } }), own = seen(), ownRope = seen(), imgSize = { value: 1 }, IM = { defines: { IMAGES: 1 } };
+  const glow = add(dropGeo(), raw(DROP_V(false), GLOW_F, over, own), 5), gem = add(dropGeo(), raw(DROP_V(true), GEM_F, { ...over, depthWrite: true }, own), 2);
+  const glowI = add(dropGeo(true), raw(DROP_V(false), GLOW_F, { ...over, ...IM }, { ...own, uSize: imgSize }), 4), gemI = add(dropGeo(true), raw(DROP_V(true), GEM_F, { ...over, depthWrite: true, ...IM }, { ...own, uSize: imgSize }), 1);
+  const ropeGeo = (images) => { const g = images ? new THREE.InstancedBufferGeometry() : new THREE.BufferGeometry(), p = [], ix = []; for (let r = 0; r < ROPES; r++) for (let i = 0; i < LEN; i++) { const a = (r * LEN + i) * 2; p.push(i, -1, r, i, 1, r); if (i < LEN - 1) ix.push(a, a + 1, a + 2, a + 2, a + 1, a + 3); } g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(ix); if (images) { g.setAttribute('cell', cellA); g.instanceCount = 0; } return g; };
+  const rope = add(ropeGeo(), raw(RIBBON_V, RIBBON_F, { ...over, side: THREE.DoubleSide }, ownRope), 3), ropeI = add(ropeGeo(true), raw(RIBBON_V, RIBBON_F, { ...over, side: THREE.DoubleSide, ...IM }, ownRope), 3);
+  const veil = add(ropeGeo(), raw(RIBBON_V, VEIL_F, { ...over, side: THREE.DoubleSide, defines: { VEIL: 1 } }, ownRope), 2.5);
+  const dome = add(new THREE.SphereGeometry(1, 56, 36), raw(DOME_V, DOME_F, { ...over, side: THREE.BackSide }), -20);
+  const pool = new THREE.RingGeometry(0.001, 6.6, 48, 6); pool.rotateX(-Math.PI / 2); const water = add(pool, raw(WATER_V, WATER_F, over), -10);
+  const hole = add(new THREE.PlaneGeometry(2, 2), raw(HOLE_V, HOLE_F, over), 4), core = add(new THREE.SphereGeometry(1, 28, 18), new THREE.MeshBasicMaterial({ color: 0 }), 0); hole.visible = core.visible = false;
+  const frameG = new THREE.InstancedBufferGeometry(); { const p = [], ix = []; for (let a = 0; a < 3; a++) { const b = a * 4; p.push(a, 0, -1, a, 0, 1, a, 1, -1, a, 1, 1); ix.push(b, b + 1, b + 2, b + 2, b + 1, b + 3); } frameG.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); frameG.setIndex(ix); frameG.setAttribute('cell', cellAll); frameG.instanceCount = 0; }
+  const frames = add(frameG, raw(FRAME_V, FRAME_F, { ...over, side: THREE.DoubleSide }), 0);
+
+  // ---- hands to look at, and a body for the mirrors to show ----
+  function capsules(pairs, most, all, g = new THREE.BufferGeometry()) { const p = [], b = [], ix = []; for (const [i, j, k = 1, few = 0] of pairs) { const around = few || most, rows = few ? [-1, 0, 0, 1] : all; const base = p.length / 3; rows.forEach((y, row) => { const w = Math.sqrt(1 - y * y); for (let n = 0; n < around; n++) { const a = n / around * TAU; p.push(Math.cos(a) * w, y, Math.sin(a) * w); b.push(i, j, row >= rows.length / 2 ? 1 : 0, k); } }); for (let r = 0; r < rows.length - 1; r++) for (let n = 0; n < around; n++) { const a = base + r * around + n, c = base + r * around + (n + 1) % around; ix.push(a, a + around, c, c, a + around, c + around); } } g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('bone', new THREE.Float32BufferAttribute(b, 4)); g.setIndex(ix); return g; }
+  const handPairs = [[1, 2], [2, 3], [3, 4]]; for (let f = 5; f < 25; f += 5) for (let k = 0; k < 4; k++) handPairs.push([f + k, f + k + 1]); handPairs.push([0, 1, 0.8], [0, 5, 0.8], [0, 10, 0.8], [0, 15, 0.8], [0, 20, 0.8], [6, 11, 0.85], [11, 16, 0.85], [16, 21, 0.85]);
+  const gloveG = capsules(handPairs, 10, [-1, -0.72, 0, 0, 0.72, 1]);
+  const gloves = [0, 1].map(() => { const j = { value: new Float32Array(100) }, m = add(gloveG, raw(GLOVE_V, SKIN_F(false), { ...over, depthWrite: true, side: THREE.FrontSide }, { uJ: j, uSolid: { value: 1 }, uGlow: { value: 0 } }), 1); m.visible = false; m.hull = add(gloveG, raw(GLOVE_V, SKIN_F(false), { ...over, depthWrite: true, side: THREE.BackSide }, { uJ: j, uSolid: { value: 1 }, uGlow: { value: 0 }, uHull: { value: 0.0022 } }), 0.9); m.hull.visible = false; return m; });
+  const bodyPairs = [[0, 0], [0, 1, 0.7], [1, 2], [2, 3], [3, 4], [1, 5], [5, 6], [6, 7], [7, 8], [1, 14], [14, 15], [15, 16], [16, 17], [4, 23], [23, 24], [4, 25], [25, 26], [2, 5, 0.8], [2, 14, 0.8]]; for (const o of [8, 17]) for (let k = 1; k <= 5; k++) bodyPairs.push([o, o + k, 1, 5]);
+  const bodyG = capsules(bodyPairs, light ? 9 : 14, [-1, -0.7, 0, 0, 0.7, 1], new THREE.InstancedBufferGeometry()); bodyG.setAttribute('cell', cellAll); bodyG.instanceCount = 0;
+  const body = add(bodyG, raw(BODY_V, SKIN_F(true), { ...over, depthWrite: true, side: THREE.DoubleSide }), 1), aura = add(bodyG, raw(BODY_V, SKIN_F(true), { ...over, depthWrite: true, side: THREE.DoubleSide }, { uHull: { value: 0.0095 } }), 0.9);   // the outline goes round the whole body, not round each bone
+
+  // ---- 💕 ink ---- every line of light that is drawn by hand: calligraphy, webs, the strand, arcs, rings
+  const INK = 3600, inkP = new Float32Array(INK * 6), inkT = new Float32Array(INK * 8), inkC = new Float32Array(INK * 8), inkI = new Uint16Array(INK * 6), inkG = new THREE.BufferGeometry(); let inkN = 0, inkK = 0;
+  for (const [k, a, n] of [['position', inkP, 3], ['tang', inkT, 4], ['color', inkC, 4]]) inkG.setAttribute(k, new THREE.BufferAttribute(a, n).setUsage(THREE.DynamicDrawUsage)); inkG.setIndex(new THREE.BufferAttribute(inkI, 1).setUsage(THREE.DynamicDrawUsage)); add(inkG, raw(LINE_V, LINE_F, { ...over, side: THREE.DoubleSide }), 6);
+  /** A line through n points; `at(i, out)` fills out = [x, y, z, half width, r, g, b, alpha]. */
+  const pt = new Float32Array(8), before = new Float32Array(3), after = new Float32Array(8);
+  function line(n, at) {
+    if (n < 2 || inkN + n > INK) return; at(0, pt); before.set([pt[0], pt[1], pt[2]]);
+    for (let i = 0; i < n; i++) { if (i < n - 1) at(i + 1, after); const tx = after[0] - before[0], ty = after[1] - before[1], tz = after[2] - before[2], l = Math.hypot(tx, ty, tz) || 1, v = inkN * 2;
+      for (let s = 0; s < 2; s++) { const o = v + s; inkP[o * 3] = pt[0]; inkP[o * 3 + 1] = pt[1]; inkP[o * 3 + 2] = pt[2]; inkT[o * 4] = tx / l; inkT[o * 4 + 1] = ty / l; inkT[o * 4 + 2] = tz / l; inkT[o * 4 + 3] = (s ? 1 : -1) * Math.max(pt[3], 1e-5); inkC[o * 4] = pt[4]; inkC[o * 4 + 1] = pt[5]; inkC[o * 4 + 2] = pt[6]; inkC[o * 4 + 3] = pt[7]; }
+      if (i < n - 1) { inkI.set([v, v + 1, v + 2, v + 2, v + 1, v + 3], inkK); inkK += 6; } inkN++; before[0] = pt[0]; before[1] = pt[1]; before[2] = pt[2]; pt.set(after); }
+  }
+  const col = [0, 0, 0], wire = (a, b, n, w, hue, alpha, sag = 0, shake = 0) => line(n, (i, o) => { const s = i / (n - 1), e = Math.sin(s * Math.PI); pal(hue + s * 0.18, col); for (let k = 0; k < 3; k++) { o[k] = mix(a.getComponent(k), b.getComponent(k), s) + (shake && i && i < n - 1 ? (Math.random() - 0.5) * shake : 0); o[4 + k] = col[k]; } o[1] += e * sag; o[3] = w * (0.35 + 0.65 * e); o[7] = alpha; });
+
+  // ═════════════════════════════════════════════════════════════ 🔥 what the body does ═══
+  const hands = [makeHand('left'), makeHand('right')], [L, R] = hands;
+  const me = { p: V3(0, 1.6, 0), was: V3(0, 1.6, 0), mean: V3(0, 1.6, 0), v: V3(), yaw: 0, wasYaw: 0, torso: 0, field: 0, speed: 0, sway: V3(), chest: V3(), fwd: V3(0, 0, -1), look: V3(0, 0, -1), motion: 1, calm: 0 };
+  const G = { offer: [0, 0], load: [0, 0], pour: [0, 0], spread: [0, 0], pinch: [0, 0], roll: [0, 0], trail: 0, bud: 0, flower: 0, open: 0, tide: 0, tideW: 0, cup: 0, fountain: 0, strand: 0, tight: 0, heart: 0, hold: 0, bloom: 0, touch: 0, lift: 0, still: 0, gust: 0, press: 0, vore: 0, sway: 0, speed: 0, fists: 0 };
+  const count = { splash: 0, tap: 0, clap: 0, snap: 0, fountain: 0, bloom: 0, vore: 0, reflood: 0, mode: 0 };      // for the dev panel and the bench
+  const waves = [], sound = makeSound(); let t = 40, dt = 0.016, still = 0;
+  const wave = (p, strength, speed = 1.2, width = 0.1, decay = 1.4, normal = null) => { if (waves.length >= 9) waves.shift(); waves.push({ p: p.clone(), age: 0, speed, strength, width, decay, n: normal ? normal.clone() : null }); };
+  const rings = []; const ring = (p, n, size = 0.5, hue = 0.3) => { if (rings.length > 9) rings.shift(); rings.push({ p: p.clone(), n: n.clone().normalize(), age: 0, size, hue }); };
+  const sparks = []; const spark = (p, v, hue) => { if (sparks.length < 90) sparks.push({ p: p.clone(), v: v.clone(), age: 0, life: 0.5 + Math.random() * 0.7, hue }); };
+  const burst = (p, n, speed, hue) => { for (let i = 0; i < n; i++) spark(p, _a.set(Math.random() - 0.5, Math.random() - 0.35, Math.random() - 0.5).normalize().multiplyScalar(speed * (0.3 + Math.random())), hue + Math.random() * 0.3); };
+  const S = { clap: 0, clapped: 0, gap: 1, fists: 0, fisted: false, strand: false, snapped: 0, splash: [0, 0], peak: [0, 0, 0, 0, 0, 0, 0, 0], since: [9, 9, 9, 9, 9, 9, 9, 9], tapped: 0, prime: 0, fount: null, contact: V3(), pair: [9, 9], rel: 0, nearDock: 0 };
+
+  /** The gesture language. Nothing here is a trigger with a right way to do it: weights rise and fall, and overlap. */
+  function feel() {
+    const both = Math.min(L.on, R.on), gapNow = L.palm.distanceTo(R.palm), e = (o, k, v, tau) => (o[k] = ease(o[k], v, dt, tau)), free = 1 - ss(0.1, 0.4, S.nearDock);
+    const closing = both > 0.5 && L.live && R.live ? (S.gap - gapNow) / dt : 0; S.gap = gapNow; const facing = -L.N.dot(R.N), mid = V3().copy(L.palm).add(R.palm).multiplyScalar(0.5);
+    // clap: the medium turns over into the next mode. A clap often hides the hands from the cameras, so the way there is enough
+    S.clapped -= dt; if (closing > 1.75 && gapNow < 0.34 && facing > 0.3) S.clap = 0.16; else S.clap -= dt;
+    if (!flat.ghost && S.clap > 0 && S.clapped <= 0 && (gapNow < 0.095 || !L.live || !R.live) && both > 0.4 && free > 0.5) { S.clapped = 1.1; S.clap = 0; count.clap++; wave(mid, 9, 1.6, 0.16, 1.1); ring(mid, me.fwd, 0.9, 0.2); burst(mid, 22, 1.6, 0.2); sound.chimes(7, 1); setMode((mode + 1) % 5, mid); }
+    // hands to heart
+    const nearHeart = Math.max(L.palm.distanceTo(me.chest), R.palm.distanceTo(me.chest)); const heart = both * (1 - ss(0.21, 0.33, nearHeart)); e(G, 'heart', heart, heart > G.heart ? 0.55 : 0.4);
+    if (heart > 0.5) G.hold = Math.min(1.5, G.hold + dt); else if (G.hold > 0.7) { G.bloom = 1; G.hold = 0; count.bloom++; wave(me.chest, 7, 0.85, 0.34, 0.35); wave(me.chest, 4, 0.5, 0.4, 0.35); sound.chimes(5, 0.6); } else G.hold = Math.max(0, G.hold - dt * 2); G.bloom = Math.max(0, G.bloom - dt / 3.4);
+    // pressed together: a seed. Opening: a flower. Closing: the seed again
+    const press = both * (1 - ss(0.062, 0.11, gapNow)) * ss(0.2, 0.6, facing) * (1 - G.heart) * (S.clapped > 0.55 ? 0 : 1); e(G, 'press', press, 0.12);
+    if (press > 0.5) G.bud = Math.min(1, G.bud + dt * 2.6); else if (both < 0.4 || gapNow > 0.98 || facing < 0.1 || G.heart > 0.5 || Math.abs(L.palm.y - R.palm.y) > 0.3) { if (G.bud > 0.4 && gapNow > 0.6) { wave(mid, 5, 1, 0.2, 0.9); sound.chimes(4, 0.6); } G.bud = Math.max(0, G.bud - dt * (Math.abs(L.palm.y - R.palm.y) > 0.3 ? 2 : 0.6)); if (gapNow > 0.98) G.bud = 0; }
+    e(G, 'flower', G.bud > 0.3 ? both : 0, 0.28); e(G, 'open', ss(0.07, 0.56, gapNow), 0.22);
+    { const f = U.uFlower.value; f.x = ease(f.x, mid.x, dt, 0.07); f.y = ease(f.y, mid.y + 0.03, dt, 0.07); f.z = ease(f.z, mid.z, dt, 0.07); if (G.flower < 0.03) f.set(mid.x, mid.y, mid.z, 0); f.w = G.open; U.uFlowerW.value = G.flower; const z = U.uFz.value.copy(me.p).sub(mid).setY(0).normalize().multiplyScalar(0.9).addScaledVector(UP, 0.62).normalize(); U.uFx.value.crossVectors(UP, z).normalize(); U.uFy.value.crossVectors(z, U.uFx.value); }
+    // cupped together, lifted, thrown up, poured
+    const cup = both * (1 - ss(0.16, 0.25, gapNow)) * ss(0.2, 0.55, Math.min(L.N.y, R.N.y)) * (1 - G.heart); e(G, 'cup', cup, 0.25); const rising = Math.min(L.vel.y, R.vel.y);
+    if (G.cup > 0.35 && rising > 0.62) S.prime = 0.4; else S.prime -= dt;
+    if (S.prime > 0 && rising < 0.34 && Math.min(G.load[0], G.load[1]) > 0.18) { S.prime = 0; S.fount = { p: mid.clone(), age: 0, load: Math.min(1, G.load[0] + G.load[1]) }; G.load[0] = G.load[1] = 0; count.fountain++; wave(mid, 5, 1.3, 0.12, 1.6); burst(mid, 26, 1.9, 0.3); sound.chimes(8, 0.8); }
+    if (S.fount) { S.fount.age += dt; if (S.fount.age > 1.7) S.fount = null; } G.fountain = S.fount ? (1 - ss(0.9, 1.7, S.fount.age)) * S.fount.load : 0;
+    hands.forEach((h, i) => {
+      const o = hands[1 - i], alone = (1 - G.cup) * (1 - G.heart) * (1 - G.flower * 0.8);
+      e(G.offer, i, h.on * ss(0.35, 0.75, h.N.y) * (1 - h.fist) * alone, 0.35);
+      if (G.offer[i] > 0.4 || G.cup > 0.4) G.load[i] = Math.min(1, G.load[i] + dt * 0.55); const tip = h.on * ss(0.45, 0.05, h.N.y) * ss(0.15, 0.4, G.load[i]) * (1 - G.cup);
+      e(G.pour, i, tip, 0.12); if (tip > 0.2) { G.load[i] = Math.max(0, G.load[i] - dt * 0.5); if (o.on > 0.5 && o.N.y > 0.35 && o.palm.y < h.palm.y) G.load[1 - i] = Math.min(1, G.load[1 - i] + dt * 0.4); } else if (G.offer[i] < 0.2 && G.cup < 0.2) G.load[i] = Math.max(0, G.load[i] - dt * 0.35);
+      e(G.spread, i, h.on * h.spread * (1 - G.heart), 0.2); e(G.pinch, i, h.on * h.pinch * free, 0.12);
+      // wrist rolls wind it up, rolling back unwinds it
+      const w = h.live && h.on > 0.6 ? clamp(_a.crossVectors(h.wasA, h.A).dot(h.F) / dt, -14, 14) : 0; if (Math.abs(w) > 0.8) G.roll[i] = clamp(G.roll[i] + w * dt * 0.40, -2.3, 2.3); G.roll[i] *= Math.exp(-dt / 2.6);
+      U.uVortA.value[i].set(h.palm.x + h.F.x * 0.12, h.palm.y + h.F.y * 0.12, h.palm.z + h.F.z * 0.12, 0); U.uVortB.value[i].set(h.F.x, h.F.y, h.F.z, G.roll[i] * h.on * (Math.abs(G.roll[i]) > 0.25 ? 1 : 0));
+      // fast is a splash
+      S.splash[i] -= dt; if (h.live && h.speed > 1.5 && S.splash[i] <= 0) { S.splash[i] = 0.34; G.gust = 1; count.splash++; wave(h.palm, 5 + h.speed * 1.6, 1.5, 0.12, 2.0); for (let k = 0; k < 10; k++) spark(jointAt(h, TIPS[k % 5], _b), _a.copy(h.vel).multiplyScalar(0.35 + Math.random() * 0.5).add(_c.set(Math.random() - 0.5, Math.random() - 0.3, Math.random() - 0.5)), 0.3 + Math.random() * 0.6); sound.chimes(3 + Math.round(h.speed), 0.7); }
+      // a fingertip that jabs and stops rings the water
+      for (let k = 0; k < 4; k++) { const n = i * 4 + k, j = TIPS[k + 1] * 3, s = h.live ? (h.v[j] * (h.F.x * 0.7 + h.N.x * 0.7) + h.v[j + 1] * (h.F.y * 0.7 + h.N.y * 0.7) + h.v[j + 2] * (h.F.z * 0.7 + h.N.z * 0.7)) : 0; S.since[n] += dt; if (s > 0.42 && h.ext[k + 1] > 0.7) { if (!S.peak[n]) S.since[n] = 0; S.peak[n] = Math.max(S.peak[n], s); } else if (S.peak[n]) { if (s < S.peak[n] * 0.3 || s < 0.1) { if (S.since[n] < 0.26 && t - S.tapped > 0.28 && free > 0.6 && G.fists < 0.5) { S.tapped = t; count.tap++; jointAt(h, TIPS[k + 1], _b); wave(_b, 4.5, 0.9, 0.055, 1.1, h.F); ring(_b, h.F, 0.55, 0.05 + k * 0.2); sound.chimes(1, 1.3); } S.peak[n] = 0; } } }
+    });
+    // one up, one down: the tide runs from hand to hand
+    const dy = L.palm.y - R.palm.y; e(G, 'tide', both * Math.sign(dy) * ss(0.28, 0.54, Math.abs(dy)) * (1 - Math.max(L.point, R.point)) * (1 - G.heart) * (1 - G.flower) * (1 - Math.max(G.pour[0], G.pour[1])), 0.4);
+    // pinch and pull
+    const d = L.pp.distanceTo(R.pp), pinched = Math.min(L.pinch, R.pinch) * both; S.snapped -= dt; if (!S.strand && pinched > 0.55 && d < 0.24 && S.snapped <= 0) S.strand = true; S.rel = ease(S.rel, L.vel.distanceTo(R.vel), dt, 0.06);
+    if (S.strand && (pinched < 0.25 || d > 1.18 || (S.rel > 2.7 && d > 0.45))) { S.strand = false; S.snapped = 0.5; if (d > 0.3 && both > 0.3) { count.snap++; const m = V3(); for (let i = 0; i < 40; i++) { m.copy(L.pp).lerp(R.pp, Math.random()); spark(m, _a.set(Math.random() - 0.5, Math.random() - 0.4, Math.random() - 0.5).multiplyScalar(1.5), Math.random() * 0.5); } wave(m.copy(L.pp).lerp(R.pp, 0.5), 6, 1.5, 0.12, 1.4); sound.chimes(9, 0.9); } }
+    e(G, 'strand', S.strand ? 1 : 0, S.strand ? 0.12 : 0.05); G.tight = clamp(d / 1.18);
+    // touching oneself: the medium answers there first
+    let best = 9; for (let a = 0; a < 5; a++) for (let b = 0; b < 5; b++) { const i = TIPS[a] * 3, j = TIPS[b] * 3, q = Math.hypot(L.j[i] - R.j[j], L.j[i + 1] - R.j[j + 1], L.j[i + 2] - R.j[j + 2]); if (q < best) { best = q; S.pair[0] = TIPS[a]; S.pair[1] = TIPS[b]; } }
+    e(G, 'touch', both * (1 - ss(0.018, 0.06, best)) * (1 - G.press * 0.7), 0.09); if (best < 0.12) S.contact.copy(jointAt(L, S.pair[0], _a)).add(jointAt(R, S.pair[1], _b)).multiplyScalar(0.5);
+    // the skeleton conducts the weather
+    let w = 0, y = 0, n = 0; for (const h of hands) { w += h.on; y += h.palm.y * h.on; n += ss(-0.35, -0.75, h.N.y) * ss(0.8, 0.45, Math.abs(h.F.y)) * h.on; } const high = w ? y / w - (me.p.y - 0.20) : 0, down = w ? n / w : 0, screen = L.kind === 'screen' || R.kind === 'screen';
+    e(G, 'lift', w < 0.3 ? 0 : (ss(0.04, 0.42, high) - ss(-0.20, -0.50, high) * (screen ? 1 : down)) * Math.min(1, w) * (1 - G.heart), 0.5);
+    const fists = both * Math.min(L.fist, R.fist) * (1 - G.heart); e(G, 'fists', fists, 0.12); if (G.fists > 0.7) S.fists += dt; else S.fists = 0; if (S.fists > 0.5 && !S.fisted && !vore.phase) { S.fisted = true; openVore(V3().copy(me.p).addScaledVector(me.fwd, 1.25).setY(me.p.y - 0.28), 3, () => G.fists > 0.45); } if (G.fists < 0.3) S.fisted = false;
+    G.speed = ease(G.speed, Math.max(L.speed * L.on, R.speed * R.on), dt, 0.06); G.gust = Math.max(0, G.gust - dt * 1.5);
+    // stillness is a note it holds
+    me.motion = ease(me.motion, me.speed * 1.4 + (L.speed * L.on + R.speed * R.on) * 0.6, dt, 0.25); if (me.motion < 0.085 && !vore.phase) me.calm += dt; else me.calm = 0; e(G, 'still', me.calm > 0.9 ? 1 : 0, me.calm > 0.9 ? 1.5 : 0.45);
+  }
+
+  /** Writes the pools, streams and waves of this frame for the simulation. */
+  let nSink = 0, nSeg = 0; const put = (row, x, a, b, c, d) => { const i = (row * BW + x) * 4; data[i] = a; data[i + 1] = b; data[i + 2] = c; data[i + 3] = d; };
+  const sink = (p, r, gain, lo, hi, spin) => { if (gain < 0.02 || nSink > 14) return; put(ROW.sinks, nSink * 2, p.x, p.y, p.z, r); put(ROW.sinks, nSink * 2 + 1, gain, lo, hi, spin); nSink++; };
+  const seg = (a, b, r, flow, gain, lo, hi, sag = 0) => { if (gain < 0.02 || nSeg > 18) return; const y = ROW.segs + (nSeg / 10 | 0), x = (nSeg % 10) * 3; put(y, x, a.x, a.y, a.z, r); put(y, x + 1, b.x, b.y, b.z, flow); put(y, x + 2, gain, lo, hi, sag); nSeg++; };
+  function tell() {
+    nSink = nSeg = 0;
+    hands.forEach((h, i) => {
+      const lo = i * 0.1; sink(_e.copy(h.palm).addScaledVector(h.N, 0.075), 0.055 + 0.075 * G.load[i], G.offer[i], lo, lo + 0.1, 1.6 - i * 3.2);
+      if (G.pour[i] > 0.03) { const o = hands[1 - i], catches = o.on > 0.5 && o.palm.y < h.palm.y - 0.02 && o.palm.distanceTo(h.palm) < 1; seg(_e.copy(h.palm).addScaledVector(h.N, 0.05), catches ? _d.copy(o.palm).addScaledVector(o.N, 0.04) : _d.set(h.palm.x, 0.02, h.palm.z), 0.013, 1.25, G.pour[i], lo, lo + 0.1, catches ? 0.05 : 0); }
+      sink(h.pp, 0.020, G.pinch[i] * (1 - G.strand), 0.20 + i * 0.05, 0.25 + i * 0.05, 5);
+      const web = G.spread[i] * (1 - G.flower) * 0.95; if (web > 0.03) for (let k = 0; k < 4; k++) seg(jointAt(h, TIPS[k], _d), jointAt(h, TIPS[k + 1], _e), 0.007, 0.16, web, 0.30 + (i * 4 + k) * 0.045, 0.345 + (i * 4 + k) * 0.045, -0.004);
+    });
+    if (G.cup > 0.02) sink(_e.copy(L.palm).add(R.palm).multiplyScalar(0.5).addScaledVector(UP, 0.05), 0.050 + 0.045 * G.load[0], G.cup * (S.fount ? 0.1 : 1), 0, 0.28, 2.2);
+    if (S.fount) { const f = S.fount; seg(f.p, _d.copy(f.p).addScaledVector(UP, 1.25), 0.05 + 0.10 * f.age, 2.5, G.fountain, 0, 0.28); }
+    if (G.strand > 0.02) seg(L.pp, R.pp, 0.024 / (1 + 5 * G.tight), 0.9 + G.tight, G.strand, 0.66, 0.80, 0.02 * Math.sin(t * 7) * (1 - G.tight));
+    if (G.touch > 0.02) sink(S.contact, 0.022 + 0.01 * Math.sin(t * 9), G.touch, 0.66, 0.76, 7);
+    const tide = Math.abs(G.tide); if (tide > 0.02) { const a = G.tide > 0 ? L : R, b = G.tide > 0 ? R : L; seg(_d.copy(a.palm).addScaledVector(a.F, 0.05), _e.copy(b.palm).addScaledVector(b.F, 0.05), 0.075, 0.85, tide, 0.80, 0.97, 0.10); }
+    U.uSinks.value = nSink; U.uSegs.value = nSeg;
+    for (let i = waves.length - 1; i >= 0; i--) { const w = waves[i]; w.age += dt; if (Math.exp(-w.age * w.speed * w.decay) < 0.03 || w.age > 5) waves.splice(i, 1); }
+    waves.forEach((w, i) => { put(ROW.waves, i * 3, w.p.x, w.p.y, w.p.z, w.age); put(ROW.waves, i * 3 + 1, w.speed, w.strength, w.width, w.decay); put(ROW.waves, i * 3 + 2, w.n ? w.n.x : 0, w.n ? w.n.y : 0, w.n ? w.n.z : 0, w.n ? 1 : 0); }); U.uWaves.value = waves.length;
+    hands.forEach((h, i) => { for (let k = 0; k < JOINTS; k++) { put(ROW.joints + i, k, h.j[k * 3], h.j[k * 3 + 1], h.j[k * 3 + 2], h.r[k]); put(ROW.vels + i, k, h.v[k * 3], h.v[k * 3 + 1], h.v[k * 3 + 2], 0); } put(ROW.palms, i * 2, h.palm.x, h.palm.y, h.palm.z, h.on); put(ROW.palms, i * 2 + 1, h.vel.x, h.vel.y, h.vel.z, h.speed); });
+    tB.needsUpdate = true;
+  }
+
+  // ---- ✨ lines ---- fingertips that write, and what is strung between them
+  const TRAIL = 84, LIFE = 6.5, trails = []; for (let i = 0; i < 10; i++) trails.push({ p: new Float32Array(TRAIL * 6), n: 0, at: 0 });     // x y z, born, weight, pen up
+  function write() {
+    inkN = inkK = 0; let busy = 0;
+    hands.forEach((h, i) => { for (let k = 0; k < 5; k++) {
+      const r = trails[i * 5 + k], j = TIPS[k] * 3, x = h.j[j], y = h.j[j + 1], z = h.j[j + 2], v = Math.hypot(h.v[j], h.v[j + 1], h.v[j + 2]), l = ((r.at + TRAIL - 1) % TRAIL) * 6, far = r.n ? Math.hypot(x - r.p[l], y - r.p[l + 1], z - r.p[l + 2]) : 9;
+      const pen = h.live && !h.mute && h.on > 0.6 && h.ext[k] > 0.72 && v > 0.05 && v < 2.2 && (h.kind !== 'screen' || k === 1); if (!pen) r.up = true;
+      if (pen && far > 0.012) { const o = r.at * 6; r.p[o] = x; r.p[o + 1] = y; r.p[o + 2] = z; r.p[o + 3] = t; r.p[o + 4] = (k === 1 ? 1 : 0.34) * (1 - 0.72 * ss(0.5, 1.9, v)); r.p[o + 5] = r.up || far > 0.22 || !r.n ? 1 : 0; r.up = false; r.at = (r.at + 1) % TRAIL; r.n = Math.min(TRAIL, r.n + 1); }
+      while (r.n && t - r.p[((r.at - r.n + TRAIL) % TRAIL) * 6 + 3] > LIFE) r.n--; if (r.n) busy++;
+      const start = r.at - r.n + TRAIL; let from = 0;
+      for (let q = 1; q <= r.n; q++) if (q === r.n || r.p[((start + q) % TRAIL) * 6 + 5]) { const s0 = from; if (q - s0 > 1) line(q - s0, (n, o) => { const g = ((start + s0 + n) % TRAIL) * 6, age = (t - r.p[g + 3]) / LIFE, w = r.p[g + 4], b = age * age; o[0] = r.p[g] + Math.sin(t * 0.7 + r.p[g + 1] * 7) * 0.05 * b; o[1] = r.p[g + 1] + 0.05 * b; o[2] = r.p[g + 2] + Math.cos(t * 0.6 + r.p[g] * 6) * 0.05 * b; o[3] = 0.0075 * w * (1 + 1.6 * age) * Math.min(1, (q - s0 - n) / 5 + 0.25) * Math.min(1, n / 4 + 0.15); pal(r.p[g + 3] * 0.10 + k * 0.12 + i * 0.3, col); o[4] = col[0]; o[5] = col[1]; o[6] = col[2]; o[7] = Math.pow(1 - age, 1.3) * (0.55 + 0.45 * w); }); from = q; }
+    } }); G.trail = busy / 10;
+    hands.forEach((h, i) => { const w = G.spread[i] * (1 - G.flower); if (w > 0.03) for (let k = 0; k < 4; k++) { jointAt(h, TIPS[k], _a); jointAt(h, TIPS[k + 1], _b); for (let m = 0; m < 2; m++) wire(_a, _b, 9, 0.0028, 0.2 * k + 0.4 * m + t * 0.08, w * 0.9, (m ? -0.014 : 0.004) * Math.sin(t * 2.2 + k + m), 0); } });
+    if (G.strand > 0.03) { const q = 1 / (1 + 2.6 * G.tight); wire(L.pp, R.pp, 34, 0.012 * q, t * 0.15, G.strand, -0.05 * (1 - G.tight) + 0.012 * Math.sin(t * 9), 0.006 * G.tight); wire(L.pp, R.pp, 34, 0.004, t * 0.15 + 0.5, G.strand, 0.03 * Math.sin(t * 6), 0.012 * G.tight); }
+    if (G.touch > 0.05) { for (const [h, k] of [[L, S.pair[0]], [R, S.pair[1]]]) for (let m = 0; m < 3; m++) wire(jointAt(h, k - 1 - m, _a), S.contact, 9, 0.0034, 0.86 + m * 0.1, G.touch * 0.95, 0, 0.02); if (Math.random() < 0.3 * G.touch) burst(S.contact, 1, 0.7, 0.85); }
+    if (Math.abs(G.tide) > 0.05) for (let m = 0; m < 3; m++) line(26, (i, o) => { const s = i / 25, a = G.tide > 0 ? L : R, b = G.tide > 0 ? R : L, e = Math.sin(s * Math.PI), f = s * 9 - t * 4 + m * 2.1; o[0] = mix(a.palm.x, b.palm.x, s) + Math.cos(f) * 0.05 * e; o[1] = mix(a.palm.y, b.palm.y, s) + 0.10 * e + Math.sin(f) * 0.05 * e; o[2] = mix(a.palm.z, b.palm.z, s) + Math.sin(f * 0.8) * 0.05 * e; o[3] = 0.005 * (0.3 + e); pal(s * 0.3 + m * 0.33 + t * 0.05, col); o[4] = col[0]; o[5] = col[1]; o[6] = col[2]; o[7] = Math.abs(G.tide) * 0.7 * e; });
+    for (let i = rings.length - 1; i >= 0; i--) { const r = rings[i]; r.age += dt; const q = r.age / 1.5; if (q > 1) { rings.splice(i, 1); continue; } const a = _a.crossVectors(Math.abs(r.n.y) > 0.8 ? _e.set(1, 0, 0) : UP, r.n).normalize(), b = _b.crossVectors(r.n, a); for (let m = 0; m < 2; m++) { const rad = r.size * Math.max(0.01, 1 - Math.pow(1 - q, 2.2)) * (1 - m * 0.34); line(41, (k, o) => { const th = k / 40 * TAU, c = Math.cos(th) * rad, s = Math.sin(th) * rad; o[0] = r.p.x + a.x * c + b.x * s; o[1] = r.p.y + a.y * c + b.y * s; o[2] = r.p.z + a.z * c + b.z * s; o[3] = 0.006 * (1 - q) + 0.001; pal(r.hue + q * 0.3 + m * 0.2, col); o[4] = col[0]; o[5] = col[1]; o[6] = col[2]; o[7] = (1 - q) * (m ? 0.5 : 0.95); }); } }
+    for (let i = sparks.length - 1; i >= 0; i--) { const s = sparks[i]; s.age += dt; if (s.age > s.life) { sparks.splice(i, 1); continue; } s.v.y -= dt * 0.9; s.v.multiplyScalar(Math.exp(-dt * 1.5)); s.p.addScaledVector(s.v, dt); const q = 1 - s.age / s.life; _a.copy(s.p).addScaledVector(s.v, -0.045); _a.y -= 0.004; wire(_a, s.p, 3, 0.0055 * q, s.hue, q); }
+    inkG.setDrawRange(0, inkK); for (const [k, n] of [['position', 6], ['tang', 8], ['color', 8]]) { const a = inkG.attributes[k]; a.clearUpdateRanges(); if (inkN) { a.addUpdateRange(0, inkN * n); a.needsUpdate = true; } } inkG.index.clearUpdateRanges(); if (inkK) { inkG.index.addUpdateRange(0, inkK); inkG.index.needsUpdate = true; }
+  }
+
+  // ═════════════════════════════════════════════════════════════ 🌀 modes and the mouth ═══
+  let mode = 0, morph = 1, riding = false, ride = 0, rideW = 0, room = false; const vore = { phase: null, t: 0, min: 0, held: null, seen: 0 };
+  function setMode(i, from = null) {
+    if (i === VORE) { openVore(V3().copy(me.p).addScaledVector(me.fwd, presenting ? 1.35 : 1.7).setY(me.p.y + (dolly > 1 ? 0.75 : -0.2)), 7, null); return; }
+    if (i === mode) { if (i === 4) riding = !riding; wave(from || me.chest, 4, 1, 0.2, 0.7); return; }
+    if (morph < 1) U.uModeA.value = U.uModeB.value; else U.uModeA.value = mode; U.uModeB.value = mode = i; morph = 0; riding = false; count.mode++; if (i === 1) { U.uRoomC.value.set(me.p.x, ROOM[1], me.p.z); }
+    G.gust = 1; if (from) wave(from, 5, 1.8, 0.22, 0.6); sound.root(i); sound.chimes(5, 0.7); dress();
+  }
+  const HUNGER = ['C O N S U M E', 'M E R G E', 'D E V O U R', 'D I S S O L V E', 'B E C O M E   O N E', 'V O R E', 'M E L T   I N T O', 'H U N G E R'];
+  function say(text) { if (presenting || preview) return; const p = $('phrase'); p.textContent = text; p.classList.remove('say'); void p.offsetWidth; p.classList.add('say'); }
+  function openVore(p, min, held) { if (vore.phase) { if (vore.phase === 'open') { vore.min = Math.max(vore.min, vore.t + 1.5); vore.held = held; } return; } vore.phase = 'open'; vore.t = 0; vore.min = min; vore.held = held; U.uHole.value.copy(p); U.uFlood.value = 0; U.uHoleN.value.set(0.3 * Math.sin(t), 1, 0).addScaledVector(me.fwd, -0.5).normalize(); count.vore++; say(HUNGER[Math.floor(Math.random() * HUNGER.length)]); dress(); }
+  function hunger() {
+    if (!vore.phase) { U.uVore.value = G.vore = 0; U.uHoleR.value = 0; hole.visible = core.visible = false; U.uSettle.value = Math.min(1, U.uSettle.value + dt * 0.42); return; }
+    vore.t += dt; const q = U.uHoleR;
+    if (vore.phase === 'open') { G.vore = ease(G.vore, 1, dt, 0.7); q.value = ease(q.value, 0.10 + 0.24 * ss(0, 6, vore.t) + 0.012 * Math.sin(t * 6), dt, 0.25); if (vore.t > vore.min && !(vore.held && vore.held() && vore.t < 14)) { vore.phase = 'shut'; vore.t = 0; } }
+    else if (vore.phase === 'shut') { q.value = Math.max(0.012, q.value - dt * 0.75); if (q.value <= 0.013) { vore.phase = 'flood'; vore.t = 0; U.uSettle.value = 0.06; const p = U.uHole.value; wave(p, 13, 2.3, 0.30, 0.45); wave(p, 7, 1.2, 0.35, 0.5); ring(p, me.fwd, 1.6, 0.2); ring(p, UP, 1.8, 0.7); burst(p, 40, 2.4, 0.1); G.bloom = 1; count.reflood++; sound.chimes(12, 1); } }
+    else { G.vore = 0; q.value = 0; U.uFlood.value = ss(0, 1.7, vore.t) * 1.02; U.uSettle.value = 0.06 + 0.5 * ss(0.8, 3, vore.t); if (vore.t > 2.4) { vore.phase = null; U.uFlood.value = 0; dress(); } }
+    U.uVore.value = G.vore; hole.visible = core.visible = q.value > 0.005; core.position.copy(U.uHole.value); core.scale.setScalar(Math.max(1e-3, q.value * 0.97));
+  }
+
+  // the title is spelled once by the medium, then lets go
+  let title = 0; const spell = async () => {
+    try { await Promise.race([document.fonts.load('700 120px "Cinzel Decorative"'), new Promise((r) => setTimeout(r, 1500))]); } catch { /* then in another hand */ }
+    const c = document.createElement('canvas'); c.width = 1100; c.height = 190; const g = c.getContext('2d', { willReadFrequently: true }); g.font = '700 132px "Cinzel Decorative", Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.fillText('THE FLOOD', 550, 100, 1080);
+    const px = g.getImageData(0, 0, 1100, 190).data, hits = []; for (let y = 0; y < 190; y += 2) for (let x = 0; x < 1100; x += 2) if (px[(y * 1100 + x) * 4 + 3] > 120) hits.push(x, y);
+    for (let i = 0; i < 4096; i++) { const k = Math.floor(Math.random() * hits.length / 2) * 2; words[i * 4] = (hits[k] / 1100 - 0.5); words[i * 4 + 1] = -(hits[k + 1] / 1100 - 0.09); } tT.needsUpdate = hits.length > 0; if (hits.length && !query.has('notitle')) title = 6.4;
+  };
+  function herald() {
+    if (title <= 0) { U.uTitle.value = 0; return; } title -= dt; const wide = presenting ? 1.5 : Math.min(1.9, 1.75 * 1.72 * Math.tan(camera.fov * Math.PI / 360) * camera.aspect); U.uTitle.value = ss(0, 1.1, title) * ss(6.4, 5.2, title);
+    if (title > 5.2) U.uTitleP.value.copy(me.p).addScaledVector(me.fwd, 1.75).setY(me.p.y + (presenting ? 0 : 0.06)); if (title > 5.2) U.uTitleR.value.set(-me.fwd.z, 0, me.fwd.x).multiplyScalar(wide); if (words.wide !== wide) { const k = wide / (words.wide || 1); for (let i = 0; i < 4096; i++) words[i * 4 + 1] *= k; words.wide = wide; tT.needsUpdate = true; }
+  }
+
+  // ═════════════════════════════════════════════════════════════ ⚧️ the body ═══
+  const tideRow = (k) => (ROW.tide * BW + k) * 4; let beat = 0, dolly = 0, presenting = false, seeThrough = false, lean = V3(); const wind = V3(), swayExtra = V3();
+  function embody(x, y, z, yaw, look) {
+    if (me.fresh !== false) { me.p.set(x, y, z); me.was.copy(me.p); me.mean.copy(me.p); me.yaw = me.wasYaw = me.torso = yaw; me.v.set(0, 0, 0); U.uC.value.set(x, 0, z); U.uEye.value = clamp(y, 0.8, 2.1); me.fresh = false; }
+    me.was.copy(me.p); me.p.set(x, y, z); me.yaw += wrapPi(yaw - me.yaw); me.look.copy(look); const dyaw = clamp(me.yaw - me.wasYaw, -0.5, 0.5); me.wasYaw = me.yaw;
+    _a.copy(me.p).sub(me.was).divideScalar(dt); if (_a.length() > 8) { me.mean.copy(me.p); _a.set(0, 0, 0); } me.v.lerp(_a, 1 - Math.exp(-dt / 0.06)); me.speed = me.v.length() + Math.abs(dyaw / dt) * 0.12;
+    me.mean.lerp(me.p, 1 - Math.exp(-dt / 2.4)); me.sway.copy(me.p).sub(me.mean).multiplyScalar(calm ? 0.8 : 2.3).add(swayExtra); if (me.sway.length() > 0.55) me.sway.setLength(0.55); me.sway.y *= 0.5;
+    me.field -= dyaw * [0.85, 0.7, 0.35, 0.55, 0.4][mode] * (calm ? 0.4 : 1); me.torso += wrapPi(me.yaw - me.torso) * (1 - Math.exp(-dt / 0.45)); me.fwd.set(-Math.sin(me.yaw), 0, -Math.cos(me.yaw)); me.chest.set(me.p.x - Math.sin(me.torso) * 0.10, me.p.y - 0.36, me.p.z - Math.cos(me.torso) * 0.10);
+    // the tide row: where the body leaned and how far it had turned, ten times a second for three seconds
+    for (beat += dt; beat >= 0.1; beat -= 0.1) { data.copyWithin(tideRow(1), tideRow(0), tideRow(31)); const o = tideRow(0); data[o] = me.sway.x; data[o + 1] = me.sway.y; data[o + 2] = me.sway.z; data[o + 3] = me.field; }
+    U.uYawPhase.value = 1 - beat / 0.1; U.uYawNow.value = me.yaw; U.uHeadP.value.copy(me.p); U.uChest.value.copy(me.chest); const c = U.uC.value; c.x = ease(c.x, me.p.x, dt, 0.9); c.z = ease(c.z, me.p.z, dt, 0.9); U.uEye.value = ease(U.uEye.value, clamp(me.p.y, 0.8, 2.1), dt, 1.4);
+    G.sway = (me.sway.x * -me.fwd.z + me.sway.z * me.fwd.x) * 2; U.uPlane.value.set(me.sway.x * 1.7, 0, me.sway.z * 1.7);
+  }
+  // 🪞 twenty-seven points of a body, remembered for three seconds, so each reflection can move a half-beat after the last
+  let memRow = 1, memT = 0; const armDown = V3();
+  function remember() {
+    if ((memT += dt) >= 0.05) { memT %= 0.05; past.copyWithin(((memRow + 1) & 63) * POINTS * 4, memRow * POINTS * 4, (memRow + 1) * POINTS * 4); memRow = (memRow + 1) & 63; }
+    const H = me.p.y, fx = -Math.sin(me.torso), fz = -Math.cos(me.torso), set = (i, r, u, f, y) => { const o = (memRow * POINTS + i) * 4; past[o] = me.p.x - fz * r + fx * f; past[o + 1] = Math.max(0.03, y); past[o + 2] = me.p.z + fx * r + fz * f; past[o + 3] = u; }, vec = (i, v, u) => { const o = (memRow * POINTS + i) * 4; past[o] = v.x; past[o + 1] = v.y; past[o + 2] = v.z; past[o + 3] = u; };
+    set(0, 0, 0.105, -0.03, H + 0.03); set(1, 0, 0.052, -0.04, H - 0.17); set(2, 0, 0.128, -0.03, H - 0.36); set(3, 0, 0.098, -0.04, H - 0.60); set(4, 0, 0.148, -0.05, H * 0.545); const sway = me.sway.x * 0.1;
+    for (const [k, s] of [[23, -1], [25, 1]]) { set(k, s * 0.10 + sway, 0.072, 0.01, H * 0.29); set(k + 1, s * 0.11, 0.042, 0, 0.05); }
+    hands.forEach((h, i) => { const o = i ? 14 : 5, s = i ? 1 : -1, sh = V3(me.p.x - fz * s * 0.175 - fx * 0.03, H - 0.25, me.p.z + fx * s * 0.175 - fz * 0.03), rest = V3().copy(sh).add(armDown.set(-fz * s * 0.10 + fx * 0.10, -0.52, fx * s * 0.10 + fz * 0.10)), wr = jointAt(h, 0, V3()).lerp(rest, 1 - h.on), pa = V3().copy(h.palm).lerp(rest.clone().add(armDown.set(fx * 0.02, -0.08, fz * 0.02)), 1 - h.on), off = V3();
+      const reach = _a.copy(wr).sub(sh).length(); if (reach > 0.56) { off.copy(_a).multiplyScalar(0.56 / reach - 1); wr.add(off); pa.add(off); } const d = Math.min(0.55, reach), el = _b.copy(sh).add(wr).multiplyScalar(0.5); _c.set(-fz * s * 0.6 - fx * 0.3, -1, fx * s * 0.6 - fz * 0.3).normalize(); el.addScaledVector(_c, Math.sqrt(Math.max(0.0016, 0.0784 - d * d / 4)));
+      vec(o, sh, 0.062); vec(o + 1, el, 0.043); vec(o + 2, wr, 0.031); vec(o + 3, pa, 0.034); TIPS.forEach((j, k) => vec(o + 4 + k, jointAt(h, j, _d).add(off).lerp(_e.copy(pa).add(armDown.set(fx * 0.02, -0.07, fz * 0.02)), 1 - h.on), 0.0125)); });
+    tH.needsUpdate = true; U.uRow.value = memRow; U.uPhase.value = memT / 0.05;
+  }
+
+  // ═════════════════════════════════════════════════════════════ 💋 a screen ═══ one piece at two depths
+  const flat = { yaw: 0, pitch: 0, x: 0, y: 0.05, seen: false, zoom: 0, touches: new Map(), look: null, down: null, keys: new Set(), act: null, idle: 0, nextDance: 0, ghost: 0, held: false }, ray = V3(), at = V3(), eyeP = V3();
+  const KEYS = 'QWERTYUIOP', DOLLY = [0, 0, 2.7, 2.7, 3.3];
+  const pointAt = (nx, ny, d, out) => { ray.set(nx * camera.aspect, ny, -1 / Math.tan(camera.fov * Math.PI / 360)).normalize().applyQuaternion(camera.quaternion); return out.copy(camera.position).addScaledVector(ray, d); };
+  const norm = (e) => [e.clientX / Math.max(1, canvas.clientWidth) * 2 - 1, 1 - e.clientY / Math.max(1, canvas.clientHeight) * 2], stir = () => { flat.idle = 0; sound.wake(); };
+  canvas.addEventListener('pointerdown', (e) => { if (presenting) return; canvas.focus({ preventScroll: true }); stir(); reading = Math.min(reading, 1.5); if (e.pointerType === 'mouse' && e.button !== 0) { flat.look = [e.clientX, e.clientY]; try { canvas.setPointerCapture(e.pointerId); } catch { /* gone already */ } return; } const [x, y] = norm(e); flat.x = x; flat.y = y; flat.seen = true; flat.touches.set(e.pointerId, { x, y, type: e.pointerType }); flat.down = flat.touches.size === 1 ? { t, x: e.clientX, y: e.clientY, moved: 0 } : null; try { canvas.setPointerCapture(e.pointerId); } catch { /* gone already */ } });
+  canvas.addEventListener('pointermove', (e) => { if (presenting) return; flat.idle = 0; if (flat.look) { flat.yaw -= (e.clientX - flat.look[0]) * 0.0042; flat.pitch = clamp(flat.pitch - (e.clientY - flat.look[1]) * 0.0036, -1.1, 1.1); flat.look = [e.clientX, e.clientY]; } const [x, y] = norm(e), k = flat.touches.get(e.pointerId); if (k) { k.x = x; k.y = y; } if (e.pointerType === 'mouse' || k) { if (e.isPrimary || flat.touches.size === 1) { flat.x = x; flat.y = y; flat.seen = true; } } if (flat.down) flat.down.moved = Math.max(flat.down.moved, Math.hypot(e.clientX - flat.down.x, e.clientY - flat.down.y)); if (e.pointerType === 'mouse') { $('kiss').style.transform = `translate(${e.clientX}px,${e.clientY}px)`; $('kiss').style.opacity = 1; } });
+  const release = (e) => { if (e.pointerType === 'mouse' && flat.look && e.button !== 0) flat.look = null; const was = flat.touches.delete(e.pointerId); flat.held = false; if (was && flat.down && e.type === 'pointerup' && flat.down.moved < 12 && t - flat.down.t < 0.36) { const [x, y] = norm(e); pointAt(x, y, dolly + 1.55, at); wave(at, 5, 1.2, 0.1, 1); openVore(at, 3.4, null); } if (!flat.touches.size) { flat.down = null; if (e.pointerType !== 'mouse') flat.seen = false; } };
+  canvas.addEventListener('pointerup', release); canvas.addEventListener('pointercancel', release); canvas.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') { $('kiss').style.opacity = 0; if (!flat.touches.size) flat.seen = false; } }); canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+  canvas.addEventListener('wheel', (e) => { e.preventDefault(); flat.zoom = clamp(flat.zoom + Math.sign(e.deltaY) * 0.3, -3.4, 4); flat.idle = 0; }, { passive: false });
+  addEventListener('keydown', (e) => { if (presenting || e.ctrlKey || e.metaKey || e.altKey || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || (e.target.tagName === 'BUTTON' && /^(Space|Enter)$/.test(e.code))) return; const k = e.code.replace(/^Key|^Digit/, ''); if (e.repeat) { if (/^(Space|Arrow)/.test(e.code)) e.preventDefault(); return; }
+    const i = k.length === 1 ? KEYS.indexOf(k) : -1; if (i >= 0) { stir(); perform(DANCES[i]); flat.keys.add(k); } else if (/^[1-6]$/.test(k)) { stir(); setMode(+k - 1); } else if (k === 'V') { stir(); setMode(VORE); } else if (k === 'M') toggleSound(); else if (k === 'G') nextDance(); else if (/^(A|D|W|S|F|C|Space|ArrowLeft|ArrowRight|ArrowUp|ArrowDown)$/.test(k)) { e.preventDefault(); stir(); flat.keys.add(k); if (k === 'W') perform('raise'); if (k === 'S') perform('lower'); if (k === 'F') perform('fists'); if (k === 'C') perform('clap', 1.2); if (k === 'Space') perform('splash'); } });
+  addEventListener('keyup', (e) => { const k = e.code.replace(/^Key|^Digit/, ''); flat.keys.delete(k); if (flat.act && !flat.act.until && ![...flat.keys].some((c) => KEYS.includes(c) || 'WSFCSpace'.includes(c))) flat.act = null; }); addEventListener('blur', () => { flat.keys.clear(); if (flat.act && !flat.act.until) flat.act = null; });
+  function perform(name, until = 0) { flat.act = { name, t: 0, until }; }
+  function nextDance() { stir(); perform(DANCES[flat.nextDance++ % DANCES.length], 9); }
+  function onScreen() {
+    const key = (k) => (flat.keys.has(k) ? 1 : 0); flat.idle += dt; flat.yaw += (key('ArrowLeft') - key('ArrowRight')) * dt * 1.3; flat.pitch = clamp(flat.pitch + (key('ArrowUp') - key('ArrowDown')) * dt, -1.1, 1.1);
+    const touching = flat.touches.size && [...flat.touches.values()][0].type !== 'mouse'; if (touching && flat.touches.size === 1 && Math.abs(flat.x) > 0.72) flat.yaw -= Math.sign(flat.x) * (Math.abs(flat.x) - 0.72) * dt * 3.4;      // a finger at the edge turns round
+    dolly = ease(dolly, clamp(DOLLY[mode] + flat.zoom, 0, 7), dt, 0.7); const k = ss(0, 1.6, dolly), side = key('D') - key('A'), drift = calm || flat.idle < 6 ? 0 : 0.10 * Math.sin(t * 0.55);
+    lean.x = ease(lean.x, (flat.seen ? flat.x * (calm ? 0 : 0.13) : 0) + side * 0.26 + drift, dt, 0.16); lean.y = ease(lean.y, flat.seen ? flat.y * (calm ? 0 : 0.04) : 0, dt, 0.16); const c = Math.cos(flat.yaw), s = Math.sin(flat.yaw); swayExtra.set(c * lean.x * 0.9, 0, -s * lean.x * 0.9);
+    eyeP.set(c * lean.x, 1.6 + lean.y, -s * lean.x); const pitch = flat.pitch - 0.30 * k; _q.setFromEuler(new THREE.Euler(pitch, flat.yaw, 0, 'YXZ')); camera.quaternion.copy(_q); at.set(eyeP.x * (1 - k), mix(eyeP.y, 1.12, k), eyeP.z * (1 - k)); camera.position.copy(at).addScaledVector(_a.set(0, 0, 1).applyQuaternion(_q), dolly); camera.position.y = Math.max(0.12, camera.position.y); camera.updateMatrixWorld();
+    embody(eyeP.x, eyeP.y, eyeP.z, flat.yaw, _b.set(0, 0, -1).applyQuaternion(_q));
+
+    const ghost = (preview || flat.idle > 13) && !flat.act && !document.hidden; let act = flat.act; if (ghost) { flat.ghost += dt; const n = Math.floor(flat.ghost / 8.4); act = { name: DANCES[(n * 3 + 2) % 10], t: flat.ghost % 8.4 }; } else flat.ghost = 0;
+    if (act) { act.t += ghost ? 0 : dt; for (const h of hands) { h.kind = 'bones'; h.mute = act.t < 0.9; } const near = act.name === 'heart' ? 0 : 1; dance(act.name, act.t, hands, me.p, me.yaw, near * 0.17, near * 0.16, ss(0, act.name === 'clap' ? 0.3 : 0.8, act.t)); if (act.until && act.t > act.until) flat.act = null; }
+    else {
+      const p = [...flat.touches.values()]; L.live = R.live = false; let list = []; if (p.length > 1) list = p.slice(0, 2).sort((a, b) => a.x - b.x).map((q, i) => [hands[i], q]); else if (flat.seen) list = [[R, flat]];
+      for (const [h, q] of list) { h.kind = 'screen'; h.mute = false; pointAt(q.x, q.y, dolly + 0.85, at); if (!h.sm || h.blind > 0.2) h.sm = at.clone(); h.sm.lerp(at, 1 - Math.exp(-dt / 0.045)); h.hard = 0; poseHand(h, h.sm, _a.set(0, 1, -0.2).applyQuaternion(_q).clone(), V3(0, 0, -1).applyQuaternion(_q), { curl: 0.1, spread: p.length ? 0.3 : 0.12 }); h.live = true; }
+      if (flat.down && flat.touches.size === 1 && flat.down.moved < 14 && t - flat.down.t > 0.42 && !flat.held && (!vore.phase || vore.phase === 'open')) { flat.held = true; pointAt(flat.x, flat.y, dolly + 1.55, at); openVore(at, 1.6, () => flat.held); }
+      if (flat.held && vore.phase === 'open') { pointAt(flat.x, flat.y, dolly + 1.55, at); U.uHole.value.lerp(at, 1 - Math.exp(-dt / 0.12)); }
+    }
+  }
+  function fit() { if (renderer.xr.isPresenting) return; const w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight, r = Math.min(devicePixelRatio || 1, light ? 1.4 : 1.75) * screen.rung.sharp * (light ? 0.9 : 1); if (w === fit.w && h === fit.h && r === fit.r) return; fit.w = w; fit.h = h; fit.r = r; renderer.setPixelRatio(r); renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = clamp(2 * Math.atan(Math.tan(0.52) / camera.aspect) * 180 / Math.PI, 66, 88); camera.updateProjectionMatrix(); }
+
+  // ═════════════════════════════════════════════════════════════ 🔮 beads in the air ═══
+  const atlas = document.createElement('canvas'); atlas.width = atlas.height = 512; { const g = atlas.getContext('2d'); g.strokeStyle = '#fff'; g.lineWidth = 1.7; g.lineCap = g.lineJoin = 'round'; Object.values(ICONS).forEach((d, i) => { g.save(); g.translate((i % 4) * 128 + 10, Math.floor(i / 4) * 128 + 10); g.scale(4.5, 4.5); g.stroke(new Path2D(d)); g.restore(); }); }
+  const tIcon = new THREE.CanvasTexture(atlas); tIcon.flipY = false; tIcon.generateMipmaps = true; tIcon.minFilter = THREE.LinearMipmapLinearFilter; tIcon.anisotropy = 4;
+  const dock = { group: new THREE.Group(), beads: [], a: 0, until: 0, open: false, palm: 0, rest: 0 }, iconOf = (k) => Object.keys(ICONS).indexOf(k), plane = new THREE.PlaneGeometry(1, 1); dock.group.visible = false; scene.add(dock.group);
+  const bead = (id, x, y, r, tint, press, lit) => { const n = iconOf(id), m = new THREE.Mesh(plane, raw(BEAD_V, BEAD_F, { ...over, depthTest: false }, { tIcon: { value: tIcon }, uIcon: { value: new THREE.Vector2(n % 4, Math.floor(n / 4)) }, uTint: { value: new THREE.Color().setStyle(tint, THREE.LinearSRGBColorSpace) }, uOn: { value: 0 }, uNear: { value: 0 }, uA: { value: 0 } })); m.scale.setScalar(r * 2.5); m.position.set(x, y, 0.30 * x * x * 3); m.renderOrder = 100; m.frustumCulled = false; dock.group.add(m); dock.beads.push({ id, m, r, press, lit, inside: [true, true], rest: 0 }); };
+  MODES.forEach(([id, , tint], i) => bead(id, (i - 2.5) * 0.086, 0, 0.034, tint, (p) => setMode(i, p), () => (i === VORE ? !!vore.phase : mode === i && !vore.phase)));
+  bead('room', -0.105, -0.088, 0.025, '#12D4FF', () => { room = !room; }, () => room); bead('sound', -0.035, -0.088, 0.025, '#FF7A52', () => toggleSound(), () => sound.on); bead('hide', 0.035, -0.088, 0.025, '#B04BFF', () => { dock.open = false; dock.rest = 0.8; }, () => false); bead('exit', 0.105, -0.088, 0.025, '#E0004F', () => leave(), () => false);
+  function summon(sec = 12) { const g = dock.group; g.position.copy(me.p).addScaledVector(me.fwd, 0.47); g.position.y = me.p.y - 0.36; g.lookAt(me.p.x, me.p.y - 0.02, me.p.z); g.updateMatrixWorld(true); dock.open = true; dock.asked = false; dock.until = t + sec; for (const b of dock.beads) b.inside = [true, true]; }
+  function float(trigger) {
+    // a palm held before the eyes calls the beads
+    let palm = 0; for (const h of hands) { if (!h.live || h.fist > 0.4) continue; _a.copy(h.palm).sub(me.p); const d = _a.length(); _a.divideScalar(d); if (d > 0.16 && d < 0.62 && -_a.dot(h.N) > 0.74 && _a.dot(me.look) > 0.80) palm = 1; } if (G.heart > 0.3 || G.flower > 0.3 || G.press > 0.3 || G.strand > 0.3 || G.touch > 0.3) palm = 0; dock.rest -= dt;
+    dock.palm = palm && presenting ? dock.palm + dt : 0; if (dock.palm > 0.42 && !dock.open && dock.rest <= 0) summon(11);
+    // it is there for a slow finger, and out of the way of a dance
+    const busy = Math.max(...G.offer, ...G.spread, ...G.pour, G.flower, G.cup, G.strand, G.heart, G.touch, Math.abs(G.tide), G.fists, G.lift, Math.abs(G.roll[0]) / 1.4, Math.abs(G.roll[1]) / 1.4); dock.busy = busy > 0.5 ? (dock.busy || 0) + dt : 0; if (dock.busy > 0.5 && dock.open && dock.palm < 0.1 && !dock.asked) { dock.open = false; dock.rest = 0.6; }
+    let near = 9; const g = dock.group; dock.a = ease(dock.a, dock.open ? 1 : 0, dt, 0.16); g.visible = dock.a > 0.01; S.nearDock = 0; if (!g.visible) { U.uDock.value.w = 0; return; }
+    if (g.position.distanceTo(me.p) > 1.15) summon(Math.max(4, dock.until - t));
+    for (const b of dock.beads) { b.rest -= dt; const u = b.m.material.uniforms; b.m.visible = b.id !== 'room' || seeThrough; let close = 0; b.m.getWorldPosition(_e);
+      hands.forEach((h, i) => { const d = h.live && b.m.visible ? jointAt(h, 9, _a).distanceTo(_e) : 9; near = Math.min(near, d); close = Math.max(close, 1 - ss(b.r, 0.11, d)); const inside = d < b.r + (b.inside[i] ? 0.014 : 0.004); if (inside && !b.inside[i] && b.rest <= 0 && dock.a > 0.6 && h.ext[1] > 0.8 && h.speed < 0.75 && busy < 0.35) { if ((b.dwell = (b.dwell || 0) + dt) > 0.07) { press(b, i); b.inside[i] = true; b.dwell = 0; } } else if (!inside) { b.inside[i] = false; if (i === 1 && !b.inside[0]) b.dwell = 0; } });
+      if (trigger) for (const q of trigger) { if (!q) continue; const w = _b.copy(_e).sub(q.o), s = w.dot(q.d); if (s > 0 && w.addScaledVector(q.d, -s).length() < b.r * 1.15 && s < 2.5 && b.m.visible) { close = 1; q.hit = V3().copy(_e); if (q.click && b.rest <= 0) press(b, q.i); } }
+      u.uNear.value = ease(u.uNear.value, close, dt, 0.06); u.uOn.value = ease(u.uOn.value, b.lit() ? 1 : 0, dt, 0.12); u.uA.value = dock.a; b.m.scale.setScalar(b.r * 2.5 * (1 + 0.14 * u.uNear.value)); b.m.quaternion.copy(g.quaternion).invert().multiply(_q.setFromRotationMatrix(_m.lookAt(me.p, _e, UP))); }
+    if (near < 0.16) dock.until = Math.max(dock.until, t + 5); if (t > dock.until) dock.open = false; S.nearDock = 1 - ss(0.05, 0.16, near); U.uDock.value.set(g.position.x, g.position.y - 0.03, g.position.z, 0.30 * dock.a);
+  }
+  const _m = new THREE.Matrix4();
+  function press(b, i) { for (const o of dock.beads) o.rest = 0.4; b.m.getWorldPosition(at); ring(at, me.fwd, 0.22, 0.2); sound.wake(); sound.chimes(2, 0.8); buzz(i, 0.6, 24); dock.until = t + 7; b.press(at.clone()); }
+
+  // ═════════════════════════════════════════════════════════════ 🌀 in the headset ═══
+  let session = null, asking = false, canVR = false, canAR = false, xrT = 0, scaleAsked = 1; const poses = new Float32Array(JOINTS * 16), radii = new Float32Array(JOINTS), jointsOf = new WeakMap(), sources = [null, null], pads = [{}, {}];
+  const buzz = (i, strength, ms) => { const p = sources[i] && sources[i].gamepad, a = p && p.hapticActuators && p.hapticActuators[0]; if (a && a.pulse) try { a.pulse(strength, ms).catch(() => {}); } catch { /* fine */ } };
+  function worn_(frame) {
+    const space = renderer.xr.getReferenceSpace(), pose = space && frame.getViewerPose(space); if (pose) { const o = pose.transform.position, q = pose.transform.orientation; _q.set(q.x, q.y, q.z, q.w); _b.set(0, 0, -1).applyQuaternion(_q); let yaw = Math.atan2(-_b.x, -_b.z); if (Math.abs(_b.y) > 0.93) yaw = me.yaw; swayExtra.set(0, 0, 0); embody(o.x, o.y, o.z, yaw, _b); } if (!space) return null;
+    const got = [false, false], rays = [null, null]; wind.set(0, 0, 0);
+    for (const src of session.inputSources) {
+      const i = src.handedness === 'left' ? 0 : src.handedness === 'right' ? 1 : -1; if (i < 0 || got[i]) continue; const h = hands[i]; sources[i] = src;
+      h.mute = false; if (src.hand) { if (h.kind !== 'skin') { h.kind = 'skin'; h.young = true; } let js = jointsOf.get(src.hand); if (!js) jointsOf.set(src.hand, js = [...src.hand.values()]);
+        let ok = false; if (frame.fillPoses) { try { ok = frame.fillPoses(js, space, poses); if (ok && frame.fillJointRadii && frame.fillJointRadii(js, radii)) for (let k = 0; k < JOINTS; k++) h.r[k] = radii[k] > 0.002 && radii[k] < 0.05 ? radii[k] : RADII[k]; } catch { ok = false; } if (ok) for (let k = 0; k < JOINTS; k++) for (let c = 0; c < 3; c++) h.j[k * 3 + c] = poses[k * 16 + 12 + c]; }
+        else { ok = true; for (let k = 0; k < JOINTS && ok; k++) { const p = frame.getJointPose(js[k], space); if (!p) ok = false; else { h.j[k * 3] = p.transform.position.x; h.j[k * 3 + 1] = p.transform.position.y; h.j[k * 3 + 2] = p.transform.position.z; } } }
+        if (ok && Number.isFinite(h.j[0]) && Number.isFinite(h.j[27])) got[i] = true; h.hard = 0; continue; }
+      const grip = src.gripSpace && frame.getPose(src.gripSpace, space), aim = frame.getPose(src.targetRaySpace, space), pad = src.gamepad; if (!aim) continue; if (h.kind !== 'wand') { h.kind = 'wand'; h.young = true; h.r.set(RADII); }
+      const o = (grip || aim).transform.position, q = aim.transform.orientation, b = (k) => (pad && pad.buttons[k]) || { value: 0, pressed: false, touched: false }, trig = b(0).value, squeeze = b(1).value; _q.set(q.x, q.y, q.z, q.w); const F = V3(0, 0, -1).applyQuaternion(_q), N = V3(-h.sgn, 0, 0).applyQuaternion(_q), rest = b(0).touched || b(3).touched || trig > 0.02;
+      const c = (x) => Math.max(x, squeeze); h.hard = trig * (1 - squeeze) > 0.9 ? 1 : 0; poseHand(h, at.set(o.x, o.y, o.z), F, N, { curls: [c(0.1), c(0.12 + 0.1 * trig), c(0.12), c(0.14), c(0.16)], spread: rest || squeeze > 0.05 ? 0.1 : 1, pinch: trig * (1 - squeeze) }); got[i] = true;
+      const was = pads[i], a = aim.transform.position; rays[i] = { i, o: V3(a.x, a.y, a.z), d: F, click: trig > 0.6 && !(was.trig > 0.6), hit: null }; was.trig = trig;
+      const sx = (pad && (pad.axes[2] ?? pad.axes[0])) || 0, sy = (pad && (pad.axes[3] ?? pad.axes[1])) || 0;       // the left stick blows on the medium, the right one turns the modes over
+      if (i === 1) { if (Math.abs(sx) > 0.7 && !was.flick) { was.flick = true; setMode((mode + (sx > 0 ? 1 : 4)) % 5, h.palm); buzz(1, 0.4, 20); } if (Math.abs(sx) < 0.3) was.flick = false; } else wind.set(-me.fwd.z * sx + me.fwd.x * -sy, 0, me.fwd.x * sx + me.fwd.z * -sy).multiplyScalar(2.2);
+      const A = b(4).pressed, B = b(5).pressed; if (A && !was.A) openVore(V3().copy(h.palm).addScaledVector(F, 1.1), 2.6, () => was.A); if (B && !was.B) { if (dock.open) dock.open = false; else { summon(14); dock.asked = true; } } was.A = A; was.B = B;
+    }
+    hands.forEach((h, i) => { h.live = got[i]; if (!got[i]) { sources[i] = null; pads[i].A = pads[i].B = false; } }); return rays;
+  }
+  async function enter(inRoom) {
+    if (presenting || asking) return; asking = true; sound.wake(); let s = null; const ar = canAR && !(!inRoom && ($('pure').checked || !canVR && !canAR)), kind = ar ? 'immersive-ar' : 'immersive-vr';      // one kind of session for both places, so the room can be switched from inside
+    try { s = await navigator.xr.requestSession(kind, { requiredFeatures: ['local-floor'], optionalFeatures: ['hand-tracking', 'layers'] }); renderer.xr.setFramebufferScaleFactor(headset.level < 2 ? 0.85 : 1); room = inRoom; await renderer.xr.setSession(s); if (s.updateTargetFrameRate && s.supportedFrameRates && [...s.supportedFrameRates].includes(72)) s.updateTargetFrameRate(72).catch(() => {}); }
+    catch (e) { console.warn('[flood] no session:', e.message); if (s) s.end().catch(() => {}); say('N O   H E A D S E T   A N S W E R E D'); } asking = false;
+  }
+  const leave = () => { if (session) session.end().catch(() => {}); };
+  renderer.xr.addEventListener('sessionstart', () => { session = renderer.xr.getSession(); presenting = true; seeThrough = !!session.environmentBlendMode && session.environmentBlendMode !== 'opaque'; if (!seeThrough) room = false; U.uVoid.value = room ? 0 : 1; me.fresh = true; xrT = 0; scaleAsked = 1; flat.act = null; flat.touches.clear(); for (const h of hands) { h.on = 0; h.live = false; h.young = true; h.kind = null; } for (const r of trails) r.n = 0; dolly = 0; headset.grace(3); page.dataset.space = 'inside'; });
+  renderer.xr.addEventListener('sessionend', () => { presenting = seeThrough = room = false; session = null; dock.open = false; me.fresh = true; for (const h of hands) { h.on = 0; h.live = false; h.young = true; h.kind = null; } for (const r of trails) r.n = 0; wind.set(0, 0, 0); fit.w = 0; fit(); screen.grace(3); page.dataset.space = 'open'; flat.idle = 0; });
+  async function look() { const can = (m) => (navigator.xr && navigator.xr.isSessionSupported ? navigator.xr.isSessionSupported(m).catch(() => false) : Promise.resolve(false)); [canVR, canAR] = preview ? [false, false] : await Promise.all([can('immersive-vr'), can('immersive-ar')]); $('goVoid').hidden = !(canVR || canAR); $('goRoom').hidden = !canAR; page.classList.toggle('has-headset', canVR || canAR); }
+  $('goVoid').addEventListener('click', () => enter(false)); $('goRoom').addEventListener('click', () => enter(true)); if (navigator.xr && navigator.xr.addEventListener) navigator.xr.addEventListener('devicechange', look); look();
+
+  // ---- the flat dock ----
+  const nav = $('dock'), knob = (id, label, tint, press) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'bead'; b.style.setProperty('--hue', tint); b.setAttribute('aria-label', label); b.title = label; b.innerHTML = `<i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[id]}"/></svg></i><span aria-hidden="true">${label}</span>`; b.addEventListener('click', () => { stir(); reading = Math.min(reading, 1.5); press(); }); nav.append(b); return b; };
+  const modeB = MODES.map(([id, label, tint], i) => knob(id, label, tint, () => setMode(i))); nav.append(Object.assign(document.createElement('div'), { className: 'sep' })); knob('dance', 'Dance', '#12D4FF', nextDance); const soundB = knob('sound', 'Sound', '#FF7A52', () => toggleSound());
+  function toggleSound() { sound.set(!sound.on); dress(); } function dress() { if (!modeB) return; modeB.forEach((b, i) => b.setAttribute('aria-pressed', String(i === VORE ? !!vore.phase : i === mode && !vore.phase))); soundB.setAttribute('aria-pressed', String(sound.on)); }
+  let reading = preview ? 0 : 14; $('help').addEventListener('click', () => { const gone = $('intro').classList.toggle('gone'); reading = gone ? 0 : 30; });
+
+  // ═════════════════════════════════════════════════════════════ 💦 one frame ═══
+  const screen = makeLadder(light ? { start: preview ? 0 : 1, top: preview ? 1 : 4, bad: 1.35, good: 1.12, learns: true } : { start: 4, top: 7, bad: 1.35, good: 1.12, learns: true }), headset = makeLadder({ start: worn ? 1 : 2, top: 5 });
+  let last = 0, paused = false, dead = false, shown = 0, spent = 0, nF = 0;
+  function frame(ms, xrFrame) {
+    if (dead || (paused && !presenting)) { last = ms; return; } const began = performance.now(), gap = (ms - last) / 1000; last = ms; dt = clamp(gap || 0.016, 0.002, 0.04); t += dt; const ladder = presenting ? headset : screen, rung = ladder.rung; ladder.step(gap, 1 / (presenting && session.frameRate ? session.frameRate : presenting ? 72 : 60)); fit();
+    let rays = null; if (presenting && xrFrame) { rays = worn_(xrFrame); xrT += dt; if (xrT > 0.9 && !me.greeted) { me.greeted = true; if (words.wide) title = 6.4; } if (xrT > 6.6 && !me.docked) { me.docked = true; if (!dock.open) summon(16); } } else if (!presenting) { me.greeted = me.docked = false; onScreen(); }
+    for (const h of hands) readHand(h, dt); feel(); hunger(); herald(); float(rays); write(); if (rays) { for (const q of rays) if (q && q.hit) wire(q.o, q.hit, 6, 0.0022, 0.9, 0.8); commit(); } tell(); remember();
+
+    // the weather of the room
+    const up = Math.max(0, G.lift), low = Math.max(0, -G.lift), set = (k, v) => { U[k].value = v; }; morph = Math.min(1, morph + dt / 2.7); set('uMorph', morph >= 1 ? 1.01 : ss(0, 1, morph)); set('uT', t); set('uDt', dt); set('uStill', G.still * (1 - G.flower) * (1 - Math.max(G.offer[0], G.offer[1]) * 0.5)); set('uHeart', G.heart); set('uLift', G.lift); set('uStiff', morph < 1 ? 0.45 + 0.55 * Math.abs(morph * 2 - 1) : 1); set('uGust', Math.max(G.gust, morph < 1 ? Math.sin(morph * Math.PI) * 1.6 : 0)); set('uBreath', (0.5 + 0.5 * Math.sin(t * 0.52)) * (1 - G.heart));
+    set('uLum', ease(U.uLum.value, 0.92 + 0.62 * up + 0.4 * G.bloom - 0.30 * low - 0.36 * G.heart, dt, 0.2)); set('uDeep', ease(U.uDeep.value, clamp(low * 0.95 + G.heart * 0.5), dt, 0.3)); set('uMirror', clamp(U.uMirror.value + (mode === 1 ? dt / 2.6 : -dt / 1.5))); set('uVoid', ease(U.uVoid.value, room && seeThrough ? 0 : 1, dt, 0.5)); set('uCover', mix(1.3, 1, U.uVoid.value)); set('uGlow', 0);
+    U.uWind.value.copy(wind); if (Math.abs(G.tide) > 0.02) U.uWind.value.addScaledVector(_a.copy(R.palm).sub(L.palm).setY(0).normalize(), G.tide * 0.55);
+    { const q = U.uInside.value, near = presenting ? 1 : 1 - ss(0.4, 2, dolly); q.x = ease(q.x, mix(0.94, 0.76, near), dt, 0.6); q.y = ease(q.y, mix(0.86, 0.60, near), dt, 0.6); }      // seen from outside a figure wants to be crisp, seen from inside it wants a sky
+    rideW = ease(rideW, riding && mode === 4 ? 1 : 0, dt, 1.6); if (rideW > 0.01) { ride += dt * 0.035; const q = 0.5 - 0.5 * Math.cos(ride * TAU * 0.5), v = Math.max(0, (q - 0.24) / 0.76), rr = 0.92 * Math.pow(1 - v, 0.86) + 0.03, al = Math.PI - v * TAU * 2.05, x = q < 0.24 ? 0.83 * q / 0.24 : 1.75 + rr * Math.cos(al), z = q < 0.24 ? -0.62 * 2 * (1 - q / 0.24) * (q / 0.24) : rr * Math.sin(al); U.uRide.value.set(x * rideW, 0, z * rideW); } else U.uRide.value.set(0, 0, 0);
+    const dx = me.p.x - U.uRoomC.value.x, dz = me.p.z - U.uRoomC.value.z, off = Math.hypot(dx, dz); if (off > 1.3) { U.uRoomC.value.x += dx * (1 - 1.3 / off); U.uRoomC.value.z += dz * (1 - 1.3 / off); }
+
+    const target = renderer.getRenderTarget(), xrOn = renderer.xr.enabled; renderer.xr.enabled = false; const ropeN = Math.min(ROPES, rung.ropes);
+    swimOn(ropes, simRopes, LEN, ropeN, ropeN * LEN); const rowsN = Math.min(ROWS, Math.ceil(rung.n / W)), N = Math.min(rung.n, rowsN * W); swimOn(drops, simDrops, W, rowsN, rowsN * W);
+    renderer.setRenderTarget(target); renderer.xr.enabled = xrOn; own.tP.value = drops.a.textures[0]; own.tV.value = drops.a.textures[1]; ownRope.tP.value = ropes.a.textures[0]; ownRope.tV.value = ropes.a.textures[1];
+
+    set('uSize', clamp(Math.pow(30000 / N, 0.36), 0.62, 1.5)); const height = target ? target.height : renderer.domElement.height; let p5 = camera.projectionMatrix.elements[5]; if (presenting) { const c = renderer.xr.getCamera(); if (c.cameras && c.cameras[0]) p5 = c.cameras[0].projectionMatrix.elements[5] || p5; } set('uPx', 2 / (p5 * Math.max(200, height)));
+    const M = U.uMirror.value, base = M > 0.02 ? Math.round(N * mix(1, 0.62, M)) : N; gem.geometry.setDrawRange(0, rung.gems * 6); glow.geometry.setDrawRange(rung.gems * 6, Math.max(0, base - rung.gems) * 6); rope.geometry.setDrawRange(0, ropeN * (LEN - 1) * 6);
+    veil.geometry.setDrawRange(0, Math.min(ropeN, rung.veils) * (LEN - 1) * 6); const many = M > 0.02 ? rung.cells : 0; for (const o of [glowI, gemI, ropeI, frames]) o.visible = many > 0; glowI.geometry.instanceCount = gemI.geometry.instanceCount = many; ropeI.geometry.instanceCount = Math.min(26, many); frameG.instanceCount = many + 1; imgSize.value = U.uSize.value * clamp(Math.pow(N / rung.img, 0.30), 1, 2.6); const g0 = Math.round(rung.img * 0.12); gemI.geometry.setDrawRange(0, g0 * 6); glowI.geometry.setDrawRange(rung.gems * 6, (rung.img - g0) * 6); ropeI.geometry.setDrawRange(0, Math.min(ropeN, 14) * (LEN - 1) * 6);
+    U.uSelf.value = presenting ? 0 : ss(0.9, 1.9, dolly); body.visible = aura.visible = many > 0 || U.uSelf.value > 0.01; bodyG.instanceCount = many + 1;
+    hands.forEach((h, i) => { const g = gloves[i]; g.visible = h.on > 0.02 && h.kind !== 'screen' && (presenting || U.uSelf.value < 0.5); g.hull.visible = g.visible && !(h.kind === 'skin' && room); if (!g.visible) return; const m = g.material.uniforms, j = m.uJ.value, k = ss(0, 0.6, h.on); for (let q = 0; q < JOINTS; q++) { j[q * 4] = h.j[q * 3]; j[q * 4 + 1] = h.j[q * 3 + 1]; j[q * 4 + 2] = h.j[q * 3 + 2]; j[q * 4 + 3] = h.r[q] * k; } m.uSolid.value = h.kind === 'skin' && room ? 0 : 1; m.uGlow.value = Math.max(G.offer[i], G.pinch[i], G.touch, G.press, G.flower * 0.6) * 0.8; g.hull.material.uniforms.uGlow.value = m.uGlow.value; });
+    if (presenting && xrFrame && Math.min(scaleAsked, rung.sharp) < 1) { const pose = xrFrame.getViewerPose(renderer.xr.getReferenceSpace()); if (pose) for (const v of pose.views) if (v.requestViewportScale) { v.requestViewportScale(rung.sharp); scaleAsked = rung.sharp; } }
+    renderer.clear(); renderer.render(scene, camera); sound.step(G);
+
+    if (reading > 0) { if (!(page.classList.contains('has-headset') && reading > 1.6)) reading -= dt; if (reading <= 0 || presenting) { reading = 0; $('intro').classList.add('gone'); } }
+    spent += performance.now() - began; nF++; if ((shown += gap) > 0.5) { if (page.dataset.mode === 'dev') report(N, rung); shown = spent = nF = 0; }
+  }
+  function commit() { inkG.setDrawRange(0, inkK); const a = inkG.attributes; for (const [k, n] of [['position', 6], ['tang', 8], ['color', 8]]) { a[k].clearUpdateRanges(); a[k].addUpdateRange(0, Math.max(1, inkN) * n); a[k].needsUpdate = true; } inkG.index.clearUpdateRanges(); inkG.index.addUpdateRange(0, Math.max(3, inkK)); inkG.index.needsUpdate = true; }
+  function report(N, rung) { const f = (x) => '▮'.repeat(Math.round(Math.abs(x) * 10)).padEnd(10, '·'), m = (a, b) => Math.max(a, b); $('stats').textContent = `${Math.round(nF / shown)} fps · ${(spent / Math.max(1, nF)).toFixed(1)} ms of ours\n${N} drops, ${rung.gems} of them gems\nrung ${(presenting ? headset : screen).level} · ${Math.round(renderer.info.render.triangles / 1000)} k triangles${half ? ' · half' : ''}`; $('meters').textContent = [['offer', m(...G.offer)], ['spread', m(...G.spread)], ['flower', G.flower], ['tide', G.tide], ['trails', G.trail], ['cup', G.cup], ['strand', G.strand], ['roll', m(Math.abs(G.roll[0]), Math.abs(G.roll[1])) / 2.3], ['heart', G.heart], ['touch', G.touch], ['lift', G.lift], ['still', G.still], ['vore', G.vore]].map(([k, v]) => k.padEnd(8) + f(v)).join('\n'); }
+
+  addEventListener('resize', () => { if (!presenting) fit(); }); canvas.addEventListener('webglcontextlost', () => { dead = true; leave(); }); canvas.__gsOwnLoss = false;
+  if (shell) { shell.onPause(() => { paused = true; if (!presenting) sound.hush(); }); shell.onResume(() => { paused = false; if (sound.ctx) sound.wake(); screen.grace(1); }); shell.onPrefs((p) => { calm = p.reducedMotion; }); }
+  if (window.GooSound) GooSound.watch(() => (sound.on ? sound.ctx : null)); dress(); fit(); screen.grace(preview ? 6 : 4); spell(); page.dataset.space = 'open'; if (preview) $('intro').classList.add('gone'); renderer.setAnimationLoop(frame);
+  setTimeout(() => { if (!dead) { for (const o of [glowI, gemI, ropeI, frames, body, hole, core, ...gloves]) o.visible = true; dock.group.visible = true; renderer.compileAsync(scene, camera).catch(() => {}); } }, light ? 1500 : 600);      // shaders are made beside the running picture, not in the middle of a headset's frame
+  if (query.get('bench') === '1') window.__flood = { THREE, G, me, hands, U, S, vore, count, flat, dock, DANCE, DANCES, dance, makeHand, poseHand, setMode, openVore, perform, screen, headset, renderer, camera, scene, enter, summon, sound, fit, drops, get mode() { return mode; }, get room() { return room; }, set room(v) { room = v; }, get presenting() { return presenting; }, get t() { return t; }, get dolly() { return dolly; } };
+}
+</script>
+</body>
+</html>
