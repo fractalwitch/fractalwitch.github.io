@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en" data-mode="toy">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="/gooae/shell/gooae-shell.css">
+<script src="/gooae/shell/gooae-shell.js" data-toy="spectral-shimmer" data-bar="#bar" data-panel=".dev" data-frame="full"></script>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Spectral Shimmer · Space</title>
+<meta name="description" content="Stand inside a long exposure and paint light into the air: a WebXR light painting toy for Quest headsets, mouse and touch.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Silkscreen&family=Nunito:wght@400;700;800&display=swap">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"}}</script>
+<script>if (/OculusBrowser|Quest|PicoBrowser|Wolvic/i.test(navigator.userAgent)) document.documentElement.classList.add('worn');   // read inside a headset: neither a mouse nor a finger</script>
+<style>
+:root {
+  --void: #100817; --night: #171020; --lime: #E8FF65; --fae: #D9A5FF; --milk: #F4E9FF; --magenta: #F000A8; --pink: #FF4BBF; --purple: #7200C9; --hair: rgba(255, 255, 255, .16);
+  --pixel: "Press Start 2P", ui-monospace, monospace; --label: Silkscreen, ui-monospace, monospace; --body: Nunito, ui-rounded, system-ui, sans-serif;
+  color-scheme: dark;
+}
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: var(--void); color: var(--milk); font: 16px/1.5 var(--body); -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+html[data-mode="dev"] .dev { -webkit-user-select: text; user-select: text; }
+[hidden] { display: none !important; }
+#space { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: none; -webkit-tap-highlight-color: transparent; }
+#space:focus-visible { box-shadow: inset 0 0 0 2px rgba(232, 255, 101, .45); }
+
+/* the first words; scroll-margin only carries the safe area over to main.js, for the dock */
+#intro { position: fixed; left: 50%; top: calc(74px + env(safe-area-inset-top, 0px)); transform: translateX(-50%); width: min(92vw, 560px); scroll-margin-top: env(safe-area-inset-top, 0px); scroll-margin-bottom: env(safe-area-inset-bottom, 0px); text-align: center; pointer-events: none; transition: opacity .7s ease, transform .7s ease; text-shadow: 0 1px 2px #100817, 0 0 14px #100817, 0 0 28px #100817; }
+/* it can stand before white paper or the sun, and still has to be read */
+#intro::before { content: ""; position: absolute; z-index: -1; inset: -14px -10px -18px; border-radius: 34px; background: rgba(16, 8, 23, .58); box-shadow: 0 0 26px 14px rgba(16, 8, 23, .58); }
+#intro.gone { opacity: 0; transform: translate(-50%, -10px); visibility: hidden; transition: opacity .7s ease, transform .7s ease, visibility 0s .7s; }
+#intro h1 { margin: 0 0 12px; font: 400 clamp(13px, 3.6vw, 20px)/1.5 var(--pixel); text-shadow: none; filter: drop-shadow(0 0 10px #100817) drop-shadow(0 1px 1px #100817);
+  background: linear-gradient(100deg, #FF4BBF, #D9A5FF 30%, #25D9FF 55%, #00F0C8 72%, #E8FF65); -webkit-background-clip: text; background-clip: text; color: transparent; }
+#intro p { margin: 0 auto 4px; max-width: 46ch; font-weight: 700; text-wrap: balance; }
+#intro .how { color: var(--fae); font-weight: 400; font-size: 15px; }
+#intro .go { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-top: 16px; }
+.jelly { pointer-events: auto; min-height: 52px; padding: 0 26px; border: 0; border-radius: 999px; cursor: pointer; font: 400 16px/1 var(--label); letter-spacing: .06em; text-transform: uppercase; color: #fff; text-shadow: 0 1px 0 rgba(114, 0, 201, .8);
+  background: radial-gradient(circle at 26% 18%, rgba(255, 255, 255, .8), rgba(255, 255, 255, 0) 30%), linear-gradient(160deg, var(--pink), var(--magenta)); box-shadow: 0 5px 0 var(--purple), 0 8px 34px rgba(240, 0, 168, .5); transition: transform .14s; }
+.jelly:hover { transform: translateY(-2px); } .jelly:active { transform: translateY(3px); }
+.jelly.quiet { background: rgba(16, 8, 23, .72); border: 2px solid rgba(244, 233, 255, .55); box-shadow: 0 5px 0 rgba(114, 0, 201, .7); }
+.jelly:focus-visible, .btn:focus-visible { outline: 3px solid var(--lime); outline-offset: 3px; }
+.mouse, .touch, .wand { display: none; } @media (pointer: fine) { .mouse { display: block; } } @media (pointer: coarse) { .touch { display: block; } }
+.worn .mouse, .worn .touch { display: none; } .worn .wand { display: block; }
+html[data-space] .coming, html:not([data-space]) #intro .how:not(.coming) { display: none; }
+
+/* the shell strips its buttons bare, `hidden` with everything else */
+.gs-extras button[hidden] { display: none !important; }
+/* and gives them clear glass, which over a white room is white on white */
+.gs-bar .gs-pill:not([aria-pressed="true"]), .gs-bar .gs-extras button { background-color: rgba(16, 8, 23, .62); }
+.gs-extras .short { display: none; } @media (max-width: 560px) { .gs-extras .long { display: none; } .gs-extras .short { display: inline; } }
+
+.dev { display: none; }
+html[data-mode="dev"] .dev { display: flex; flex-direction: column; gap: 10px; position: fixed; right: calc(12px + env(safe-area-inset-right, 0px)); top: calc(68px + env(safe-area-inset-top, 0px)); width: min(330px, calc(100vw - 24px)); max-height: calc(100% - 200px - env(safe-area-inset-top, 0px)); overflow: auto; padding: 14px 16px; border-radius: 20px; background: rgba(16, 8, 23, .86); border: 1px solid var(--hair); font-size: 14px; }
+html[data-mode="dev"] .dev > * { flex-shrink: 0; } @media (max-height: 560px) { html[data-mode="dev"] .dev { max-height: calc(100% - 80px - env(safe-area-inset-top, 0px)); } }
+.dev h2 { margin: 0; font: 400 13px/1.4 var(--label); letter-spacing: .1em; text-transform: uppercase; color: var(--lime); }
+#stats { margin: 0; font: 12px/1.6 ui-monospace, Menlo, Consolas, monospace; color: var(--fae); white-space: pre-line; min-height: 4.8em; }
+#recipe { width: 100%; height: 150px; resize: vertical; border-radius: 12px; border: 1.5px solid rgba(244, 233, 255, .4); background: var(--night); color: var(--milk); font: 12px/1.45 ui-monospace, Menlo, Consolas, monospace; padding: 10px; }
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.btn { min-height: 40px; padding: 0 16px; border-radius: 999px; border: 2px solid rgba(244, 233, 255, .5); background: transparent; color: var(--milk); font: 400 12px/1 var(--label); letter-spacing: .05em; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; }
+#said { color: var(--fae); }
+#lost { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px; padding: 24px; text-align: center; background: var(--void); }
+@media (prefers-reduced-motion: reduce) { #intro, .jelly { transition: none; } }
+</style>
+</head>
+<body>
+<canvas id="space" tabindex="0" aria-label="A dark room full of light. Drag to paint. Keys 1 to 9 choose a tool, Enter paints a flourish, W A S D walk, Z undoes, V shows or hides the dock, Tab goes on to the buttons."></canvas>
+
+<section id="intro" aria-label="How to begin">
+  <h1>SPECTRAL SHIMMER · SPACE</h1>
+  <p>You are standing inside the exposure. Paint light into the air.</p>
+  <p class="how coming" role="status">The light is coming.</p>
+  <p class="how mouse">Drag to paint, the wheel sets how far away. Right-drag looks, W A S D walks. Keys 1 to 9 change the pen, N the world, Z undoes, V hides the dock.</p>
+  <p class="how touch">One finger paints. Two fingers go round the painting, pinch comes closer, twist turns it.</p>
+  <p class="how wand">The trigger paints, the grip takes hold. Left stick walks, right stick turns and jumps. A undoes, B hides the dock. Bare hands pinch.</p>
+  <div class="go"><button type="button" class="jelly" id="enterVR2" hidden>Enter VR</button><button type="button" class="jelly quiet" id="enterAR2" hidden>Your Room</button></div>
+</section>
+
+<nav id="bar" aria-label="Ways in"><button type="button" id="enterVR" aria-label="Enter VR" hidden><span class="long">Enter VR</span><span class="short">VR</span></button><button type="button" id="enterAR" aria-label="Your room" hidden><span class="long">Your Room</span><span class="short">AR</span></button><button type="button" id="help" aria-label="How to paint">?</button></nav>
+
+<aside class="dev" aria-label="Dev">
+  <h2>What it costs</h2>
+  <p id="stats"></p>
+  <h2>Recipe</h2>
+  <textarea id="recipe" spellcheck="false" aria-label="Recipe as JSON" placeholder="Copy the recipe of what you see, or paste one here and wear it."></textarea>
+  <div class="row"><button type="button" class="btn" id="take">Copy recipe</button><button type="button" class="btn" id="wear">Wear it</button><a class="btn" href="../">Flat toy</a></div>
+  <p id="said" role="status" style="margin:0"></p>
+</aside>
+
+<div id="lost" hidden><p>The light could not be loaded. The toy needs its 3D library from the network, and a browser from 2023 or later.</p><button type="button" class="jelly" onclick="location.reload()">Reload</button></div>
+<noscript><p style="position:fixed;inset:40% 0 auto;text-align:center">This toy is made of JavaScript and light. It needs both.</p></noscript>
+<script>if (!(window.HTMLScriptElement && HTMLScriptElement.supports && HTMLScriptElement.supports('importmap'))) document.getElementById('lost').hidden = false;   // too old a browser asks for "three" and hears nothing, not even an error event</script>
+<script type="module" src="./js/main.js" onerror="document.getElementById('lost').hidden=false"></script>
+</body>
+</html>
