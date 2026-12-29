@@ -73,7 +73,21 @@ Under each window hangs a short row of beads while a hand is near: the next page
 ## Spectral Shimmer
 
 **Shimmer** in the dock, then touch a surface: the light painting toy opens there, and both hands paint at once. Its beads: next pen, next world, wipe, size, close.
-The next-world bead turns the world; a double tap only paints here. Left alone it doodles. The version that is painted in the air is a page of its own, at `/gooae/toys/spectral-shimmer/space/`.
+The next-world bead turns the world; a double tap only paints here. Left alone it doodles. To paint without a surface, see *Air paint*.
+
+## Air paint
+
+**Air paint** in the dock (key `/`): Spectral Shimmer without a wall. Light hangs in the room where you put it, and you can walk round it, through it, or paint behind your own table. It uses the pens and the light of
+the real 3D instrument (`/gooae/toys/spectral-shimmer/space/`, unchanged, and still the place for its worlds and lamps). They are loaded the first time you press the button.
+
+| | Hands | Controllers | Screen |
+|---|---|---|---|
+| Paint | pinch and move, both hands at once | pull the trigger; a light pull is a light line | drag |
+| See it from elsewhere | walk | walk | right-drag or arrows; on a phone hold a finger at the edge |
+| Paint deeper or nearer | reach | reach | come closer first (wheel, or spread two fingers); with a mouse, also the wheel while you draw |
+
+A small tray hangs beside you: **Pens** (all of the instrument's, in three widths), **Medium**, **Colour**, **Trail** (gone in a blink up to forever), **Mirrors** (from two images to a mandala, across the walls, or round yourself), Undo, Wipe (press twice) and Close.
+A line stops just before a wall and hides behind furniture. A stroke made close to a wall or table lies along it. A pinch at a toy or an oracle takes that one and paints nothing. Building closes it.
 
 ## Photos
 
@@ -95,6 +109,28 @@ a world in it, a lump of slime, a sun puff, a gem, a bell, a serpent and a tenta
 - The mouth of *Vore* swallows them and gives them back. They make no sound: nothing is heard but the pulse.
 
 They are made for this page, with physics of their own. The whole pieces play in a window instead.
+
+### The five oracles
+
+Five goo eggs float beside the chest, somebody curled up in each. Take one and let go, or tap it on a screen: it hatches. They are new bodies made for this room, after the oracles of this site.
+
+- **Flood Oracle**, the egg with the eye. It breathes sparks in and out, looks at you, and sucks away the ones you hold at your fingertip. Then it is smug.
+- **Slurpy Moth** flies, sits on an open palm, and goes to painted light.
+- **Jelly Sea Oracle** swims through the air; its threads give way to your fingers.
+- **Rainbow Serpent** winds round an arm and bites its own tail.
+- **Sunpuff Hydra** lives in a soap bubble. Wave, and its seeds blow away; pluck, and a petal comes off. It does not listen: there is no microphone here.
+
+| | Hands | Screen |
+|---|---|---|
+| Stroke | touch it | move over it |
+| Carry, throw | pinch or grip | drag |
+| Larger, smaller | both hands, apart or together | wheel, or two fingers |
+| Feed | bring it a pearl from the chest | drag a pearl to it |
+| Call | hold out an open palm to one far away | |
+| Send home | carry it to the chest, or tap the chest for all | the same |
+
+After a pearl they say something, as the quiet line of the dock. Two can be out at once on a Quest 2, three or four where there is more strength; the oldest goes home to make room. They make no sound and keep nothing.
+With a keyboard, `Tab` reaches buttons for each of them and for the tray.
 
 ## Build
 
@@ -125,6 +161,7 @@ If the device it came from leaves, another carries on. Two headsets in two real 
 **How others look.** Somebody at a screen is a pair of floating goo eyes that look where that person looks. Somebody in a headset is a body of soft light with moving hands. Everybody has a colour of their own.
 
 **What is shared:** touches and rings, pins, the mode, the open mouth, toys (whoever took one last has it), windows, hung pictures and what is built. A window hangs in the same place for all, but its page runs on each device by itself: what you paint in it stays with you.
+**Not shared:** the oracles and what you paint in the air. Everybody has their own, and the others do not see them. In a shared room `Esc` closes Air paint but leaves the toybox open, because the toybox belongs to everybody. A projected wall shows no oracles.
 
 **Sound is never shared.** Nobody can start or raise a pulse on somebody else's device; others see only its light. **Stop, from anybody, silences everybody.** If the line is down at that moment, the page says so and the Stop arrives as soon as the line is back.
 
@@ -168,6 +205,7 @@ So 72 Hz, heat, real hand tracking, the look over real passthrough, the headset'
 | Pulse: thresholds, tapping in, every way to stop it | no report yet | ran; both fists silence it in about 0.4 s, crossed forearms in about 0.9 s | ran; nobody listened to it through a speaker |
 | Windows, Shimmer, photos | no report yet | ran; picture search with invented answers only | ran |
 | Toybox, Build | no report yet | ran | ran |
+| The five oracles, Air paint | no report yet | ran, with hands and controllers | ran, with mouse and touch |
 | Switching between room and void, refused passthrough | no report yet | ran | |
 
 **Frame time.** The emulated headset delivered 60 pictures a second, which is the pace of the browser it ran in, not the headset's 72: 16.7 ms on average, 99 % of them under 20 ms. The page's own script took about 1 ms
@@ -184,8 +222,16 @@ The worst moment, droplets tossed from two cupped hands, had 23 to 34 % and has 
 **Several devices.** Tested with a real hub on one PC: three screens; two screens and an emulated headset, in both orders; two headsets; twelve devices, most of them scripted, with a thirteenth turned away; lost lines, a hub that is restarted, and hostile messages.
 Not tested: a real Quest on the hub, a second PC over real Wi-Fi, the Windows firewall, a real projector, hours of running.
 
+**Oracles and Air paint.** On this computer, two oracles, the open chest and painting with both hands took the page's own script about 1.6 ms a picture in the emulated headset, and about 236,000 triangles for both eyes.
+On a Quest 2 that is the heaviest mix besides a live window. When pictures come late, the oracles get lighter bodies, a third one goes home, and light close to the eyes is drawn smaller.
+
 **Known limits**
 
+- Oracles keep away from the eyes by themselves, but a hand can bring one closer: a serpent held 14 cm before the face came to about 17 cm, and the clear skins of jelly, egg and bubble to between 13 and 19 cm.
+- The small toys of the chest drift about and now and then touch an oracle or pass through its bubble.
+- The jelly, floating low over the chest, can hang into its bell.
+- In low or narrow windows (about 880 x 740 and less) the dock covers part of the chest.
+- The first opening of the chest or of Air paint can miss a picture or two.
 - A live window or Shimmer is by far the most expensive thing in the headset. If frames drop, close windows first.
 - Threshold, Mirror and Bloom cost the graphics chip roughly 9 to 14 % more than before the last two rounds of repairs (measured on the computer). If the Quest 2 struggles, start there.
 - With a strand of light held open between two pinches, curling the other fingers loosely does not count as fists. Let go of the strand and close both hands, or cross the forearms.
