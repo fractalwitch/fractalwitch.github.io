@@ -106,10 +106,39 @@ They are made for this page, with physics of their own. The whole pieces play in
 - It stands there next time if the headset can keep a place, and the dock says so when it cannot. *Forget* removes it.
 - What you draw is not checked against anything real. A drawn table does not hold a cup, and the headset's boundary knows nothing of it.
 
+## Several people in one room
+
+A small program on a PC (the *hub*) lets several devices stand in the same room: headsets, computers, phones, and a wall for a projector. It needs Python 3.11
+and, once, `python -m pip install aiohttp cryptography`. From the folder of this site:
+
+    python gooae/_tools/sensorium-hub.py
+
+It prints the addresses. `Ctrl+C` ends it. Nothing of this is on the public page: without the hub every visitor is alone, as before.
+
+- **On that PC:** `http://localhost:8480/`, no code.
+- **Every other device** in the same Wi-Fi: the `https://` address it prints. The browser warns once about the home-made certificate (*Advanced*, *Proceed*), then asks for the six digits that the hub shows. If Windows asks whether Python may use the network, allow it for the kind of network you are in.
+- **Up to twelve at once**, in any mix; a thirteenth goes on alone. A second tab is a second person. It works without a headset too.
+
+**Whose room it is.** A headset with a drawn room brings it along, and everybody else stands in that room, on the same walls, with the same goo in the same places. Without one, all share an invented room.
+If the device it came from leaves, another carries on. Two headsets in two real rooms are not lined up: the second keeps its own room and is told so.
+
+**How others look.** Somebody at a screen is a pair of floating goo eyes that look where that person looks. Somebody in a headset is a body of soft light with moving hands. Everybody has a colour of their own.
+
+**What is shared:** touches and rings, pins, the mode, the open mouth, toys (whoever took one last has it), windows, hung pictures and what is built. A window hangs in the same place for all, but its page runs on each device by itself: what you paint in it stays with you.
+
+**Sound is never shared.** Nobody can start or raise a pulse on somebody else's device; others see only its light. **Stop, from anybody, silences everybody.** If the line is down at that moment, the page says so and the Stop arrives as soon as the line is back.
+
+**At a screen:** `Shift` and the arrows walk. **Look from** (key `Y`) goes round: your own place, the four corners, from above, through the eyes of whoever wears the headset.
+
+**The wall:** `http://localhost:8480/wall` shows one wall of the room as a flat picture for a projector. *Full screen* first (`F`), then drag the four corners onto the corners of the real wall; `1` to `4` choose a corner, the arrows move it finely (with `Shift` faster).
+`T` shows a grid with a circle that should look round, `W` takes the next wall, `M` mirrors it for a projector behind the wall, `P` lets the mouse paint, `Esc` hides the tools. The corners are remembered for each wall. It also works without a hub, at `?view=wall`.
+
+**What the hub knows.** Head, hands, the room's surfaces, touches, toys, windows, whether a pulse runs, and pictures you hang (without their file names) go to the hub and from there to the others in the room. Not to the internet, not to a file: it forgets all of it when it is closed. It keeps only its certificate, a secret and the join code, in `.sensorium-hub` in your user folder; `--new-code` makes a new code. Whoever has the code can come in, and a device inside could pretend to be the headset whose room counts, so give it only to people you trust. `--no-lan` keeps it to this PC, `--lan-ip` helps when it picks the wrong network.
+
 ## Six modes
 
 **Bloom**, the home. **Veil**, the grey room painted over in violet and rose, goo sparse. **Flood**, the swarm fills the room. **Mirror**, planes reflect goo and a
-body of light made from your head and hands (walls only; furniture mirrors just the goo), and each other. **Threshold**, one breathing skin over everything, for the pulse; in your own room it is thin enough to see through. **Vore**: touch the surface it
+body of soft light made from your head and hands (walls only; furniture mirrors just the goo), and each other. **Threshold**, one breathing skin over everything, for the pulse; in your own room it is thin enough to see through. **Vore**: touch the surface it
 shall open in, or look at it; the goo of the whole room runs across the corners and pours in, and comes back.
 
 ## Comfort
@@ -119,7 +148,7 @@ shall open in, or look at it; the goo of the whole room runs across the corners 
 - No flashes: light changes take about a third of a second, pulses never come faster than 1.2 a second. Drumming fingers give one strong ring in 0.8 seconds, the rest are faint. For less movement, open Dev, press the scrolling title, then *Comfort*, *Motion: Calm*, or use the device's own reduced-motion setting: it halves the pulse in the light, stops the drifting, slows the re-flood, takes the fastest moments out of the swarm and leaves out the bursts.
 - After twenty minutes the dock suggests a pause, once, in the headset and on a screen.
 - If strong low sound is not for you (heart device, pregnancy, epilepsy, migraine), leave the pulse off. Everything else works without it.
-- Nothing is recorded, and nothing about you, your hands or your room leaves the device. Only a picture search does, if you make one: its words and which pictures are looked at. The headset does not give the page camera pictures. Pins, your pictures, what you built, the speaker's delay and a short report of the last headset visit (browser, length, kinds of surfaces, frame times, counts of gestures) stay on the device; *Forget* in the Dev panel removes all of them. The page does load its 3D library from jsdelivr and its lettering from Google Fonts.
+- Nothing is recorded, and nothing about you, your hands or your room leaves the device, unless you join a hub (see *Several people in one room*; the page says so there). Only a picture search does, if you make one: its words and which pictures are looked at. The headset does not give the page camera pictures. Pins, your pictures, what you built, the speaker's delay and a short report of the last headset visit (browser, length, kinds of surfaces, frame times, counts of gestures) stay on the device; *Forget* in the Dev panel removes all of them. The page does load its 3D library from jsdelivr and its lettering from Google Fonts.
 
 ## For whoever works on it
 
@@ -148,6 +177,12 @@ of that. A Quest 2 has 13.8 ms for everything and is many times slower than this
 open: after a visit, the Dev panel shows it, with the frame times for each mode. *Copy the report* there is what this section still needs. Hit test is asked for but not used; the page does its own.
 
 **Brightness.** Largest change of any part of the picture (a fortieth of it) within 110 ms, as a share of full brightness: 0.11 to 0.19 between modes, up to 0.24 when the goo wells up after Vore, 0.22 when a whole-wall photo changes (that one from an earlier build). The picture as a whole never changed by more than 0.05.
+
+**Flicker.** Counted for one second at a time, in squares of 20 pixels, every pixel averaged: how much of any patch of 420 by 260 pixels goes up and down by a tenth of full brightness more than three times. The rule of thumb is a quarter at most.
+The worst moment, droplets tossed from two cupped hands, had 23 to 34 % and has 6 to 10 % since fast droplets are drawn as long soft streaks. Measured on a screen only, and not with a certified flash test.
+
+**Several devices.** Tested with a real hub on one PC: three screens; two screens and an emulated headset, in both orders; two headsets; twelve devices, most of them scripted, with a thirteenth turned away; lost lines, a hub that is restarted, and hostile messages.
+Not tested: a real Quest on the hub, a second PC over real Wi-Fi, the Windows firewall, a real projector, hours of running.
 
 **Known limits**
 
