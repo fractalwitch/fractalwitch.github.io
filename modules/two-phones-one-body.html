@@ -1,0 +1,1081 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="dark" />
+<link rel="icon" href="data:," />
+<title>Two Phones, One Body — Capacity Demo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/pose@0.5.1675469404/pose.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<style>
+  * { box-sizing: border-box; }
+  :root{
+    --void:#150722; --void2:#1e0a33; --plum:#2a0f47;
+    --violet:#8b3dff; --magenta:#ff2ea6; --cyan:#19e3ff; --gold:#ffc94d;
+    --ink:#f6efff; --dim:#c9b8e8; --faint:#9a84c4;
+    --role:var(--cyan);
+    --card:rgba(58,26,102,.42); --line:rgba(190,150,255,.28);
+    --radius:20px;
+  }
+  body[data-role="B"]{ --role:var(--magenta); }
+  body[data-role="M"]{ --role:var(--gold); }
+  html{ background:var(--void); }
+  body{
+    margin:0; color:var(--ink);
+    font-family:"Bricolage Grotesque", system-ui, sans-serif;
+    background:
+      radial-gradient(900px 520px at 12% -8%, rgba(139,61,255,.5), transparent 62%),
+      radial-gradient(800px 520px at 96% 4%, rgba(255,46,166,.34), transparent 60%),
+      radial-gradient(760px 640px at 50% 112%, rgba(25,227,255,.22), transparent 62%),
+      linear-gradient(180deg, var(--void2), var(--void) 55%, #0d0419);
+    min-height:100dvh;
+    padding-bottom:max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px));
+  }
+  .wrap{ max-width:1180px; margin:0 auto; padding:18px 16px 40px; }
+  header{ display:flex; flex-wrap:wrap; gap:10px 18px; align-items:end; justify-content:space-between; margin:6px 2px 16px; }
+  h1{ margin:0; font-size:clamp(28px,5.4vw,46px); line-height:1.02; font-weight:800; letter-spacing:-.01em; }
+  h1 .goo{ background:linear-gradient(92deg,var(--cyan),var(--violet) 45%,var(--magenta) 78%,var(--gold)); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .sub{ margin:6px 0 0; color:var(--dim); font-size:16px; max-width:56ch; }
+  .pill{
+    display:inline-flex; align-items:center; gap:8px; padding:9px 14px; border-radius:999px;
+    border:1px solid var(--line); background:rgba(21,7,34,.55); color:var(--ink);
+    font-family:"IBM Plex Mono",monospace; font-size:12.5px; white-space:nowrap;
+  }
+  .pill .dot{ width:9px;height:9px;border-radius:50%;background:var(--gold); box-shadow:0 0 12px var(--gold); }
+  /* role picker */
+  .roles{ display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; margin-bottom:14px; }
+  .role-btn{
+    appearance:none; cursor:pointer; text-align:left; color:var(--ink);
+    border:1.5px solid var(--line); border-radius:var(--radius); padding:14px 16px; min-height:76px;
+    background:linear-gradient(160deg, rgba(255,255,255,.07), rgba(255,255,255,.015));
+    font-family:inherit; transition:border-color .15s, box-shadow .15s, transform .1s;
+  }
+  .role-btn:active{ transform:scale(.985); }
+  .role-btn .big{ display:block; font-size:clamp(20px,4.6vw,30px); font-weight:800; line-height:1; }
+  .role-btn .small{ display:block; margin-top:5px; color:var(--dim); font-size:13.5px; }
+  .role-btn[data-set-role="A"] .big{ color:var(--cyan); }
+  .role-btn[data-set-role="B"] .big{ color:var(--magenta); }
+  .role-btn[data-set-role="M"] .big{ color:var(--gold); }
+  .role-btn[aria-pressed="true"]{ border-color:var(--role); box-shadow:0 0 0 1px var(--role), 0 10px 34px -12px var(--role); background:linear-gradient(160deg, rgba(255,255,255,.12), rgba(255,255,255,.02)); }
+  /* layout */
+  .grid{ display:grid; grid-template-columns:1fr; gap:14px; }
+  @media (min-width:920px){ .grid{ grid-template-columns:minmax(0,1.55fr) minmax(320px,1fr); align-items:start; } }
+  .card{
+    border:1px solid var(--line); border-radius:var(--radius); background:var(--card);
+    backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px);
+    padding:16px; box-shadow:0 24px 50px -30px rgba(0,0,0,.8);
+  }
+  .card h2{ margin:0 0 4px; font-size:19px; font-weight:800; }
+  .card p{ margin:0; color:var(--dim); font-size:14.5px; line-height:1.45; }
+  .stack{ display:grid; gap:14px; }
+  /* stage */
+  .stage-card{ padding:10px; }
+  .stage{
+    position:relative; width:100%; aspect-ratio:4/3; max-height:74dvh; margin:0 auto;
+    border-radius:14px; overflow:hidden; background:
+      radial-gradient(70% 90% at 50% 20%, rgba(139,61,255,.5), transparent 70%),
+      radial-gradient(60% 60% at 82% 88%, rgba(255,46,166,.35), transparent 70%),
+      radial-gradient(55% 55% at 14% 90%, rgba(25,227,255,.3), transparent 70%),
+      #1a0830;
+  }
+  .stage.tall{ max-width:540px; }
+  .stage .flip{ position:absolute; inset:0; }
+  .stage.mirrored .flip{ transform:scaleX(-1); }
+  .stage video{ position:absolute; inset:0; width:100%; height:100%; object-fit:cover; opacity:0; transition:opacity .4s; }
+  .stage.live video{ opacity:1; }
+  .stage canvas{ position:absolute; inset:0; width:100%; height:100%; }
+  .role-letter{
+    position:absolute; top:8px; left:14px; z-index:3; pointer-events:none;
+    font-size:clamp(56px,12vw,96px); font-weight:800; line-height:1; color:var(--role);
+    text-shadow:0 0 26px var(--role), 0 2px 0 rgba(0,0,0,.35);
+  }
+  .stage-chip{
+    position:absolute; z-index:3; bottom:10px; left:10px; right:10px;
+    display:flex; flex-wrap:wrap; gap:8px; align-items:center; justify-content:space-between;
+    pointer-events:none;
+  }
+  .chip{
+    font-family:"IBM Plex Mono",monospace; font-size:12.5px; padding:7px 11px; border-radius:999px;
+    background:rgba(13,4,25,.72); border:1px solid var(--line); color:var(--ink);
+  }
+  .chip b{ color:var(--role); }
+  /* controls */
+  .controls{ display:flex; flex-wrap:wrap; gap:10px; margin-top:12px; }
+  button.btn{
+    appearance:none; cursor:pointer; font-family:inherit; font-weight:700; font-size:16px;
+    min-height:52px; padding:12px 20px; border-radius:999px; color:var(--ink);
+    border:1.5px solid var(--line); background:rgba(255,255,255,.06);
+    display:inline-flex; align-items:center; gap:9px;
+  }
+  button.btn:active{ transform:scale(.98); }
+  button.btn.primary{
+    border-color:transparent; color:#160726;
+    background:linear-gradient(92deg,var(--cyan),var(--violet) 55%,var(--magenta));
+    box-shadow:0 12px 30px -10px var(--violet);
+  }
+  body[data-role="B"] button.btn.primary{ background:linear-gradient(92deg,var(--magenta),var(--violet) 60%,var(--cyan)); }
+  button.btn[aria-pressed="true"]{ border-color:var(--role); box-shadow:0 0 0 1px var(--role) inset; }
+  button.btn:disabled{ opacity:.45; cursor:default; }
+  .seg{ display:inline-flex; border:1.5px solid var(--line); border-radius:999px; overflow:hidden; }
+  .seg button{
+    appearance:none; cursor:pointer; font-family:inherit; font-weight:700; font-size:15px;
+    min-height:52px; padding:12px 18px; border:0; background:transparent; color:var(--dim);
+  }
+  .seg button[aria-pressed="true"]{ background:rgba(255,255,255,.14); color:var(--ink); }
+  /* readouts */
+  .readouts{ display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
+  @media (max-width:480px){ .readouts{ grid-template-columns:repeat(2,1fr); } }
+  .readout{ border:1px solid var(--line); border-radius:14px; padding:11px 12px; background:rgba(13,4,25,.45); }
+  .readout .k{ font-family:"IBM Plex Mono",monospace; font-size:11px; letter-spacing:.08em; text-transform:uppercase; color:var(--faint); }
+  .readout .v{ font-family:"IBM Plex Mono",monospace; font-size:clamp(20px,5vw,27px); font-weight:600; margin-top:3px; }
+  .readout .v small{ font-size:13px; color:var(--dim); }
+  .readout.hot .v{ color:var(--gold); }
+  /* wiggle */
+  .wiggle-track{ height:20px; border-radius:999px; border:1px solid var(--line); background:rgba(13,4,25,.6); overflow:hidden; margin-top:10px; }
+  .wiggle-fill{ height:100%; width:0%; border-radius:999px; transition:width .12s linear;
+    background:linear-gradient(90deg,var(--cyan),var(--violet),var(--magenta),var(--gold)); }
+  .wiggle-row{ display:flex; justify-content:space-between; align-items:baseline; gap:10px; }
+  .wiggle-word{ font-weight:800; font-size:18px; color:var(--role); }
+  /* pairing / inputs */
+  .code-row{ display:flex; gap:10px; flex-wrap:wrap; margin-top:12px; }
+  input.code, textarea.note{
+    font-family:"IBM Plex Mono",monospace; color:var(--ink); background:rgba(13,4,25,.65);
+    border:1.5px solid var(--line); border-radius:14px; padding:13px 15px; font-size:17px; min-height:52px;
+  }
+  input.code{ flex:1 1 160px; text-transform:uppercase; letter-spacing:.22em; text-align:center; font-weight:600; }
+  input.code:focus, textarea.note:focus{ outline:2px solid var(--role); outline-offset:1px; }
+  textarea.note{ width:100%; min-height:74px; font-family:inherit; font-size:15.5px; resize:vertical; margin-top:10px; }
+  .status{ font-family:"IBM Plex Mono",monospace; font-size:13px; margin-top:10px; color:var(--dim); line-height:1.5; word-break:break-word; }
+  .status b{ color:var(--ink); }
+  .status .ok{ color:var(--cyan); } .status .warn{ color:var(--gold); } .status .bad{ color:#ff7aa8; }
+  .room-code{
+    font-family:"IBM Plex Mono",monospace; font-weight:600; letter-spacing:.3em; text-align:center;
+    font-size:clamp(34px,9vw,54px); color:var(--gold); padding:14px 6px 8px;
+    text-shadow:0 0 30px rgba(255,201,77,.55);
+  }
+  /* clap */
+  .clap-btn{ width:100%; justify-content:center; font-size:19px; min-height:64px;
+    background:linear-gradient(92deg,rgba(255,201,77,.9),rgba(255,46,166,.85)); color:#22051a; border-color:transparent; }
+  .flash-time{ font-family:"IBM Plex Mono",monospace; font-size:15px; text-align:center; margin-top:10px; color:var(--dim); min-height:22px; }
+  .flash-time b{ color:var(--gold); font-size:19px; }
+  #flash{ position:fixed; inset:0; background:#fff7e0; opacity:0; pointer-events:none; z-index:60; }
+  /* error */
+  .error{ display:none; border:1.5px solid rgba(255,122,168,.65); background:rgba(90,10,45,.45); border-radius:var(--radius); padding:16px; margin-bottom:14px; }
+  .error.show{ display:block; }
+  .error h2{ margin:0 0 5px; font-size:18px; }
+  .error p{ margin:0 0 12px; color:#ffd3e4; line-height:1.5; font-size:15px; }
+  /* monitor */
+  .mon-grid{ display:grid; grid-template-columns:1fr; gap:14px; }
+  @media (min-width:760px){ .mon-grid{ grid-template-columns:1fr 1fr; } }
+  .mon-card{ border-top:4px solid var(--line); }
+  .mon-card.a{ border-top-color:var(--cyan); } .mon-card.b{ border-top-color:var(--magenta); }
+  .mon-head{ display:flex; align-items:baseline; justify-content:space-between; gap:10px; }
+  .mon-head .who{ font-size:26px; font-weight:800; }
+  .mon-card.a .who{ color:var(--cyan); } .mon-card.b .who{ color:var(--magenta); }
+  .mon-state{ font-family:"IBM Plex Mono",monospace; font-size:12.5px; color:var(--dim); text-align:right; }
+  .mini-stage{ position:relative; aspect-ratio:4/3; border-radius:12px; overflow:hidden; margin:10px 0;
+    background:radial-gradient(70% 90% at 50% 15%, rgba(139,61,255,.4), transparent 70%), #170830; border:1px solid var(--line); }
+  .mini-stage canvas{ position:absolute; inset:0; width:100%; height:100%; }
+  .mini-stage .waiting{ position:absolute; inset:0; display:grid; place-items:center; color:var(--faint);
+    font-family:"IBM Plex Mono",monospace; font-size:13px; text-align:center; padding:16px; }
+  .mon-stats{ display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
+  .mon-stats .readout .v{ font-size:19px; }
+  .topdown{ position:relative; aspect-ratio:16/10; border-radius:12px; overflow:hidden; margin-top:10px;
+    background:radial-gradient(60% 80% at 50% 50%, rgba(139,61,255,.35), transparent 75%), #170830; border:1px solid var(--line); }
+  .topdown canvas{ position:absolute; inset:0; width:100%; height:100%; }
+  .legend{ display:flex; gap:16px; flex-wrap:wrap; font-family:"IBM Plex Mono",monospace; font-size:12.5px; color:var(--dim); margin-top:9px; }
+  .legend i{ display:inline-block; width:11px; height:11px; border-radius:50%; margin-right:6px; vertical-align:-1px; }
+  /* steps / honesty */
+  ol.steps{ margin:10px 0 0; padding-left:22px; color:var(--dim); line-height:1.55; font-size:15px; }
+  ol.steps li{ margin-bottom:7px; } ol.steps b{ color:var(--ink); }
+  .honesty{ border-style:dashed; }
+  .hidden{ display:none !important; }
+  footer{ margin-top:18px; color:var(--faint); font-size:13.5px; line-height:1.55; text-align:center; }
+  @media (orientation:landscape) and (max-height:560px){
+    .stage{ max-height:82dvh; }
+    h1{ font-size:26px; } .sub{ display:none; }
+    .role-btn{ min-height:60px; padding:10px 14px; }
+  }
+</style>
+</head>
+<body data-role="A">
+<div id="flash" aria-hidden="true"></div>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Two phones, <span class="goo">one body</span></h1>
+      <p class="sub">Open this same link on both A17s, tripods in opposite corners. Each phone finds the body in its own camera — 33 landmarks, live, on-device. A third phone can watch as monitor.</p>
+    </div>
+    <span class="pill"><span class="dot"></span>points, not pictures · nothing recorded</span>
+  </header>
+
+  <nav class="roles" aria-label="Choose this phone's role">
+    <button class="role-btn" data-set-role="A" aria-pressed="true"><span class="big">Phone A</span><span class="small">cyan camera · corner one</span></button>
+    <button class="role-btn" data-set-role="B" aria-pressed="false"><span class="big">Phone B</span><span class="small">magenta camera · corner two</span></button>
+    <button class="role-btn" data-set-role="M" aria-pressed="false"><span class="big">Monitor</span><span class="small">gold · watches A + B, no camera</span></button>
+  </nav>
+
+  <div class="error" id="errorBox" role="alert">
+    <h2 id="errorTitle">Something snagged</h2>
+    <p id="errorText"></p>
+    <button class="btn" id="errorRetry">Try again</button>
+  </div>
+
+  <!-- ============ CAMERA VIEW (A / B) ============ -->
+  <main id="cameraView">
+    <div class="grid">
+      <section class="card stage-card" aria-label="Live pose stage">
+        <div class="stage" id="stage">
+          <div class="flip" id="flipWrap">
+            <video id="video" playsinline muted autoplay></video>
+            <canvas id="overlay"></canvas>
+          </div>
+          <div class="role-letter" id="roleLetter">A</div>
+          <div class="stage-chip">
+            <span class="chip" id="stageState">preview skeleton — camera off</span>
+            <span class="chip"><b id="chipVisible">—</b> / 33 landmarks</span>
+          </div>
+        </div>
+        <div class="controls">
+          <button class="btn primary" id="startBtn">Start camera</button>
+          <button class="btn" id="flipBtn" disabled>Flip camera</button>
+          <button class="btn" id="mirrorBtn" aria-pressed="false">Mirror</button>
+          <span class="seg" role="group" aria-label="Model size">
+            <button id="modelLite" aria-pressed="true">Lite model</button>
+            <button id="modelFull" aria-pressed="false">Full model</button>
+          </span>
+        </div>
+        <p class="status" id="camStatus">Tap <b>Start camera</b> and allow permission. The preview above just shows the overlay style — your real skeleton replaces it.</p>
+      </section>
+
+      <div class="stack">
+        <section class="card" aria-label="Capacity readouts">
+          <h2>Capacity, live</h2>
+          <p>What this phone is actually doing right now.</p>
+          <div class="readouts" style="margin-top:12px">
+            <div class="readout"><div class="k">Pose fps</div><div class="v" id="rFps">—</div></div>
+            <div class="readout"><div class="k">Inference</div><div class="v" id="rInf">—</div></div>
+            <div class="readout"><div class="k">Visible</div><div class="v" id="rVis">—</div></div>
+            <div class="readout"><div class="k">Occluded</div><div class="v" id="rOcc">—</div></div>
+            <div class="readout"><div class="k">Battery</div><div class="v" id="rBatt">—</div></div>
+            <div class="readout"><div class="k">Session</div><div class="v" id="rSession">0:00</div></div>
+          </div>
+          <div class="wiggle-row" style="margin-top:16px">
+            <h2 style="margin:0">Wiggle meter</h2>
+            <span class="wiggle-word" id="wiggleWord">waiting for a body</span>
+          </div>
+          <div class="wiggle-track"><div class="wiggle-fill" id="wiggleFill"></div></div>
+          <p class="status">Landmark motion energy. Stand still, then wiggle — watch it bloom. Occluded counts landmarks the model is unsure about (visibility under 50%): turn your back, cross an arm, see which phone keeps hold.</p>
+        </section>
+
+        <section class="card" aria-label="Pair with monitor">
+          <h2>Send points to a monitor</h2>
+          <p>Optional. If a third phone is on Monitor, type its room code here. Only landmark points and numbers travel — never video.</p>
+          <div class="code-row">
+            <input class="code" id="roomInput" maxlength="6" placeholder="CODE" autocomplete="off" autocapitalize="characters" aria-label="Monitor room code">
+            <button class="btn" id="connectBtn">Connect</button>
+          </div>
+          <p class="status" id="pairStatus">Not paired. This camera works fully on its own either way.</p>
+        </section>
+
+        <section class="card" aria-label="Clap sync flash">
+          <button class="btn clap-btn" id="clapBtn">Clap-sync flash</button>
+          <div class="flash-time" id="flashTime">Tap on both phones at the same clap — compare the timestamps.</div>
+        </section>
+
+        <section class="card" aria-label="Session notes">
+          <h2>Heat &amp; battery note</h2>
+          <p>How warm is the phone, how fast is the battery falling? Jot it, then copy the whole snapshot to read back later.</p>
+          <textarea class="note" id="noteField" placeholder="e.g. warm at the top edge after 10 min, battery 84% → 79%, plugged in"></textarea>
+          <div class="controls">
+            <button class="btn" id="copyBtn">Copy session snapshot</button>
+          </div>
+          <p class="status" id="copyStatus"></p>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <!-- ============ MONITOR VIEW ============ -->
+  <main id="monitorView" class="hidden">
+    <div class="stack">
+      <section class="card" aria-label="Monitor pairing">
+        <h2>Monitor room code</h2>
+        <p>On Phone A and Phone B, type this code into “Send points to a monitor” and tap Connect. Keep all three phones on the same WiFi for the smoothest path.</p>
+        <div class="room-code" id="roomCode">······</div>
+        <div class="controls" style="justify-content:center">
+          <button class="btn primary" id="newCodeBtn">New room code</button>
+          <button class="btn" id="flashBothBtn">Flash both phones</button>
+        </div>
+        <p class="status" id="monStatus" style="text-align:center">Opening the room…</p>
+        <p class="flash-time" id="monFlashTime"></p>
+      </section>
+
+      <div class="mon-grid">
+        <section class="card mon-card a" aria-label="Phone A dashboard">
+          <div class="mon-head"><span class="who">Phone A</span><span class="mon-state" id="monStateA">waiting for A to connect</span></div>
+          <div class="mini-stage"><canvas id="miniA"></canvas><div class="waiting" id="waitA">A's skeleton lands here —<br>points only, no video</div></div>
+          <div class="mon-stats" id="statsA"></div>
+        </section>
+        <section class="card mon-card b" aria-label="Phone B dashboard">
+          <div class="mon-head"><span class="who">Phone B</span><span class="mon-state" id="monStateB">waiting for B to connect</span></div>
+          <div class="mini-stage"><canvas id="miniB"></canvas><div class="waiting" id="waitB">B's skeleton lands here —<br>points only, no video</div></div>
+          <div class="mon-stats" id="statsB"></div>
+        </section>
+      </div>
+
+      <section class="card" aria-label="Combined joint plot">
+        <h2>Both bodies, one plot</h2>
+        <p>Top-down-ish: across is each camera's left–right, up–down is its relative depth (z). Two views of the same body, side by side in one frame — <b>not</b> fused triangulation; that lives in the study, not this demo.</p>
+        <div class="topdown"><canvas id="topdown"></canvas></div>
+        <div class="legend">
+          <span><i style="background:var(--cyan)"></i>Phone A joints</span>
+          <span><i style="background:var(--magenta)"></i>Phone B joints</span>
+          <span>dim = occluded from that phone</span>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <section class="card honesty" style="margin-top:14px" aria-label="How to run it and what it does not do">
+    <h2>Running the demo</h2>
+    <ol class="steps">
+      <li><b>Same link, every phone.</b> Open it on both A17s (and the monitor, if you're using one) on the house WiFi. Pick <b>Phone A</b> on one, <b>Phone B</b> on the other — the giant letter tells you which is which across the room.</li>
+      <li><b>Tripods, opposite corners</b>, plugged in if you can. Tap <b>Start camera</b> on each, allow permission, stand in the middle and turn slowly. Watch visible vs occluded trade places between the two phones.</li>
+      <li><b>Wiggle.</b> Then clap once and tap <b>Clap-sync flash</b> on both — the timestamps show how close the two phones' clocks feel. From the monitor, <b>Flash both phones</b> fires them together.</li>
+      <li><b>Soak it.</b> Leave pose running 15–20 minutes and note heat and battery in the note field. That is the session-length truth.</li>
+    </ol>
+    <p style="margin-top:12px"><b style="color:var(--ink)">Honest edges:</b> pose runs entirely on each phone (MediaPipe Pose, 33 landmarks). Nothing is recorded, no video leaves any phone, and closing the tab is the exit. If a monitor is paired, landmark points and readout numbers travel phone-to-phone over WebRTC; a public PeerJS broker only helps the phones find each other, then the data flows directly between them. Two-phone fusion and true triangulation are <b style="color:var(--ink)">not</b> implemented here — this page shows per-phone capacity and lets a monitor watch both. If pairing fails, each camera still works standalone; check the code, keep the monitor tab open, and retry.</p>
+  </section>
+
+  <footer>two eyes, one body — volume, not cone 🌙 · exit = close the tab</footer>
+</div>
+<script>
+(function(){
+"use strict";
+var $ = function(id){ return document.getElementById(id); };
+var CONNECTIONS = [[0,1],[1,2],[2,3],[3,7],[0,4],[4,5],[5,6],[6,8],[9,10],[11,12],[11,13],[13,15],[15,17],[15,19],[15,21],[17,19],[12,14],[14,16],[16,18],[16,20],[16,22],[18,20],[11,23],[12,24],[23,24],[23,25],[24,26],[25,27],[26,28],[27,29],[28,30],[29,31],[30,32],[27,31],[28,32]];
+var ROLE_COLORS = { A:"#19e3ff", B:"#ff2ea6", M:"#ffc94d" };
+var state = {
+  role:"A", running:false, facing:"environment", mirrored:false,
+  model:"lite", pose:null, stream:null, busy:false, loopOn:false,
+  landmarks:null, prevLandmarks:null, lastResultAt:0,
+  fps:0, inferenceMs:0, visible:0, occluded:0, wiggle:0, wiggleRaw:0,
+  battery:null, charging:false,
+  sessionStart:0, sessionElapsed:0, lastFlash:null,
+  peer:null, conn:null, pairState:"unpaired",
+  monPeer:null, monCode:"", monData:{ A:null, B:null }, monConns:{}
+};
+var reducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/* ---------- error surface ---------- */
+var lastRetry = null;
+function showError(title, text, retryFn){
+  $("errorTitle").textContent = title;
+  $("errorText").textContent = text;
+  $("errorBox").classList.add("show");
+  lastRetry = retryFn || null;
+  $("errorRetry").textContent = retryFn ? "Try again" : "Reload the page";
+  $("errorBox").scrollIntoView({behavior:"smooth", block:"nearest"});
+}
+function hideError(){ $("errorBox").classList.remove("show"); }
+$("errorRetry").addEventListener("click", function(){
+  hideError();
+  if(lastRetry){ lastRetry(); } else { location.reload(); }
+});
+
+/* ---------- skeleton drawing ---------- */
+function fitCanvas(canvas){
+  var r = canvas.getBoundingClientRect();
+  var dpr = Math.min(window.devicePixelRatio || 1, 2);
+  var w = Math.max(2, Math.round(r.width * dpr)), h = Math.max(2, Math.round(r.height * dpr));
+  if(canvas.width !== w || canvas.height !== h){ canvas.width = w; canvas.height = h; }
+  return { w:w, h:h, dpr:dpr };
+}
+function drawHeart(ctx, x, y, s, color){
+  ctx.save(); ctx.translate(x,y); ctx.scale(s,s);
+  ctx.beginPath();
+  ctx.moveTo(0, 0.85);
+  ctx.bezierCurveTo(-1.25, 0.05, -0.72, -0.95, 0, -0.38);
+  ctx.bezierCurveTo(0.72, -0.95, 1.25, 0.05, 0, 0.85);
+  ctx.closePath();
+  ctx.fillStyle = color; ctx.shadowColor = color; ctx.shadowBlur = 16;
+  ctx.fill(); ctx.restore();
+}
+function drawEye(ctx, x, y, s, color){
+  ctx.save(); ctx.translate(x,y);
+  ctx.beginPath();
+  ctx.moveTo(-s, 0); ctx.quadraticCurveTo(0, -s*0.78, s, 0); ctx.quadraticCurveTo(0, s*0.78, -s, 0);
+  ctx.closePath();
+  ctx.fillStyle = "rgba(246,239,255,.92)"; ctx.shadowColor = color; ctx.shadowBlur = 18; ctx.fill();
+  ctx.beginPath(); ctx.arc(0,0,s*0.34,0,Math.PI*2);
+  ctx.fillStyle = color; ctx.shadowBlur = 10; ctx.fill();
+  ctx.beginPath(); ctx.arc(0,0,s*0.15,0,Math.PI*2);
+  ctx.fillStyle = "#160726"; ctx.shadowBlur = 0; ctx.fill();
+  ctx.restore();
+}
+function drawSkeleton(ctx, w, h, lm, color, opts){
+  opts = opts || {};
+  ctx.clearRect(0,0,w,h);
+  if(!lm) return;
+  var unit = Math.min(w,h);
+  var lw = Math.max(2.5, unit * (opts.thin ? 0.008 : 0.011));
+  ctx.lineCap = "round"; ctx.lineJoin = "round";
+  var i, a, b, va, vb;
+  for(i=0;i<CONNECTIONS.length;i++){
+    a = lm[CONNECTIONS[i][0]]; b = lm[CONNECTIONS[i][1]];
+    if(!a || !b) continue;
+    va = (a.visibility == null ? 1 : a.visibility);
+    vb = (b.visibility == null ? 1 : b.visibility);
+    var alpha = 0.14 + 0.8 * Math.min(va, vb);
+    ctx.beginPath();
+    ctx.moveTo(a.x*w, a.y*h); ctx.lineTo(b.x*w, b.y*h);
+    ctx.strokeStyle = hexA(color, alpha);
+    ctx.lineWidth = lw;
+    ctx.shadowColor = color; ctx.shadowBlur = opts.thin ? 6 : 14;
+    ctx.stroke();
+  }
+  ctx.shadowBlur = 0;
+  for(i=0;i<lm.length;i++){
+    var p = lm[i]; if(!p) continue;
+    var v = (p.visibility == null ? 1 : p.visibility);
+    var r = Math.max(2.2, unit * 0.010) * (v < 0.5 ? 0.62 : 1);
+    ctx.beginPath(); ctx.arc(p.x*w, p.y*h, r*1.7, 0, Math.PI*2);
+    ctx.fillStyle = hexA(color, 0.16 + 0.5*v); ctx.fill();
+    ctx.beginPath(); ctx.arc(p.x*w, p.y*h, r, 0, Math.PI*2);
+    ctx.fillStyle = v < 0.5 ? "rgba(201,184,232,.75)" : "#ffffff"; ctx.fill();
+  }
+  if(!opts.thin){
+    if(lm[15]) drawHeart(ctx, lm[15].x*w, lm[15].y*h, unit*0.030, "#ff2ea6");
+    if(lm[16]) drawHeart(ctx, lm[16].x*w, lm[16].y*h, unit*0.030, "#ffc94d");
+    if(lm[0]) drawEye(ctx, lm[0].x*w, (lm[0].y - 0.055)*h, unit*0.045, color);
+  }
+}
+function hexA(hex, alpha){
+  var n = parseInt(hex.slice(1), 16);
+  return "rgba(" + ((n>>16)&255) + "," + ((n>>8)&255) + "," + (n&255) + "," + alpha.toFixed(3) + ")";
+}
+
+/* ---------- preview skeleton (camera off) ---------- */
+var BASE = [
+ [0.50,0.16],[0.47,0.145],[0.45,0.14],[0.43,0.145],[0.53,0.145],[0.55,0.14],[0.57,0.145],
+ [0.41,0.16],[0.59,0.16],[0.475,0.195],[0.525,0.195],
+ [0.40,0.27],[0.60,0.27],[0.33,0.42],[0.67,0.42],[0.28,0.56],[0.72,0.56],
+ [0.255,0.60],[0.745,0.60],[0.27,0.615],[0.73,0.615],[0.30,0.59],[0.70,0.59],
+ [0.44,0.52],[0.56,0.52],[0.43,0.71],[0.57,0.71],[0.42,0.90],[0.58,0.90],
+ [0.415,0.935],[0.585,0.935],[0.40,0.965],[0.60,0.965]
+];
+function previewLandmarks(t){
+  var sway = Math.sin(t*0.0011)*0.012, breathe = Math.sin(t*0.0018)*0.006;
+  var waveL = Math.sin(t*0.0026)*0.05, waveR = Math.cos(t*0.0023)*0.05;
+  return BASE.map(function(p, i){
+    var x = p[0] + sway, y = 0.035 + p[1]*0.87 + breathe*(i<25?1:0.2);
+    if(i===13||i===15||i===17||i===19||i===21) y += waveL*(i===13?0.4:1);
+    if(i===14||i===16||i===18||i===20||i===22) y += waveR*(i===14?0.4:1);
+    return { x:x, y:y, z:0, visibility:1 };
+  });
+}
+var overlay = $("overlay"), octx = overlay.getContext("2d");
+function drawStage(t){
+  var s = fitCanvas(overlay);
+  if(state.running && state.landmarks){
+    drawSkeleton(octx, s.w, s.h, state.landmarks, ROLE_COLORS[state.role]);
+  } else if(!state.running){
+    drawSkeleton(octx, s.w, s.h, previewLandmarks(reducedMotion ? 1200 : t), ROLE_COLORS[state.role]);
+  }
+  if(!reducedMotion || state.running) requestAnimationFrame(drawStage);
+}
+requestAnimationFrame(drawStage);
+window.addEventListener("resize", function(){ if(reducedMotion && !state.running) drawStage(1200); });
+
+/* ---------- role picker ---------- */
+function setRole(role){
+  state.role = role;
+  document.body.setAttribute("data-role", role);
+  var btns = document.querySelectorAll("[data-set-role]");
+  for(var i=0;i<btns.length;i++) btns[i].setAttribute("aria-pressed", btns[i].getAttribute("data-set-role")===role ? "true":"false");
+  $("cameraView").classList.toggle("hidden", role==="M");
+  $("monitorView").classList.toggle("hidden", role!=="M");
+  if(role!=="M") $("roleLetter").textContent = role;
+  if(role==="M"){ startMonitor(); }
+  if(reducedMotion && !state.running) drawStage(1200);
+  sendHello();
+}
+var roleBtns = document.querySelectorAll("[data-set-role]");
+for(var rb=0; rb<roleBtns.length; rb++){
+  (function(btn){ btn.addEventListener("click", function(){ setRole(btn.getAttribute("data-set-role")); }); })(roleBtns[rb]);
+}
+
+/* ---------- readouts ---------- */
+function fmtSession(ms){
+  var s = Math.floor(ms/1000), m = Math.floor(s/60);
+  return m + ":" + ("0"+(s%60)).slice(-2);
+}
+function sessionMs(){
+  return state.sessionElapsed + (state.sessionStart ? Date.now()-state.sessionStart : 0);
+}
+function wiggleWord(v){
+  if(!state.running) return "waiting for a body";
+  if(!state.landmarks) return "no body in frame";
+  if(v < 6) return "still water";
+  if(v < 22) return "gentle sway";
+  if(v < 48) return "wiggling";
+  if(v < 76) return "blooming";
+  return "full goo storm";
+}
+function renderReadouts(){
+  $("rFps").innerHTML = state.running ? Math.round(state.fps) + " <small>fps</small>" : "—";
+  $("rInf").innerHTML = state.running && state.inferenceMs ? Math.round(state.inferenceMs) + " <small>ms</small>" : "—";
+  $("rVis").innerHTML = state.running && state.landmarks ? state.visible + " <small>/ 33</small>" : "—";
+  $("rOcc").textContent = state.running && state.landmarks ? state.occluded : "—";
+  $("chipVisible").textContent = state.running && state.landmarks ? state.visible : "—";
+  $("rBatt").innerHTML = state.battery==null ? "—" : Math.round(state.battery*100) + "<small>%</small>" + (state.charging ? " ⚡" : "");
+  $("rSession").textContent = fmtSession(sessionMs());
+  var w = Math.max(0, Math.min(100, state.wiggle));
+  $("wiggleFill").style.width = w.toFixed(1) + "%";
+  $("wiggleWord").textContent = wiggleWord(w);
+}
+setInterval(renderReadouts, 250);
+if(navigator.getBattery){
+  navigator.getBattery().then(function(b){
+    function upd(){ state.battery = b.level; state.charging = b.charging; renderReadouts(); }
+    b.addEventListener("levelchange", upd); b.addEventListener("chargingchange", upd); upd();
+  }).catch(function(){});
+}
+
+/* ---------- pose + camera ---------- */
+var POSE_CDN = "https://cdn.jsdelivr.net/npm/@mediapipe/pose@0.5.1675469404/";
+function webglOK(){
+  try{ var c = document.createElement("canvas"); return !!(c.getContext("webgl2") || c.getContext("webgl")); }
+  catch(e){ return false; }
+}
+function makePose(){
+  if(typeof Pose === "undefined") return null;
+  var pose = new Pose({ locateFile: function(f){ return POSE_CDN + f; } });
+  pose.setOptions({
+    modelComplexity: state.model === "full" ? 1 : 0,
+    smoothLandmarks: true,
+    enableSegmentation: false,
+    minDetectionConfidence: 0.5,
+    minTrackingConfidence: 0.5
+  });
+  pose.onResults(onPoseResults);
+  return pose;
+}
+function onPoseResults(results){
+  var now = performance.now();
+  if(state.lastResultAt){
+    var inst = 1000 / Math.max(1, now - state.lastResultAt);
+    state.fps = state.fps ? state.fps*0.82 + inst*0.18 : inst;
+  }
+  state.lastResultAt = now;
+  var lm = results.poseLandmarks || null;
+  state.landmarks = lm;
+  if(lm){
+    var vis = 0, i, v;
+    for(i=0;i<lm.length;i++){ v = lm[i].visibility; if(v==null || v>=0.5) vis++; }
+    state.visible = vis; state.occluded = lm.length - vis;
+    if(state.prevLandmarks && state.prevLandmarks.length === lm.length){
+      var sum = 0, n = 0;
+      for(i=0;i<lm.length;i++){
+        v = lm[i].visibility; if(v!=null && v<0.5) continue;
+        var dx = lm[i].x - state.prevLandmarks[i].x, dy = lm[i].y - state.prevLandmarks[i].y;
+        sum += Math.sqrt(dx*dx + dy*dy); n++;
+      }
+      var perSec = n ? (sum/n) * Math.max(1, state.fps || 24) : 0;
+      state.wiggleRaw = state.wiggleRaw*0.78 + perSec*0.22;
+      state.wiggle = Math.min(100, state.wiggleRaw * 260);
+    }
+    state.prevLandmarks = lm;
+    $("stageState").textContent = "live · body found";
+  } else {
+    state.visible = 0; state.occluded = 0; state.prevLandmarks = null;
+    state.wiggleRaw *= 0.9; state.wiggle = Math.min(100, state.wiggleRaw*260);
+    $("stageState").textContent = "live · looking for a body…";
+  }
+}
+function poseLoop(){
+  if(!state.running || !state.pose){ state.loopOn = false; return; }
+  state.loopOn = true;
+  var video = $("video");
+  if(video.readyState >= 2 && !state.busy){
+    state.busy = true;
+    var t0 = performance.now();
+    state.pose.send({ image: video }).then(function(){
+      var dt = performance.now() - t0;
+      state.inferenceMs = state.inferenceMs ? state.inferenceMs*0.8 + dt*0.2 : dt;
+      state.busy = false;
+      requestAnimationFrame(poseLoop);
+    }).catch(function(err){
+      state.busy = false;
+      stopCamera();
+      showError("The pose model stumbled",
+        "The model loaded but failed while reading the camera (" + (err && err.message ? err.message : "unknown error") + "). Try the Lite model, or reload — nothing was recorded.",
+        function(){ startCamera(); });
+    });
+  } else {
+    requestAnimationFrame(poseLoop);
+  }
+}
+function startCamera(){
+  hideError();
+  if(typeof Pose === "undefined"){
+    showError("Pose model didn't load",
+      "The MediaPipe pose library couldn't be reached from the CDN. Check this phone's WiFi, then reload the page. The camera was never turned on.",
+      null);
+    return;
+  }
+  if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+    showError("No camera access in this browser",
+      "This browser doesn't offer camera access to web pages. Open the link in Chrome on the A17 and try again.", null);
+    return;
+  }
+  if(!webglOK()){
+    $("camStatus").innerHTML = "<span class='warn'>No WebGL here</span> — pose may run slowly or not at all. Trying anyway…";
+  } else {
+    $("camStatus").textContent = "Asking for the camera…";
+  }
+  navigator.mediaDevices.getUserMedia({
+    video: { facingMode: state.facing, width:{ideal:1280}, height:{ideal:720} },
+    audio: false
+  }).then(function(stream){
+    state.stream = stream;
+    var video = $("video");
+    video.srcObject = stream;
+    return video.play().then(function(){
+      if(video.videoWidth && video.videoHeight){
+        var stage = $("stage");
+        stage.style.aspectRatio = video.videoWidth + " / " + video.videoHeight;
+        stage.classList.toggle("tall", video.videoHeight > video.videoWidth);
+      }
+      if(!state.pose) state.pose = makePose();
+      state.running = true;
+      state.landmarks = null; state.prevLandmarks = null; state.lastResultAt = 0; state.fps = 0;
+      if(!state.sessionStart) state.sessionStart = Date.now();
+      $("stage").classList.add("live");
+      $("startBtn").textContent = "Stop camera";
+      $("flipBtn").disabled = false;
+      $("stageState").textContent = "live · warming up the model…";
+      $("camStatus").innerHTML = "<b>Live.</b> Points are computed on this phone only — no video is recorded or sent anywhere. Close the tab to exit.";
+      if(!state.loopOn) poseLoop();
+      if(reducedMotion) requestAnimationFrame(drawStage);
+      renderReadouts();
+    });
+  }).catch(function(err){
+    var name = err && err.name ? err.name : "";
+    if(name === "NotAllowedError" || name === "SecurityError"){
+      showError("Camera permission was denied",
+        "That's a complete answer and the demo respects it — nothing is running. If you want to play: tap Try again and allow the camera, or check Chrome's site settings for this page. Points-not-pictures still holds: video never leaves the phone.",
+        function(){ startCamera(); });
+    } else if(name === "NotFoundError" || name === "OverconstrainedError"){
+      showError("That camera isn't available",
+        "The requested camera (" + (state.facing==="environment" ? "back" : "front") + ") couldn't be found. Try flipping to the other camera.",
+        function(){ state.facing = state.facing==="environment" ? "user" : "environment"; startCamera(); });
+    } else {
+      showError("Camera couldn't start",
+        "The browser reported: " + (err && err.message ? err.message : name || "unknown error") + ". Make sure no other app is holding the camera, then try again.",
+        function(){ startCamera(); });
+    }
+    $("camStatus").textContent = "Camera off. The preview skeleton is just the overlay style.";
+  });
+}
+function stopCamera(){
+  state.running = false;
+  if(state.stream){ state.stream.getTracks().forEach(function(t){ t.stop(); }); state.stream = null; }
+  $("video").srcObject = null;
+  if(state.sessionStart){ state.sessionElapsed += Date.now() - state.sessionStart; state.sessionStart = 0; }
+  state.landmarks = null; state.prevLandmarks = null; state.fps = 0; state.inferenceMs = 0;
+  state.wiggle = 0; state.wiggleRaw = 0;
+  $("stage").classList.remove("live");
+  $("startBtn").textContent = "Start camera";
+  $("flipBtn").disabled = true;
+  $("stageState").textContent = "preview skeleton — camera off";
+  $("camStatus").textContent = "Camera off. Nothing was recorded; the session timer keeps your total.";
+  if(reducedMotion) drawStage(1200);
+  renderReadouts();
+}
+$("startBtn").addEventListener("click", function(){ state.running ? stopCamera() : startCamera(); });
+$("flipBtn").addEventListener("click", function(){
+  state.facing = state.facing === "environment" ? "user" : "environment";
+  if(state.facing === "user" && !state.mirrored) toggleMirror(true);
+  if(state.running){ stopCamera(); state.sessionStart = Date.now(); startCamera(); }
+});
+function toggleMirror(force){
+  state.mirrored = typeof force === "boolean" ? force : !state.mirrored;
+  $("stage").classList.toggle("mirrored", state.mirrored);
+  $("mirrorBtn").setAttribute("aria-pressed", state.mirrored ? "true":"false");
+}
+$("mirrorBtn").addEventListener("click", function(){ toggleMirror(); });
+function setModel(m){
+  if(state.model === m) return;
+  state.model = m;
+  $("modelLite").setAttribute("aria-pressed", m==="lite" ? "true":"false");
+  $("modelFull").setAttribute("aria-pressed", m==="full" ? "true":"false");
+  if(state.pose){
+    var old = state.pose; state.pose = makePose();
+    if(old && old.close) old.close();
+    $("camStatus").innerHTML = "Switched to the <b>" + m + "</b> model — watch fps and inference trade places.";
+  }
+}
+$("modelLite").addEventListener("click", function(){ setModel("lite"); });
+$("modelFull").addEventListener("click", function(){ setModel("full"); });
+
+/* ---------- clap-sync flash ---------- */
+function clockStamp(d){
+  function p(n,l){ return ("000"+n).slice(-(l||2)); }
+  return p(d.getHours())+":"+p(d.getMinutes())+":"+p(d.getSeconds())+"."+p(d.getMilliseconds(),3);
+}
+function doFlash(source){
+  var f = $("flash");
+  f.style.transition = "none"; f.style.opacity = "0.96";
+  requestAnimationFrame(function(){
+    f.style.transition = "opacity .45s ease-out"; f.style.opacity = "0";
+  });
+  var now = new Date();
+  state.lastFlash = now;
+  $("flashTime").innerHTML = "Flash at <b>" + clockStamp(now) + "</b>" + (source==="monitor" ? " · fired by monitor" : "") + " — compare across phones.";
+  if(state.conn && state.conn.open){
+    try{ state.conn.send({ type:"flash-ack", role:state.role, at:now.getTime(), clock:clockStamp(now), source:source||"local" }); }catch(e){}
+  }
+  return now;
+}
+$("clapBtn").addEventListener("click", function(){ doFlash("local"); });
+
+/* ---------- copy snapshot ---------- */
+$("copyBtn").addEventListener("click", function(){
+  var lines = [
+    "Two Phones, One Body — capacity snapshot",
+    "Phone " + state.role + " · " + new Date().toLocaleString(),
+    "Camera: " + (state.running ? "live (" + (state.facing==="environment"?"back":"front") + ", " + state.model + " model)" : "off"),
+    "Pose fps: " + (state.running ? Math.round(state.fps) : "—"),
+    "Inference: " + (state.running && state.inferenceMs ? Math.round(state.inferenceMs)+" ms" : "—"),
+    "Landmarks visible: " + (state.landmarks ? state.visible+"/33 (occluded "+state.occluded+")" : "—"),
+    "Wiggle: " + Math.round(state.wiggle) + "/100 (" + wiggleWord(state.wiggle) + ")",
+    "Battery: " + (state.battery==null ? "not reported by browser" : Math.round(state.battery*100)+"%" + (state.charging?" (charging)":"")),
+    "Session: " + fmtSession(sessionMs()),
+    "Monitor pairing: " + state.pairState,
+    "Last flash: " + (state.lastFlash ? clockStamp(state.lastFlash) : "—"),
+    "Note: " + ($("noteField").value.trim() || "(none)")
+  ];
+  var text = lines.join("\n");
+  function done(ok){
+    $("copyStatus").innerHTML = ok
+      ? "<span class='ok'>Copied.</span> Paste it anywhere to read it back."
+      : "<span class='warn'>Copy was blocked by the browser.</span> Long-press the note field to copy manually.";
+  }
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(text).then(function(){ done(true); }).catch(function(){ done(false); });
+  } else { done(false); }
+});
+
+/* ---------- pairing: camera side (WebRTC via PeerJS broker) ---------- */
+var PEER_PREFIX = "gooae-sensorium-";
+function pairStatus(html){ $("pairStatus").innerHTML = html; }
+function packet(){
+  return {
+    type:"packet", role:state.role, at:Date.now(),
+    running:state.running, facing:state.facing, model:state.model,
+    fps:Math.round(state.fps*10)/10, inferenceMs:Math.round(state.inferenceMs),
+    visible:state.landmarks ? state.visible : null,
+    occluded:state.landmarks ? state.occluded : null,
+    wiggle:Math.round(state.wiggle),
+    battery:state.battery==null ? null : Math.round(state.battery*100),
+    charging:state.charging, sessionMs:sessionMs(),
+    landmarks: state.landmarks ? state.landmarks.map(function(p){
+      return [Math.round(p.x*1000)/1000, Math.round(p.y*1000)/1000,
+              Math.round((p.z||0)*1000)/1000,
+              Math.round((p.visibility==null?1:p.visibility)*100)/100];
+    }) : null
+  };
+}
+function sendHello(){
+  if(state.conn && state.conn.open){
+    try{ state.conn.send({ type:"hello", role:state.role }); }catch(e){}
+  }
+}
+setInterval(function(){
+  if(state.conn && state.conn.open && state.role !== "M"){
+    try{ state.conn.send(packet()); }catch(e){}
+  }
+}, 120);
+$("connectBtn").addEventListener("click", function(){
+  var code = $("roomInput").value.trim().toUpperCase().replace(/[^A-Z0-9]/g,"");
+  if(code.length < 4){
+    pairStatus("<span class='warn'>That code looks short.</span> The monitor shows a 6-character room code — type it exactly.");
+    return;
+  }
+  if(typeof Peer === "undefined"){
+    pairStatus("<span class='bad'>Pairing library didn't load</span> (CDN unreachable). This camera still works standalone — check WiFi and reload to retry pairing.");
+    return;
+  }
+  if(state.conn){ try{ state.conn.close(); }catch(e){} state.conn = null; }
+  if(state.peer){ try{ state.peer.destroy(); }catch(e){} state.peer = null; }
+  state.pairState = "connecting to " + code;
+  pairStatus("Reaching for room <b>" + code + "</b>…");
+  var peer = new Peer();
+  state.peer = peer;
+  peer.on("open", function(){
+    var conn = peer.connect(PEER_PREFIX + code.toLowerCase(), { reliable:false });
+    state.conn = conn;
+    conn.on("open", function(){
+      state.pairState = "paired with monitor " + code;
+      pairStatus("<span class='ok'>Paired with the monitor.</span> Landmark points + numbers are flowing — no video, ever. Start the camera if you haven't.");
+      sendHello();
+      try{ conn.send(packet()); }catch(e){}
+    });
+    conn.on("data", function(data){
+      if(data && data.type === "flash") doFlash("monitor");
+    });
+    conn.on("close", function(){
+      state.pairState = "monitor disconnected";
+      pairStatus("<span class='warn'>Monitor disconnected.</span> This camera keeps working standalone. Reconnect with the code whenever.");
+    });
+    conn.on("error", function(){
+      state.pairState = "pairing error";
+      pairStatus("<span class='bad'>Connection to the monitor failed.</span> Keep the monitor tab open, double-check the code, same WiFi helps — then tap Connect again. Standalone still works.");
+    });
+  });
+  peer.on("error", function(err){
+    var t = err && err.type ? err.type : "";
+    state.pairState = "pairing failed (" + t + ")";
+    if(t === "peer-unavailable"){
+      pairStatus("<span class='bad'>No monitor found with that code.</span> Is the third phone on Monitor with its tab open? Codes change when the monitor makes a new room.");
+    } else {
+      pairStatus("<span class='bad'>Pairing hit a snag</span> (" + (t || "network") + "). Same WiFi, monitor tab open, then retry. This camera is fine standalone meanwhile.");
+    }
+  });
+});
+
+/* ---------- monitor side ---------- */
+var STAT_DEFS = [
+  ["fps","Pose fps",function(d){ return d.running ? Math.round(d.fps) : "off"; }],
+  ["inf","Inference",function(d){ return d.running && d.inferenceMs ? d.inferenceMs+"<small> ms</small>" : "—"; }],
+  ["vis","Visible",function(d){ return d.visible==null ? "—" : d.visible+"<small>/33</small>"; }],
+  ["occ","Occluded",function(d){ return d.occluded==null ? "—" : d.occluded; }],
+  ["wig","Wiggle",function(d){ return d.wiggle==null ? "—" : d.wiggle+"<small>/100</small>"; }],
+  ["bat","Battery",function(d){ return d.battery==null ? "—" : d.battery+"<small>%</small>"+(d.charging?" ⚡":""); }],
+  ["ses","Session",function(d){ return fmtSession(d.sessionMs||0); }],
+  ["mod","Model",function(d){ return d.model || "—"; }],
+  ["cam","Camera",function(d){ return d.running ? (d.facing==="environment"?"back":"front") : "off"; }]
+];
+function buildStats(el){
+  el.innerHTML = STAT_DEFS.map(function(s){
+    return "<div class='readout'><div class='k'>"+s[1]+"</div><div class='v' data-stat='"+s[0]+"'>—</div></div>";
+  }).join("");
+}
+buildStats($("statsA")); buildStats($("statsB"));
+function renderMonStats(role){
+  var d = state.monData[role];
+  var box = $(role==="A" ? "statsA" : "statsB");
+  var cells = box.querySelectorAll("[data-stat]");
+  for(var i=0;i<cells.length;i++){
+    var key = cells[i].getAttribute("data-stat");
+    for(var j=0;j<STAT_DEFS.length;j++){
+      if(STAT_DEFS[j][0]===key) cells[i].innerHTML = d ? STAT_DEFS[j][2](d) : "—";
+    }
+  }
+}
+function monLandmarks(d){
+  if(!d || !d.landmarks) return null;
+  return d.landmarks.map(function(p){ return { x:p[0], y:p[1], z:p[2], visibility:p[3] }; });
+}
+function drawMonitor(){
+  if(state.role !== "M") return;
+  ["A","B"].forEach(function(role){
+    var canvas = $(role==="A" ? "miniA" : "miniB");
+    var s = fitCanvas(canvas);
+    var lm = monLandmarks(state.monData[role]);
+    drawSkeleton(canvas.getContext("2d"), s.w, s.h, lm, ROLE_COLORS[role], { thin:true });
+    $(role==="A" ? "waitA" : "waitB").style.display = lm ? "none" : "grid";
+  });
+  drawTopdown();
+}
+function drawTopdown(){
+  var canvas = $("topdown"), s = fitCanvas(canvas), ctx = canvas.getContext("2d");
+  var w = s.w, h = s.h;
+  ctx.clearRect(0,0,w,h);
+  ctx.strokeStyle = "rgba(190,150,255,.18)"; ctx.lineWidth = 1;
+  var i;
+  for(i=1;i<4;i++){
+    ctx.beginPath(); ctx.moveTo(w*i/4,0); ctx.lineTo(w*i/4,h); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0,h*i/4); ctx.lineTo(w,h*i/4); ctx.stroke();
+  }
+  ctx.fillStyle = "rgba(201,184,232,.75)";
+  ctx.font = Math.max(11, w*0.018) + "px 'IBM Plex Mono', monospace";
+  ctx.fillText("← camera left · right →", 12, 20);
+  ctx.fillText("near ↑ · far ↓ (relative depth)", 12, h-12);
+  ["A","B"].forEach(function(role){
+    var lm = monLandmarks(state.monData[role]);
+    if(!lm) return;
+    var color = ROLE_COLORS[role];
+    function px(p){ return [p.x*w, h*0.5 + Math.max(-0.6,Math.min(0.6,p.z||0))*h*0.72]; }
+    ctx.lineCap = "round";
+    for(var c=0;c<CONNECTIONS.length;c++){
+      var a = lm[CONNECTIONS[c][0]], b = lm[CONNECTIONS[c][1]];
+      if(!a||!b) continue;
+      var pa = px(a), pb = px(b);
+      ctx.beginPath(); ctx.moveTo(pa[0],pa[1]); ctx.lineTo(pb[0],pb[1]);
+      ctx.strokeStyle = hexA(color, 0.12 + 0.55*Math.min(a.visibility,b.visibility));
+      ctx.lineWidth = Math.max(2, w*0.004); ctx.stroke();
+    }
+    for(var j=0;j<lm.length;j++){
+      var p = px(lm[j]);
+      ctx.beginPath(); ctx.arc(p[0],p[1],Math.max(2.4,w*0.005),0,Math.PI*2);
+      ctx.fillStyle = lm[j].visibility<0.5 ? hexA(color,0.35) : color; ctx.fill();
+    }
+    if(lm[23] && lm[24]){
+      var hip = px({ x:(lm[23].x+lm[24].x)/2, z:((lm[23].z||0)+(lm[24].z||0))/2 });
+      ctx.font = "800 " + Math.max(18,w*0.034) + "px 'Bricolage Grotesque', sans-serif";
+      ctx.fillStyle = color; ctx.shadowColor = color; ctx.shadowBlur = 14;
+      ctx.fillText(role, hip[0]+10, hip[1]-8);
+      ctx.shadowBlur = 0;
+    }
+  });
+}
+setInterval(function(){
+  if(state.role !== "M") return;
+  drawMonitor();
+  ["A","B"].forEach(function(role){
+    var d = state.monData[role];
+    var el = $(role==="A" ? "monStateA" : "monStateB");
+    if(!d){ el.textContent = "waiting for " + role + " to connect"; return; }
+    var age = Date.now() - d.receivedAt;
+    if(age > 3000){
+      el.innerHTML = "<span style='color:var(--gold)'>stale — last heard " + Math.round(age/1000) + "s ago</span>";
+    } else {
+      el.textContent = d.running ? (d.landmarks ? "live · body found" : "live · no body in frame") : "connected · camera off";
+    }
+  });
+}, 200);
+
+/* Peer data is untrusted: coerce every field to a number or a whitelist
+   value before it is stored or rendered. Nothing peer-supplied reaches
+   innerHTML as markup. */
+function cleanNum(v, min, max){
+  var n = typeof v === "number" ? v : NaN;
+  if(!isFinite(n)) return null;
+  return Math.max(min, Math.min(max, n));
+}
+function cleanPacket(d){
+  if(d.role !== "A" && d.role !== "B") return null;
+  var lm = null;
+  if(Array.isArray(d.landmarks)){
+    lm = [];
+    for(var i=0;i<Math.min(33, d.landmarks.length);i++){
+      var p = d.landmarks[i];
+      if(!Array.isArray(p)) { lm = null; break; }
+      var x = cleanNum(p[0],-0.3,1.3), y = cleanNum(p[1],-0.3,1.3),
+          z = cleanNum(p[2],-1.5,1.5), v = cleanNum(p[3],0,1);
+      if(x===null || y===null){ lm = null; break; }
+      lm.push([x, y, z===null?0:z, v===null?1:v]);
+    }
+    if(lm && lm.length < 33) lm = null;
+  }
+  return {
+    role: d.role,
+    running: d.running === true,
+    facing: d.facing === "user" ? "user" : "environment",
+    model: d.model === "full" ? "full" : "lite",
+    fps: cleanNum(d.fps,0,240) || 0,
+    inferenceMs: Math.round(cleanNum(d.inferenceMs,0,10000) || 0),
+    visible: cleanNum(d.visible,0,33),
+    occluded: cleanNum(d.occluded,0,33),
+    wiggle: Math.round(cleanNum(d.wiggle,0,100) || 0),
+    battery: cleanNum(d.battery,0,100),
+    charging: d.charging === true,
+    sessionMs: cleanNum(d.sessionMs,0,86400000) || 0,
+    landmarks: lm
+  };
+}
+function makeCode(){
+  var chars = "ABCDEFGHJKMNPQRSTUVWXYZ23456789", out = "";
+  for(var i=0;i<6;i++) out += chars[Math.floor(Math.random()*chars.length)];
+  return out;
+}
+function startMonitor(){
+  if(state.monPeer && !state.monPeer.destroyed) return;
+  if(typeof Peer === "undefined"){
+    $("roomCode").textContent = "— — —";
+    $("monStatus").innerHTML = "<span class='bad'>Pairing library didn't load</span> (CDN unreachable), so the monitor can't open a room right now. Check WiFi and reload. Both cameras still work standalone.";
+    return;
+  }
+  openRoom(makeCode());
+}
+function openRoom(code){
+  if(state.monPeer){ try{ state.monPeer.destroy(); }catch(e){} state.monPeer = null; }
+  state.monCode = code;
+  $("roomCode").textContent = code;
+  $("monStatus").textContent = "Opening room " + code + "…";
+  var peer = new Peer(PEER_PREFIX + code.toLowerCase());
+  state.monPeer = peer;
+  peer.on("open", function(){
+    $("monStatus").innerHTML = "Room <b>" + code + "</b> is open. Type it on Phone A and Phone B, tap Connect on each — points will start flowing here.";
+  });
+  peer.on("connection", function(conn){
+    conn.on("data", function(data){
+      if(!data || typeof data !== "object") return;
+      if(data.type === "packet"){
+        var clean = cleanPacket(data);
+        if(!clean) return;
+        clean.receivedAt = Date.now();
+        state.monData[clean.role] = clean;
+        state.monConns[clean.role] = conn;
+        renderMonStats(clean.role);
+      } else if(data.type === "hello" && (data.role==="A" || data.role==="B")){
+        state.monConns[data.role] = conn;
+        $(data.role==="A" ? "monStateA" : "monStateB").textContent = "connected · waiting for points";
+      } else if(data.type === "flash-ack" && (data.role==="A" || data.role==="B") &&
+                typeof data.clock === "string" && /^\d{2}:\d{2}:\d{2}\.\d{3}$/.test(data.clock)){
+        var el = $("monFlashTime");
+        el.textContent = "";
+        el.appendChild(document.createTextNode("Phone "));
+        var b1 = document.createElement("b"); b1.textContent = data.role; el.appendChild(b1);
+        el.appendChild(document.createTextNode(" flashed at "));
+        var b2 = document.createElement("b"); b2.textContent = data.clock; el.appendChild(b2);
+        el.appendChild(document.createTextNode(data.source==="monitor" ? " (monitor-fired)" : " (tapped on the phone)"));
+      }
+    });
+    conn.on("close", function(){
+      ["A","B"].forEach(function(role){
+        if(state.monConns[role] === conn){
+          $(role==="A" ? "monStateA" : "monStateB").textContent = "disconnected — reconnect with the code";
+        }
+      });
+    });
+  });
+  peer.on("error", function(err){
+    var t = err && err.type ? err.type : "";
+    if(t === "unavailable-id"){
+      openRoom(makeCode());
+    } else {
+      $("monStatus").innerHTML = "<span class='bad'>Room hit a snag</span> (" + (t || "network") + "). Tap New room code to retry — cameras are unaffected and work standalone.";
+    }
+  });
+}
+$("newCodeBtn").addEventListener("click", function(){
+  state.monData = { A:null, B:null }; state.monConns = {};
+  renderMonStats("A"); renderMonStats("B");
+  if(typeof Peer === "undefined"){ startMonitor(); return; }
+  openRoom(makeCode());
+});
+$("flashBothBtn").addEventListener("click", function(){
+  var sent = [];
+  ["A","B"].forEach(function(role){
+    var conn = state.monConns[role];
+    if(conn && conn.open){ try{ conn.send({ type:"flash" }); sent.push(role); }catch(e){} }
+  });
+  $("monFlashTime").innerHTML = sent.length
+    ? "Flash sent to <b>" + sent.join(" + ") + "</b> at <b>" + clockStamp(new Date()) + "</b> — acks land here."
+    : "No phones paired yet — connect A and B with the room code first.";
+  doFlash("monitor");
+});
+
+renderReadouts();
+})();
+</script>
+</body>
+</html>
