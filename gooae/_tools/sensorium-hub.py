@@ -19,7 +19,7 @@ OTHERS = ('modules/parametric-tentacle.html',)                                  
 K, M = 1 << 10, 1 << 20
 MOST, BIG, WORLD, BEHIND, FLOOD, HEAPS, PACE = 12, 900 * K, 24 * M, 4 * M, 200, 32 * M, 300 * K
 # what is kept, and how large, how many for all, how many of one person's. Each kind has places of its own: nobody can sit on those of another
-KEPT = {'room': (256 * K, 1, 1), 'pins': (32 * K, 1, 1), 'mode': (K, 1, 1), 'vore': (2 * K, 1, 1), 'toys/box': (8 * K, 1, 1), 'win/': (4 * K, 40, 12), 'pic/': (BIG, 24, 12)}
+KEPT = {'room': (256 * K, 1, 1), 'pins': (32 * K, 1, 1), 'mode': (K, 1, 1), 'vore': (2 * K, 1, 1), 'toys/box': (8 * K, 1, 1), 'win/': (4 * K, 40, 12), 'pic/': (BIG, 24, 12), 'ins/': (4 * K, 24, 8)}
 # what one person may send: so much at once, and so much in every second after that. all: whatever comes in; more than that ends the line, the others are only refused
 PURSE = {'all': (20 * M, 2 * M), 'pic': (16 * M, M), 'ev': (512 * K, 64 * K), 'rest': (4 * M, M), 'claim': (6, 1)}
 HUES = tuple((round((-.17 + .38 * math.acos(1 - 2 * i / 11) / math.pi) % 1, 3), n) for i, n in enumerate(('cyan', 'sky', 'azure', 'blue', 'indigo', 'violet', 'purple', 'plum', 'orchid', 'magenta', 'pink', 'rose')))      # places on the piece's own ring of colours, from cyan over violet to rose, in steps that look alike there
@@ -43,7 +43,7 @@ def say(line, once=None):
 def never(_): raise ValueError('not a number')
 read = json.JSONDecoder(parse_constant=never).decode                               # NaN and Infinity are no JSON: one of them would break everybody's JSON.parse
 dump = json.JSONEncoder(allow_nan=False, separators=(',', ':')).encode
-KEY, WORD, SEAT = re.compile(r'room|pins|mode|vore|toys/box|(win|pic)/[a-z0-9-]{1,40}|own/\d{1,2}', re.ASCII), re.compile(r'[a-zA-Z]{1,24}'), re.compile(r'[A-Za-z0-9_-]{8,64}')
+KEY, WORD, SEAT = re.compile(r'room|pins|mode|vore|toys/box|(win|pic|ins)/[a-z0-9-]{1,40}|own/\d{1,2}', re.ASCII), re.compile(r'[a-zA-Z]{1,24}'), re.compile(r'[A-Za-z0-9_-]{8,64}')
 class Refused(Exception): pass
 
 class Purse:
@@ -217,6 +217,9 @@ class World:
             if not isinstance(key, str) or not KEY.fullmatch(key) or key.split('/')[0] == 'own': raise Refused('key')
             if 'val' not in m: raise Refused('bad')
             if key in ('room', 'pins') and self.host is not p: raise Refused('host')
+            if key == 'ins/clock' and m['val'] is not None:                            # the beat that everybody's loops are counted from: a start that lies years away would make them count for ever
+                v = m['val']; n = [v.get(x) for x in ('bpm', 't0')] if isinstance(v, dict) else [None]
+                if any(type(x) not in (int, float) or abs(x) > 1e6 for x in n): raise Refused('bad')
             if m['val'] is None: return self.put(key, None, p.id)
             kind = key if key in KEPT else key[:4]; text = dump(m['val'])
             if len(text) > KEPT[kind][0] or key == 'room' and isinstance(m['val'], list) and len(m['val']) > 80: raise Refused('big')
