@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <link rel="stylesheet" href="/gooae/shell/gooae-shell.css">
 <script src="/gooae/shell/gooae-shell.js" data-toy="flood-oracle" data-dev="#devBtn" data-bar=".devbar" data-panel=".dev" data-frame="device"></script>
+<script src="/gooae/shell/gooae-xr.js"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Flood Oracle</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700&family=JetBrains+Mono:wght@500;700&family=Silkscreen&family=Syne:wght@600;800&display=swap">
@@ -525,7 +526,7 @@ function printOracle(seed){
 }
 
 // ================= GL =================
-const gl = cv.getContext('webgl2', { antialias: false, alpha: false, preserveDrawingBuffer: false });
+const gl = cv.getContext('webgl2', { antialias: false, alpha: false, preserveDrawingBuffer: false, xrCompatible: !!navigator.xr });
 if (!gl){ tank.insertAdjacentHTML('beforeend', '<div class="err">The oracle needs WebGL2. Try a current Chrome, Safari or Firefox.</div>'); return; }
 function sh(type, src){ const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; }
 const QUAD_VS = '#version 300 es\nlayout(location=0) in vec2 aPos; void main(){ gl_Position = vec4(aPos, 0.0, 1.0); }';
@@ -611,7 +612,7 @@ function buildAtlas(){
   const order = chars.map((g, i) => { let s = 0; for (let yy = 0; yy < ch; yy++) for (let xx = i * cw; xx < (i + 1) * cw; xx++) s += d[(yy * c.width + xx) * 4 + 3]; return { i, s }; }).filter((g) => g.s > 0).sort((p, q) => p.s - q.s);
   const out = mk(cw * order.length, ch), ox = out.getContext('2d');
   order.forEach((g, k) => ox.drawImage(c, g.i * cw, 0, cw, ch, k * cw, 0, cw, ch));
-  glyphN = order.length; upload(atlasTex, out);
+  glyphN = order.length; upload(atlasTex, out); atlasSheet = out; roomLetters();
 }
 
 // ================= camera + projection =================
@@ -649,6 +650,9 @@ const m3 = (A, B) => { const C = new Array(9); for (let r = 0; r < 3; r++) for (
 const mv = (M, v) => [M[0] * v[0] + M[1] * v[1] + M[2] * v[2], M[3] * v[0] + M[4] * v[1] + M[5] * v[2], M[6] * v[0] + M[7] * v[1] + M[8] * v[2]];
 const mtv = (M, v) => [M[0] * v[0] + M[3] * v[1] + M[6] * v[2], M[1] * v[0] + M[4] * v[1] + M[7] * v[2], M[2] * v[0] + M[5] * v[1] + M[8] * v[2]];
 let BODY = ry(0);
+/** BODY = ry(a) · rx(b), written into the same nine numbers every frame. */
+function turnBody(a, b){ const c = Math.cos(a), s = Math.sin(a), q = Math.cos(b), p = Math.sin(b), M = BODY; M[0] = c; M[1] = s * p; M[2] = s * q; M[3] = 0; M[4] = q; M[5] = -p; M[6] = -s; M[7] = c * p; M[8] = c * q; }
+const eyeAt = [0, 0, 1], eyeDir = () => { const x = EYE[0] + look[0] * 0.28, y = EYE[1] + look[1] * 0.2, z = EYE[2], l = Math.hypot(x, y, z) || 1; eyeAt[0] = x / l; eyeAt[1] = y / l; eyeAt[2] = z / l; return eyeAt; };
 const CENTER = [0, 0.1, 0];
 
 function poke(localDir, amp, quiet){
@@ -665,7 +669,7 @@ function hitEgg(px, py){
   return mtv(BODY, norm(sub(p, CENTER)));
 }
 function eggScreen(){ const c = project(CENTER), e = project([CENTER[0] + 1.1, CENTER[1], CENTER[2]]); return { x: c[0], y: c[1], r: Math.abs(e[0] - c[0]) }; }
-function eyeScreen(){ const e = mv(BODY, norm([EYE[0] + look[0] * 0.28, EYE[1] + look[1] * 0.2, EYE[2]])); return project([CENTER[0] + e[0] * 1.02, CENTER[1] + e[1] * 1.02 - 0.08, CENTER[2] + e[2] * 1.02]); }
+function eyeScreen(){ const e = mv(BODY, eyeDir()); return project([CENTER[0] + e[0] * 1.02, CENTER[1] + e[1] * 1.02 - 0.08, CENTER[2] + e[2] * 1.02]); }
 function floorY(){ return project([0, -1.22, 0.9])[1]; }
 // a screen point on (or near) the egg → local surface direction, for spark strikes
 function dirFromScreen(x, y){
@@ -817,8 +821,10 @@ function stepWords(){
   }
 }
 function eatWord(w){
-  w.state = 'eat'; w.t = 0; w.sx = w.x; w.sy = w.y;
-  inhaled.unshift(w.el.textContent); inhaled = inhaled.filter((p, i) => inhaled.indexOf(p) === i).slice(0, 8);
+  w.state = 'eat'; w.t = 0; w.sx = w.x; w.sy = w.y; swallowWord(w.el.textContent);
+}
+function swallowWord(text){
+  inhaled.unshift(text); inhaled = inhaled.filter((p, i) => inhaled.indexOf(p) === i).slice(0, 8);
   renderInhaled(); excite = Math.min(1.5, excite + 0.35); poke(EYE, 0.45, true);
 }
 function tickWords(dt){
@@ -848,13 +854,18 @@ function tickFlash(dt){
 // ================= tickets in the tank =================
 let tickets = [], newest = null;
 function spit(power = 1){
+  if (xr.active){ roomSpit(power); return; }
   const seed = Math.floor(Math.random() * 1e9), o = printOracle(seed), e = eyeScreen();
   const w = Math.min(W * 0.24, 150);
   const tk = { c: o.c, sh: tint(o.c, 'rgba(0,0,0,0.35)'), text: o.text, lines: o.lines, inks: o.inks, serial: o.serial, x: e[0], y: e[1], w, h: w * 1.5, s: 0.2, a: (Math.random() - 0.5) * 0.6,
     vx: (Math.random() < 0.5 ? -1 : 1) * (220 + Math.random() * 260), vy: -(700 + 520 * power), va: (Math.random() - 0.5) * 9, state: 'fly', ph: Math.random() * 6 };
-  tickets.push(tk); newest = tk; spat++;
+  tickets.push(tk); newest = tk;
   if (tickets.length > 7){ const i = tickets.findIndex((t) => t.state === 'rest'); tickets.splice(i >= 0 ? i : 0, 1); }
-  poke(EYE, 1.4); poke(norm([0, 1, 0.2]), 0.9);
+  uttered(o, power);
+}
+/** What saying a prophecy does to the oracle itself, wherever the ticket flies. */
+function uttered(o, power){
+  spat++; poke(EYE, 1.4); poke(norm([0, 1, 0.2]), 0.9);
   body.vsq -= 6 * power; lidKick(1.25); excite = 1.5;
   const li = document.createElement('li'); li.textContent = o.text; const sp = document.createElement('span'); sp.textContent = `${o.serial} · ${o.lucky}`; li.append(sp); $('log').prepend(li); $('logEmpty').hidden = true;
   hunger = Math.min(1, hunger + 0.25);
@@ -980,7 +991,9 @@ const endPtr = () => {
   body.hold = 0; ptr = null;
 };
 function releaseFinger(){
-  finger.down = false; finger.orb = 1;
+  finger.down = false; finger.orb = 1; robBack();
+}
+function robBack(){
   if (robbed > 0){ setBreath('in', 2.2, 2.1, 2.2); hunger = Math.min(1, hunger + 0.1); robbed = 0.01; }   // it takes them back
 }
 tank.addEventListener('pointerup', endPtr); tank.addEventListener('pointercancel', endPtr);
@@ -996,7 +1009,8 @@ let lidWide = 1;
 function setTemper(i, announce){
   temperIdx = (i + TEMPERS.length) % TEMPERS.length; const t = TEMPERS[temperIdx];
   species = t.species; renderSpecies(); renderTempers();
-  if (announce){ flash(t.name, W / 2, Math.max(70, eggScreen().y - eggScreen().r * 1.5), 1.8); poke(EYE, 1.0); }
+  if (announce && xr.active){ tell(plainName(t.name), 2.5); poke(EYE, 1.0); }
+  else if (announce){ flash(t.name, W / 2, Math.max(70, eggScreen().y - eggScreen().r * 1.5), 1.8); poke(EYE, 1.0); }
 }
 function moodTargets(){
   const t = TEMPERS[temperIdx];
@@ -1008,11 +1022,14 @@ function moodTargets(){
   if (mood === 'DREAMING'){ FT.fade = Math.min(FT.fade, 0.012); FT.speed *= 0.6; FT.drift = 0.006; }
   if (mood === 'SQUEEZED') FT.speed *= 1.2;
 }
-function easeFlood(dt){
+function easeLaws(dt){
   const a = Math.min(1, dt * 1.5);
   for (const k of ['k', 'fade', 'speed', 'hueShift', 'count', 'orbitAngle', 'drift']) F[k] += (FT[k] - F[k]) * a;
   if (Math.abs(F.k - FT.k) < 1e-6) F.k = FT.k;
   F.law = TEMPERS[temperIdx].law;
+}
+function easeFlood(dt){
+  easeLaws(dt);
   const target = Math.round(Math.min(FK.sparks, MAXN) * F.count);
   if (target > nActive){ for (let i = nActive; i < target; i++) respawn(i); }
   nActive = target;
@@ -1029,23 +1046,27 @@ function renderInhaled(){
 }
 
 // ================= loop =================
-let lastTouch = 0, prev = performance.now(), acc = 0, rateT = 0, govT = 0, stepMs = 0;
-function frame(now){
-  const dt = Math.min((now - prev) / 1000, 0.05); prev = now;
-  frameAvg = frameAvg * 0.95 + dt * 1000 * 0.05;
-  T += reduceMotion ? dt * 0.3 : dt;
-  if (ptr) lastTouch = T;
-  // squeeze while holding the egg
-  if (ptr && ptr.mode === 'egg' && !ptr.moved){
-    body.hold = Math.min(1, (T - ptr.t0) / 1.2);
-    if (body.hold > 0.25 && Math.random() < dt * 9) poke(norm([Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5]), 0.25 + body.hold * 0.5);
-  }
+/** What the flood does to it. n1: how many sparks fly, holding: a finger keeps some, each: how much one of them feeds. */
+function feel(dt, n1, holding, each){
+  // swallowed sparks feed it and light the gut; strikes become ripples on the shell
+  hunger = Math.max(0, hunger - swallowedFrame * each);
+  gulp += (Math.min(1, swallowedFrame / Math.max(dt, 1e-3) / (n1 * 1.2)) - gulp) * Math.min(1, dt * 3);
+  sizzle += (Math.min(1, strikeFrame / Math.max(dt, 1e-3) / (n1 * 0.3)) - sizzle) * Math.min(1, dt * 4);
+  rateT += dt; rates.swallow = rates.swallow * 0.95 + swallowedFrame / Math.max(dt, 1e-3) * 0.05; rates.strike = rates.strike * 0.95 + strikeFrame / Math.max(dt, 1e-3) * 0.05;
+  // rivalry: hoarding sparks at your fingertip while it inhales makes it ROBBED
+  if (holding && cw.mode === 1 && stolenFrame / n1 > 0.06) stealT += dt; else stealT = Math.max(0, stealT - dt * 0.5);
+  if (stealT > 1.0) robbed = 3;
+  if (!holding) robbed = Math.max(0, robbed - dt);
+  fedAmt += (fedAmtT - fedAmt) * Math.min(1, dt * 1.2); fedAmtT = Math.max(fed ? 0.28 : 0, fedAmtT - dt * 0.006);
+}
+/** Breath, body, eye, lids and moods, one step on: the same oracle on the page and in the headset. turning: a hand has it, so it does not turn back by itself. */
+function creature(dt, turning){
   setMood(); tickBreath(dt);
   const sqT = -0.2 * body.hold - 0.06 * breath.inh + 0.04 * breath.exh;
   body.vsq += (90 * (sqT - body.sq) - 7 * body.vsq) * dt; body.sq += body.vsq * dt;
   for (let k = 0; k < 2; k++){ body.vjig[k] += (-55 * body.jig[k] - 4 * body.vjig[k]) * dt; body.jig[k] += body.vjig[k] * dt; }
-  if (!ptr || !ptr.moved || ptr.mode !== 'egg'){ body.yaw += body.vyaw; body.pitch += body.vpitch; body.vyaw *= 0.93; body.vpitch *= 0.93; body.yaw += (look[0] * 0.35 - body.yaw) * Math.min(1, dt * 0.8); body.pitch += (0.05 - look[1] * 0.15 - body.pitch) * Math.min(1, dt * 0.8); }
-  BODY = m3(ry(body.yaw), rx(body.pitch));
+  if (!turning){ body.yaw += body.vyaw; body.pitch += body.vpitch; body.vyaw *= 0.93; body.vpitch *= 0.93; body.yaw += (look[0] * 0.35 - body.yaw) * Math.min(1, dt * 0.8); body.pitch += (0.05 - look[1] * 0.15 - body.pitch) * Math.min(1, dt * 0.8); }
+  turnBody(face.yaw + body.yaw, face.pitch + body.pitch);
   // ---- the eye is alive ----
   if (robbed > 0.05 && finger.down){ const eg = eggScreen(); lookT = [Math.max(-1, Math.min(1, (finger.x - eg.x) / (eg.r * 2))), Math.max(-1, Math.min(1, -(finger.y - eg.y) / (eg.r * 2)))]; constrict = Math.max(constrict, 0.7); lastPointer = T; }
   if (T - lastPointer > 2 && T > nextSaccade){
@@ -1053,7 +1074,7 @@ function frame(now){
     lookT = Math.random() < 0.25 ? [0, 0] : [(Math.random() - 0.5) * 1.5, (Math.random() - 0.5) * 1.0];
     if (Math.random() < 0.3) rollDir *= -1;
   }
-  look = look.map((v, i) => v + (lookT[i] - v) * Math.min(1, dt * (T - lastPointer > 2 ? 14 : 8)));
+  { const k = Math.min(1, dt * (T - lastPointer > 2 ? 14 : 8)); for (let i = 0; i < 2; i++) look[i] += (lookT[i] - look[i]) * k; }
   excite = Math.max(0, excite - dt * 0.35) + body.hold * dt * 1.5 + gulp * dt * 0.5; excite = Math.min(1.5, excite);
   constrict = Math.max(0, constrict - dt * 1.8);
   const eyeSizeT = 1 + 0.06 * Math.sin(T * 1.3) + excite * 0.22 + body.hold * 0.18 + breath.inh * 0.12 - (happy > 0 ? 0.08 : 0);
@@ -1072,9 +1093,23 @@ function frame(now){
   const lidT = (happy > 0 ? 0.42 : Math.min(1.3, lidWide + breath.inh * 0.12)) * (1 - bl) * (1 - body.hold * 0.5) * (T - lastTouch > 14 ? 0.55 + 0.1 * Math.sin(T) : 1);
   lid += (lidT - lid) * Math.min(1, dt * 14);
   if (!reduceMotion && T > nextIdlePoke){ nextIdlePoke = T + 3.5 + Math.random() * 4; poke(norm([Math.random() - 0.5, Math.random() * 0.8 - 0.3, Math.random() - 0.5]), 0.35 * K.wobble); }
-  light = light.map((v, i) => v + (lightT[i] - v) * Math.min(1, dt * 3));
+  { const k = Math.min(1, dt * 3); for (let i = 0; i < 3; i++) light[i] += (lightT[i] - light[i]) * k; }
   if (ticketOn > 0) ticketOn = Math.min(1, ticketOn + dt / 1.5);
   hunger = Math.min(1, hunger + dt * 0.008);
+}
+let lastTouch = 0, prev = performance.now(), acc = 0, rateT = 0, govT = 0, stepMs = 0;
+function frame(now){
+  if (xr.active){ requestAnimationFrame(frame); return; }       // somebody is inside: the headset's own loop does the work
+  const dt = Math.min((now - prev) / 1000, 0.05); prev = now;
+  frameAvg = frameAvg * 0.95 + dt * 1000 * 0.05;
+  T += reduceMotion ? dt * 0.3 : dt;
+  if (ptr) lastTouch = T;
+  // squeeze while holding the egg
+  if (ptr && ptr.mode === 'egg' && !ptr.moved){
+    body.hold = Math.min(1, (T - ptr.t0) / 1.2);
+    if (body.hold > 0.25 && Math.random() < dt * 9) poke(norm([Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5]), 0.25 + body.hold * 0.5);
+  }
+  creature(dt, ptr && ptr.moved && ptr.mode === 'egg');
   stepTickets(dt);
 
   // ---- the flood: geometry of the wells, then fixed 60 Hz steps ----
@@ -1090,19 +1125,9 @@ function frame(now){
   acc += dt * 60 * (reduceMotion ? 0.5 : 1); let steps = Math.min(3, Math.floor(acc)); acc -= steps; if (acc > 3) acc = 0;
   swallowedFrame = 0; strikeFrame = 0;
   const st0 = performance.now(); for (let s = 0; s < steps; s++){ stepFlood(); stepWords(); } if (steps) stepMs = stepMs * 0.9 + (performance.now() - st0) / steps * 0.1;
-  // swallowed sparks feed it and light the gut; strikes become ripples on the shell
-  hunger = Math.max(0, hunger - swallowedFrame * 0.000004);
-  const n1 = Math.max(1, nActive);
-  gulp += (Math.min(1, swallowedFrame / Math.max(dt, 1e-3) / (n1 * 1.2)) - gulp) * Math.min(1, dt * 3);
-  sizzle += (Math.min(1, strikeFrame / Math.max(dt, 1e-3) / (n1 * 0.3)) - sizzle) * Math.min(1, dt * 4);
-  rateT += dt; rates.swallow = rates.swallow * 0.95 + swallowedFrame / Math.max(dt, 1e-3) * 0.05; rates.strike = rates.strike * 0.95 + strikeFrame / Math.max(dt, 1e-3) * 0.05;
   if (strikeBest > 0 && T - lastStrikePoke > 0.4 && strikeE > 25){ poke(dirFromScreen(sbx, sby), Math.min(0.38, 0.1 + strikeE * 0.004), true); lastStrikePoke = T; strikeE = 0; strikeBest = 0; }
   strikeE *= 0.97;
-  // rivalry: hoarding sparks at your fingertip while it inhales makes it ROBBED
-  if (finger.down && cw.mode === 1 && stolenFrame / n1 > 0.06) stealT += dt; else stealT = Math.max(0, stealT - dt * 0.5);
-  if (stealT > 1.0) robbed = 3;
-  if (!finger.down) robbed = Math.max(0, robbed - dt);
-  fedAmt += (fedAmtT - fedAmt) * Math.min(1, dt * 1.2); fedAmtT = Math.max(fed ? 0.28 : 0, fedAmtT - dt * 0.006);
+  feel(dt, Math.max(1, nActive), finger.down, 0.000004);
   tickWords(dt); tickFlash(dt);
 
   // resolution governors: raymarch scale first, then the spark budget
@@ -1145,7 +1170,7 @@ function frame(now){
   const pk = new Float32Array(32), am = new Float32Array(8);
   pokes.forEach((p, i) => { pk.set([...p.d, p.t0], i * 4); am[i] = p.amp; });
   gl.uniform4fv(U.uPoke, pk); gl.uniform1fv(U.uAmp, am);
-  gl.uniform3fv(U.uLight, light); gl.uniform3fv(U.uEye, norm([EYE[0] + look[0] * 0.28, EYE[1] + look[1] * 0.2, EYE[2]])); gl.uniform1f(U.uLid, lid); gl.uniform2f(U.uLook, look[0], look[1]);
+  gl.uniform3fv(U.uLight, light); gl.uniform3fv(U.uEye, eyeDir()); gl.uniform1f(U.uLid, lid); gl.uniform2f(U.uLook, look[0], look[1]);
   gl.uniform1f(U.uEyeSize, eyeSize); gl.uniform1f(U.uZoom, zoom); gl.uniform1f(U.uRoll, roll); gl.uniform1f(U.uFly, fly); gl.uniform1f(U.uHue, hue); gl.uniform1f(U.uExcite, Math.min(1, excite));
   gl.uniform1f(U.uFoil, K.foil); gl.uniform1f(U.uWaveSpeed, K.waveSpeed); gl.uniform1f(U.uGlyph, K.glyph * (1 + body.hold)); gl.uniform1f(U.uSpiral, K.spiral); gl.uniform1f(U.uIdle, K.wobble);
   gl.uniform3fv(U.uColA, lin(S.A)); gl.uniform3fv(U.uColB, lin(S.B)); gl.uniform3fv(U.uColC, lin(S.C)); gl.uniform3fv(U.uBg0, lin(S.bg0)); gl.uniform3fv(U.uBg1, lin(S.bg1));
@@ -1186,6 +1211,623 @@ function sliderRows(list, obj, host, onSet){
 sliderRows(SLIDERS, K, 'sliders');
 sliderRows(FSLIDERS, FK, 'fsliders', (k) => { if (k === 'front') for (let i = 0; i < MAXN; i++) SLAY[i] = rnd() < FK.front ? 1 : 0; });
 
+// ═══════════════════════════════════════════════════════════════
+// 🥽 THE HEADSET: the same oracle, standing in the room
+// gooae-xr.js opens the session, moves the world with the hands and calls roomStep() once a frame and roomDraw() once an eye.
+// The page paints its egg by marching a ray for every pixel, and its flood as a flat film: neither can be walked round. So in here
+//   · the egg is a real skin whose rings lie along the almond (the lids are folds, the eye is a hollow), with the page's own foil, letters and vault on it
+//   · the flood is the page's own law once more, on spheres round the egg: lattice, breath, finger wells, splashes, all of it, for a few thousand sparks
+//   · the words and the tickets are things in the air: they can be caught, read and given back to it
+// Moods, breath, hunger, tempers and prophecies are the page's own state: whoever leaves finds the oracle as they left it.
+// Lengths are egg radii (15 cm at home), the egg stands on its own origin and looks along +z.
+// ═══════════════════════════════════════════════════════════════
+const TAU = Math.PI * 2, HOME_S = 0.15, STREAK = 4;
+const SPARKS = [2200, 4200, 6400], STREAKS = [1000, 1800, 2500];      // by level: how many fly, and how many of them draw a streak behind them. The others are dots
+const NSP = SPARKS[2], NST = STREAKS[2], PXU = 1 / 211;              // the page's flood counts in pixels, and there an egg radius is 211 of them
+const CARD_W = 0.15, CARD_H = 0.225, WORDS = 6, FACE = 0.43;         // metres. FACE: no spark comes nearer to the eyes than that
+
+const EGG_TOP = `#version 300 es
+precision highp float; precision highp int; precision highp samplerCube;
+#define TAU 6.2831853
+uniform float uTime; uniform vec4 uL; uniform vec3 uE, uEx, uEy, uC; uniform mat3 uBody;
+// how far a direction is from the rim of the almond, below 0 inside. The two lids open each for itself, and both can bend into a smile
+float eyeDist(vec3 q){
+  vec2 a = vec2(dot(q, uEx), dot(q, uEy)); vec2 e = vec2(a.x, a.y - uL.z * (0.2 - a.x * a.x)) / uL.w; bool up = e.y > 0.0; float l = up ? uL.x : uL.y; e.y /= l;
+  vec2 w = e - vec2(0.0, up ? -0.3 : 0.3); float r = max(length(w), 1e-3), d = (r - 0.57) * uL.w * r / length(vec2(w.x, w.y / l));
+  return mix(max(d, abs(a.x) - 0.483 * uL.w), 1.0, smoothstep(0.35, 0.10, dot(q, uE)));
+}
+`;
+const EGG_VS = EGG_TOP + `
+layout(location=0) in vec3 aP;      // angle round the eye, how far along the way of its ring, inside the almond (0) or outside (1)
+uniform mat4 uVP; uniform vec3 uSquash; uniform vec2 uJig; uniform vec4 uPoke[8]; uniform vec2 uEnv[8]; uniform vec4 uTip[2]; uniform float uIdle;
+out vec3 vQ, vN, vW; out float vT;
+vec3 surf(vec3 q){
+  float sy = mix(0.95, 0.74, smoothstep(-0.4, 0.4, q.y)), r = 1.0 / (length(vec3(q.x, q.y * sy, q.z)) + 0.04 * q.y), h = 0.0;
+  for (int i = 0; i < 8; i++){ if (uEnv[i].x < 0.004) continue; float x = acos(clamp(dot(q, uPoke[i].xyz), -1.0, 1.0)) - uPoke[i].w; h += uEnv[i].x * exp(-x * x / 0.040); }
+  h = 0.085 * h / (1.0 + 0.6 * h) + uIdle * (0.014 * sin(uTime * 1.6 + q.y * 2.0) + 0.013 * sin(3.1 * q.x + uTime * 1.3) * sin(2.3 * q.y - uTime * 0.9) * sin(2.7 * q.z + uTime));
+  for (int i = 0; i < 2; i++) if (uTip[i].w > 0.002){ float d = 1.0 - dot(q, uTip[i].xyz); h += uTip[i].w * (0.28 * exp(-(d - 0.075) * (d - 0.075) / 0.0022) - exp(-d / 0.030)); }      // a finger sinks in, and round it the goo stands up
+  float d = eyeDist(q), x = (d - 0.060) / 0.052, shut = 1.0 - min(1.0, 0.5 * (uL.x + uL.y)); vec2 a = vec2(dot(q, uEx), dot(q, uEy)), o = a / (vec2(0.485, 0.27 * (a.y > 0.0 ? uL.x : uL.y)) * uL.w); float f = smoothstep(0.0, 0.4, dot(q, uE));
+  h += f * (d > 0.0 ? 0.080 * exp(-x * x) * mix(1.0, smoothstep(1.12, 0.62, abs(o.x)), shut) - 0.030 * exp(-d * d / 0.0005) : -0.030 - 0.022 * smoothstep(0.0, -0.03, d) + 0.085 * max(0.0, 1.0 - dot(o, o))) + f * shut * 0.075 * exp(-dot(a * vec2(1.0, 1.5), a) / 0.16);
+  vec3 p = q * (r + h) * uSquash; p.xz += uJig * (p.y + 1.1) * 0.5; return p;
+}
+void main(){
+  float c = cos(aP.x), s = sin(aP.x), r = -0.3 * abs(s) + sqrt(0.09 * s * s + 0.2349); vec2 b = vec2(r * c, r * s * (s > 0.0 ? uL.x : uL.y)) * uL.w; b.y += uL.z * (0.2 - b.x * b.x); vec3 q;
+  if (aP.z < 0.5){ vec2 a = b * aP.y; a.y = mix(uL.z * 0.2, b.y, aP.y); q = uEx * a.x + uEy * a.y + uE * sqrt(max(0.0, 1.0 - dot(a, a))); }
+  else { float rb = asin(min(0.95, length(b))), th = mix(rb, 3.14159265, aP.y); vec2 d = mix(normalize(b + 1e-5), vec2(c, s), smoothstep(0.0, 0.35, aP.y)); d /= max(length(d), 1e-3); q = uE * cos(th) + (uEx * d.x + uEy * d.y) * sin(th); }
+  q = normalize(q); vec3 t1 = normalize(cross(abs(q.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0), q)), t2 = cross(q, t1), p = surf(q), n = cross(surf(normalize(q + t1 * 0.016)) - p, surf(normalize(q + t2 * 0.016)) - p);
+  vT = 0.0; for (int i = 0; i < 8; i++){ if (uEnv[i].y < 0.004) continue; float x = acos(clamp(dot(q, uPoke[i].xyz), -1.0, 1.0)) - uPoke[i].w; vT += uEnv[i].y * smoothstep(-1.2, -0.06, x) * (1.0 - smoothstep(-0.06, 0.1, x)); }
+  vQ = q; vN = uBody * n; vW = uC + uBody * p; gl_Position = uVP * vec4(vW, 1.0);
+}`;
+const EGG_FS = EGG_TOP + `
+in vec3 vQ, vN, vW; in float vT; out vec4 o;
+uniform vec3 uEye, uLight, uColA, uColB, uColC; uniform vec2 uLook; uniform float uZoom, uRoll, uFly, uHue, uExcite, uFoil, uGlyph, uSpiral, uIdle, uGlyphN, uTicketOn, uSizzle, uGulp, uGutT, uInhale, uDeep, uRich;
+uniform sampler2D uAtlas, uTicket; uniform samplerCube uStudio;
+mat2 rot(float a){ float c = cos(a), s = sin(a); return mat2(c, s, -s, c); }
+vec3 hueRot(vec3 c, float a){ const vec3 k = vec3(0.57735); float ca = cos(a); return c * ca + cross(k, c) * sin(a) + k * dot(k, c) * (1.0 - ca); }
+float hash21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+vec3 studio(vec3 r, float l){ vec3 e = textureLod(uStudio, r, l).rgb; return e * e * 4.0; }
+// The page's mirror vault with fewer mirrors. uDeep need not be whole: the last mirrors come and go little by little, and behind them the corridor goes on in one go: a far wall, its frames and its corners, worked out instead of mirrored
+vec3 gut(vec3 p, vec3 d, float px){
+  const float h = 0.4, W0 = 0.006; vec3 acc = vec3(0.0); float att = 1.0, travel = 0.0, rest = 1.0;
+  for (int b = 0; b < 8; b++){
+    float here = uDeep - float(b); if (here <= 0.0) break; here = min(here, 1.0); rest = att;
+    vec3 sd = vec3(d.x >= 0.0 ? 1.0 : -1.0, d.y >= 0.0 ? 1.0 : -1.0, d.z >= 0.0 ? 1.0 : -1.0), tt = (sd * h - p) / max(abs(d), vec3(1e-5)) * sd;
+    float T = max(min(tt.x, min(tt.y, tt.z)), 0.0); int ax = (tt.x <= tt.y && tt.x <= tt.z) ? 0 : (tt.y <= tt.z ? 1 : 2);
+    vec3 col = mix(uColA, uColB, (b % 2 == 1) ? 0.75 : 0.0); float g = 0.0;
+    for (int a = 0; a < 3; a++){
+      vec2 q0, dq; float pa, da; if (a == 0){ q0 = p.yz; dq = d.yz; pa = p.x; da = d.x; } else if (a == 1){ q0 = p.xz; dq = d.xz; pa = p.y; da = d.y; } else { q0 = p.xy; dq = d.xy; pa = p.z; da = d.z; }
+      float den = 1.0 / max(dot(dq, dq), 1e-6);
+      for (int m = 0; m < 4; m++){
+        vec2 c = vec2((m % 2 == 0) ? h : -h, (m < 2) ? h : -h); float t = clamp(dot(c - q0, dq) * den, 0.0, T); vec2 df = q0 + dq * t - c; float d2 = dot(df, df), w = W0 + (travel + t) * px;
+        float wave = 0.5 + 0.5 * sin((pa + da * t) * 3.0 - uGutT * 2.6 + c.x * 5.1 + c.y * 8.3 + float(a) * 2.0), w3 = wave * wave * wave; w3 *= w3;       // the page's sixth to twelfth power, without its logarithm
+        g += (0.55 + (2.6 + 5.0 * uGulp) * mix(w3 * w3, w3, uGulp)) * (exp(-d2 / (w * w)) * (W0 / w) + 0.0000245 / (d2 + 0.0007));
+      }
+    }
+    acc += col * g * att * here;
+    if (ax == 2 && uTicketOn > 0.001){ vec2 tuv = (p.xy + d.xy * T) / (h * vec2(1.0, 1.5) * 0.7) * 0.5 + 0.5; if (abs(tuv.x - 0.5) < 0.5 && abs(tuv.y - 0.5) < 0.5){ vec4 tx = textureLod(uTicket, vec2(tuv.x, 1.0 - tuv.y), 0.0); acc += tx.rgb * tx.a * (1.0 - smoothstep(0.62, 0.86, dot(tx.rgb, vec3(0.3333)))) * att * here * uTicketOn * 0.8; } }
+    p += d * T; travel += T; float tw = ax == 2 ? uSpiral * 0.07 : 0.0;
+    if (ax == 0) d.x = -d.x; else if (ax == 1) d.y = -d.y; else { d.z = -d.z; mat2 r = rot(tw); p.xy = r * p.xy; d.xy = r * d.xy; }
+    p = clamp(p, vec3(-h * 0.9999), vec3(h * 0.9999)); att *= ax == 2 ? 0.86 : 0.42; rest = mix(rest, att, here); if (att < 0.015) break;
+  }
+  vec2 st = (sign(d.xy + 1e-6) * h - p.xy) / max(abs(d.xy), vec2(1e-4)) * sign(d.xy + 1e-6); float ts = min(st.x, st.y), dz = max(abs(d.z), 1e-3), z = (ts * dz - (h - p.z * sign(d.z))) / (2.0 * h), k = max(z, 0.0), wide = 0.030 + (0.6 + 1.6 * k) * px, fr = z - floor(z + 0.5), side = st.x < st.y ? p.y + d.y * ts : p.x + d.x * ts;
+  float cr = h - abs(side), go = 0.5 + 0.5 * sin(k * 1.9 - uGutT * 2.6), far = exp(-0.15 * k) * step(-0.5, z) * (0.030 / wide) * (exp(-fr * fr / (wide * wide)) + 0.6 * exp(-cr * cr / (wide * wide * 0.16))) * (0.35 + (0.9 + 2.0 * uGulp) * go * go) + 0.05 * exp(-0.3 * k);
+  return (acc + mix(uColA, uColB, 0.5 + 0.4 * sin(k * 3.14159)) * rest * far) * 2.4;
+}
+void main(){
+  vec3 qn = normalize(vQ), n = normalize(vN), V = normalize(uEye - vW), L = normalize(uLight - vW), H = normalize(L + V), R = reflect(-V, n);
+  float px = max(length(fwidth(vQ)), 1e-4), NdV = clamp(dot(n, V), 0.0, 1.0), f = 1.0 - NdV, NdL = max(dot(n, L), 0.0), NdH = max(dot(n, H), 0.0);
+  float eyeD = eyeDist(qn), onFront = smoothstep(0.12, 0.36, dot(qn, uE)), eyeM = smoothstep(0.75 * px, -0.75 * px, eyeD) * onFront;
+
+  // ---- holo-foil skin: the page's thin film and grating, thickness stirred by the ripples
+  float thick = 330.0 + 260.0 * (0.5 + 0.5 * sin(qn.x * 5.0 + uTime * 0.3) * sin(qn.y * 6.0 - uTime * 0.2)) + 560.0 * vT;
+  if (uSizzle > 0.02){ vec2 sc = floor(qn.xy * 38.0 + qn.z * 17.0); thick += 95.0 * uSizzle * (0.5 + 0.5 * sin(hash21(sc) * 40.0 + uTime * 5.0)); }
+  float cosT = sqrt(max(1.0 - (1.0 - NdV * NdV) / 2.1025, 0.0)); vec3 gd = normalize(cross(n, uBody[1]) + vec3(1e-4));
+  float opd = 2.9 * thick * cosT + uFoil * 650.0 * dot(V + L, gd); vec3 cs = 0.5 + 0.5 * cos(TAU * opd / vec3(650.0, 532.0, 450.0)), film = cs * mix(vec3(1.0), sqrt(cs), 0.8); film = max(vec3(0.0), mix(vec3(dot(film, vec3(0.3, 0.5, 0.2))), film, 1.35));
+  vec3 deep = uColA * uColA, env = studio(R, 0.7);
+  vec3 skin = uColA * (0.05 + 0.3 * f * f) + uColA * 0.18 * NdL + film * (0.10 + 0.34 * max(R.y, 0.0) + pow(NdH, 16.0)) * uFoil + film * f * f * f * f * 0.9 + uColB * 0.1 * smoothstep(-0.2, 0.6, -dot(n, L));
+  skin = mix(skin, skin * (0.45 + 0.9 * deep), 0.35);                                        // in a dark room the page's milk would look like paper: a little of the species' own colour in the depth
+  skin += env * (film * 0.9 + 0.10) * (0.20 + 0.9 * f * f * f) * (0.4 + 0.6 * uFoil) + vec3(1.0) * pow(NdH, 240.0) * 1.6;
+  if (uRich > 0.5){ vec3 w = qn * 70.0, i = floor(w); float k = fract(sin(dot(i, vec3(12.99, 78.23, 37.72))) * 43758.5), tw = 0.5 + 0.5 * sin(k * 91.0 + dot(V, vec3(23.0, 31.0, -27.0)) + uTime * 0.6); tw *= tw; tw *= tw; tw *= tw; skin += (film + 0.35) * 1.5 * step(0.66, k) * tw * smoothstep(0.5, 0.14, length(fract(w) - 0.5)) * smoothstep(0.020, 0.006, px) * (0.3 + 0.7 * NdL) * uFoil; }      // glitter in the foil, for those who come close
+
+  // ---- letters where a ring has just passed. Every row has as many as it has room for, so none are squeezed at the crown
+  float drift = smoothstep(0.62, 0.95, (sin(qn.x * 3.0 + uTime * 0.4) * sin(qn.y * 2.5 - uTime * 0.31) * sin(qn.z * 3.2 + uTime * 0.5)) * 0.5 + 0.5);
+  float gm = clamp((vT * 1.7 + drift * 0.55 * uIdle) * uGlyph, 0.0, 1.0) * smoothstep(0.030, 0.110, eyeD), gA = 0.0;
+  if (gm > 0.004){
+    float la = acos(clamp(qn.y, -1.0, 1.0)) / 3.14159265 * 28.0, row = floor(la), cn = max(4.0, floor(60.0 * sin((row + 0.5) / 28.0 * 3.14159265))), lo = (atan(qn.x, qn.z) / TAU + 0.5) * cn + 0.37 * row; vec2 cell = vec2(mod(floor(lo), cn), row), ft = vec2(fract(lo), fract(la));
+    float hs = hash21(cell + floor(uTime * 2.0 + hash21(cell) * 5.0)), idx = floor(clamp(0.25 + dot(film, vec3(0.333)) * 0.6 + vT * 0.3 + (hs - 0.5) * 0.45, 0.0, 0.999) * uGlyphN);
+    gA = textureLod(uAtlas, vec2((idx + 0.08 + ft.x * 0.84) / uGlyphN, 0.06 + ft.y * 0.88), log2(max(1.0, px * 440.0))).a;
+  }
+  vec3 c = mix(skin, skin * 0.18, gm * 0.75) + (film * 1.5 + uColC * 0.45) * gA * gm * 1.5;
+
+  // ---- the lids: a wet fold round the almond
+  float shut = 1.0 - min(1.0, 0.5 * (uL.x + uL.y)), rim = smoothstep(0.150, 0.045, eyeD) * onFront * mix(1.0, smoothstep(1.15, 0.75, abs(dot(qn, uEx)) / (0.485 * uL.w)), shut);
+  if (rim > 0.002){ vec3 b = mix(uColB, film, 0.45); vec3 W = b * (0.06 + 0.42 * smoothstep(-0.6, 0.7, dot(n, L) + 0.35 * f)) + deep * 0.10 + env * (film * 0.9 + 0.12) * (0.5 + 0.9 * f * f * f) + film * f * f * 0.8 + vec3(1.0) * pow(NdH, 90.0) * 0.5; W = max(vec3(0.0), mix(vec3(dot(W, vec3(0.3, 0.5, 0.2))), W, 1.35)); c = mix(c, W, rim * 0.85); }
+
+  if (eyeM > 0.002){
+    // ---- the eye is a window: every pixel sends its own ray down the vault, so the two eyes of the visitor see depth in there. The slope that grows from the middle is the page's wide lens
+    vec2 a = vec2(dot(qn, uEx), dot(qn, uEy)) / uL.w; vec3 r = -transpose(uBody) * V; vec2 sl = vec2(dot(r, uEx), dot(r, uEy)) / max(0.38, -dot(r, uE)); mat2 rl = rot(uRoll); vec2 lk = uLook * vec2(0.10, 0.06), e = a - lk;
+    vec3 dl = normalize(vec3(rl * (e * (1.75 / uZoom) + sl * 0.62), -1.0)), pl = vec3(clamp(rl * e * 0.62, -0.399, 0.399), 0.4 * (1.0 - 2.0 * fract(uFly)) * 0.999);
+    vec3 inside = uColA * 0.04 + gut(pl, dl, px * 0.55 / uZoom); inside = hueRot(inside, uHue) * (1.0 + 1.4 * uGulp); inside = max(vec3(0.0), mix(vec3(dot(inside, vec3(0.333))), inside, 1.9));
+    float ang = atan(e.y, e.x), iris = smoothstep(-0.09 - 0.04 * uExcite, -0.005, eyeD), stri = 0.5 + 0.5 * sin(ang * 26.0 + uTime * 2.2 + eyeD * 90.0 - uHue * 3.0);
+    vec3 irisCol = hueRot(film, uHue * 0.6) * (0.45 + 0.9 * stri) + uColB * 0.25 * stri * uExcite; vec2 ea = e / 0.48 + sl * 0.12; float core = exp(-dot(ea, ea) / (0.030 * uZoom * uZoom));
+    inside = inside * (1.0 - 0.70 * core) + hueRot(uColB, uHue) * core * 0.30 * (0.5 + 0.5 * sin(uTime * 1.7)) + mix(uColB, vec3(1.0), 0.5) * core * (0.35 * uInhale + 1.3 * uGulp);
+    vec3 E = inside * (1.0 - 0.4 * iris) + irisCol * iris * 0.8; E += studio(R, 0.0) * (0.10 + 0.8 * f * f * f) + vec3(1.0) * pow(NdH, 320.0) * 2.0; c = mix(c, E, eyeM);
+  }
+  c *= 1.0 - 0.75 * exp(-eyeD * eyeD / 0.00030) * onFront;                                     // the crease where they meet
+  o = vec4(pow(1.0 - exp(-max(c, vec3(0.0)) * 1.15), vec3(1.0 / 2.2)), 1.0);
+}`;
+
+// ---------- the flood: colours by the page's own six laws. Only the wheel of hue goes slower: it fills the room here
+const FLOOD_COL = `
+uniform vec3 uEye, uC, uW, uFedA, uFedB, uFedC; uniform float uM, uAhead, uHue, uLaw, uFedAmt, uSee; uniform vec4 uCalm;
+vec3 hsl(float h, float l){ vec3 k = mod(vec3(0.0, 8.0, 4.0) + h / 30.0, 12.0); float a = min(l, 1.0 - l); return l - a * max(min(min(k - 3.0, 9.0 - k), vec3(1.0)), vec3(-1.0)); }
+vec3 floodCol(float s, float seed){
+  int law = int(uLaw + 0.5); float h;
+  if (law == 0) h = uHue + s * 16.0; else if (law == 1) h = mod(300.0 + s * 30.0, 60.0) + 300.0; else if (law == 2) h = mod(s * 9.0 + seed * 30.0, 62.0) + 330.0; else if (law == 3) h = mod(180.0 + s * 20.0, 100.0) + 160.0; else if (law == 4) h = uHue * 1.5 + s * 40.0 + seed * 90.0; else h = 18.0 + 26.0 * seed;
+  float L = clamp(0.47 + 0.035 * s, 0.0, 0.74); vec3 c = hsl(mod(h, 360.0), L), fc = s < 1.6 ? uFedA : (s < 3.2 ? uFedB : uFedC); return mix(c, fc * (0.35 + 0.9 * L), uFedAmt);
+}
+/** What a spark may show from here: nothing close to the face, little before the egg's own face, little where somebody reads */
+float floodSee(vec3 p){
+  float dist = length(uEye - uC - p) * uM, a = smoothstep(${(FACE - 0.08).toFixed(2)}, ${(FACE + 0.06).toFixed(2)}, dist); vec3 e = uEye - uC, d = normalize(p - e); float t = -dot(e, d), k = smoothstep(1.2, 0.85, length(e + d * t)) * step(length(p - e), t);
+  a *= mix(1.0, 0.20, k * smoothstep(0.25, 0.8, length(p - uW))); a *= mix(0.30, 1.0, smoothstep(0.15, 0.95, length(p - uW))); return a * mix(1.0, smoothstep(0.6, 1.1, length(p - uCalm.xyz) / max(uCalm.w, 1e-3)), step(0.001, uCalm.w)) * uSee;
+}
+`;
+const STREAK_VS = `#version 300 es
+precision highp float;
+layout(location=0) in vec2 aP; layout(location=1) in vec4 s0; layout(location=2) in vec4 aV; layout(location=3) in vec4 s1; layout(location=4) in vec4 s2; layout(location=5) in vec4 s3;
+uniform mat4 uVP; uniform vec4 uAges; uniform float uWide, uPx; out vec4 vC; out float vX;
+` + FLOOD_COL + `
+void main(){
+  // where it is, and where it was at three looks back: the page's fading film, as a ribbon. A spark younger than a look had no place then
+  float age = s0.w; vec3 p0 = s0.xyz + aV.xyz * uAhead, p1 = age > uAges.x ? s1.xyz : s0.xyz, p2 = age > uAges.y ? s2.xyz : p1, p3 = age > uAges.z ? mix(s3.xyz, p2, uAges.w) : p2;
+  int i = int(aP.x + 0.5); vec3 p = i == 0 ? p0 : i == 1 ? p1 : i == 2 ? p2 : p3, t = i == 0 ? p0 - p1 : i == 1 ? p0 - p2 : i == 2 ? p1 - p3 : p2 - p3; if (dot(t, t) < 1e-9) t = aV.xyz + vec3(0.0, 1e-4, 0.0);
+  vec3 w = uC + p, v = uEye - w; float dist = length(v) * uM; vec3 sd = cross(t, v); sd /= max(length(sd), 1e-6);
+  float s = length(aV.xyz) * ${(1.27 / PXU).toFixed(1)}, k = aP.x / 3.0, wd = uWide * (0.55 + 0.95 * aV.w * aV.w) * (1.0 - 0.72 * k), mn = 0.75 * dist / (uPx * uM), th = min(1.0, wd / mn); wd = max(wd, mn);
+  float a = smoothstep(1.0, 12.0, age) * (1.0 - k) * (1.0 - 0.45 * k) * th * floodSee(p) * clamp(0.62 + 0.07 * s, 0.0, 0.95);
+  vC = vec4(floodCol(s, aV.w), a); vX = aP.y; gl_Position = age < 1.0 ? vec4(2.0, 2.0, 2.0, 1.0) : uVP * vec4(w + sd * aP.y * wd, 1.0);
+}`;
+const STREAK_FS = `#version 300 es
+precision mediump float; in vec4 vC; in float vX; out vec4 o;
+void main(){ float x = vX * vX, a = vC.a * (1.0 - x); o = vec4((vC.rgb + 0.22 * (1.0 - x) * (1.0 - x) * vC.a) * a, a * 0.9); }`;
+const DOT_VS = `#version 300 es
+precision highp float;
+layout(location=0) in vec4 s0; layout(location=1) in vec4 aV; uniform mat4 uVP; uniform float uWide, uPx; out vec4 vC;
+` + FLOOD_COL + `
+void main(){
+  vec3 p = s0.xyz + aV.xyz * uAhead; float s = length(aV.xyz) * ${(1.27 / PXU).toFixed(1)}, a = step(0.0, s0.w) * smoothstep(0.0, 14.0, s0.w) * floodSee(p) * 0.9;
+  gl_Position = a < 0.004 ? vec4(2.0, 2.0, 2.0, 1.0) : uVP * vec4(uC + p, 1.0); float z = 2.6 * uWide * (0.6 + 0.8 * aV.w) * uPx * uM / max(gl_Position.w, 0.05); gl_PointSize = clamp(z, 1.6, 24.0); vC = vec4(floodCol(s, aV.w), a * min(1.0, z / 1.6));
+}`;
+const DOT_FS = `#version 300 es
+precision mediump float; in vec4 vC; out vec4 o;
+void main(){ vec2 d = gl_PointCoord * 2.0 - 1.0; float r = dot(d, d); if (r > 1.0) discard; float a = vC.a * (1.0 - r * r); o = vec4((vC.rgb + 0.25 * (1.0 - r)) * a, a * 0.9); }`;
+
+const WORD_VS = `#version 300 es
+precision highp float; layout(location=0) in vec2 aP; layout(location=1) in vec4 aC; layout(location=2) in vec4 aS;      // middle and alpha; half width, half height, line of the sheet, how much of the line is used
+uniform mat4 uVP; uniform vec3 uEye, uC; out vec2 vU; out float vA;
+void main(){ vec3 c = uC + aC.xyz, z = normalize(uEye - c), x = normalize(cross(vec3(0.0, 1.0, 0.0), z)), y = cross(z, x); vU = vec2(0.5 + aP.x * aS.w * 0.5, (aS.z + 0.5 - aP.y * 0.5) / ${WORDS}.0); vA = aC.w; gl_Position = uVP * vec4(c + x * aP.x * aS.x + y * aP.y * aS.y, 1.0); }`;
+const WORD_FS = `#version 300 es
+precision mediump float; in vec2 vU; in float vA; uniform sampler2D uMap; uniform vec3 uGlow; out vec4 o;
+void main(){ vec4 t = texture(uMap, vU); o = vec4((vec3(1.0, 0.95, 1.0) * t.r + uGlow * t.g * 0.8) * vA, clamp(t.r * 0.9 + t.g * 0.35, 0.0, 1.0) * vA); }`;
+const PAPER_VS = `#version 300 es
+precision highp float; layout(location=0) in vec2 aP; uniform mat4 uVP; uniform vec3 uAt, uX, uY, uZ; uniform float uBend; out vec2 vU; out vec3 vW, vN;
+void main(){ float b = uBend * length(uX); vec3 w = uAt + uX * aP.x + uY * aP.y + uZ * b * (4.0 * aP.x * aP.x - 0.5); vW = w; vN = normalize(uZ - normalize(uX) * uBend * 8.0 * aP.x); vU = vec2(aP.x + 0.5, 0.5 - aP.y); gl_Position = uVP * vec4(w, 1.0); }`;
+const PAPER_FS = `#version 300 es
+precision highp float; in vec2 vU; in vec3 vW, vN; uniform sampler2D uMap; uniform vec3 uEye, uLight; uniform float uHot; out vec4 o;
+void main(){ vec4 t = texture(uMap, vU); if (t.a < 0.4) discard; vec3 n = normalize(vN), v = normalize(uEye - vW), l = normalize(uLight - vW); float h = max(dot(n, normalize(v + l)), 0.0);
+  vec3 film = 0.5 + 0.5 * cos(6.2831853 * (vec3(0.0, 0.36, 0.62) + dot(v + l, vec3(1.3, 0.9, 0.2)) + vU.y * 0.7)), c = t.rgb * (0.74 + 0.16 * max(dot(n, l), 0.0)); c = mix(c, c * (0.72 + 0.55 * film), 0.42) + film * pow(h, 14.0) * 0.16;
+  vec2 e = min(vU, 1.0 - vU) * vec2(1.0, 1.5); c += vec3(1.0, 0.25, 0.75) * uHot * smoothstep(0.06, 0.0, min(e.x, e.y)) * 0.8; o = vec4(min(c, 1.0), 1.0); }`;
+const TANK_VS = `#version 300 es
+layout(location=0) in vec2 aP; out vec2 vU; void main(){ vU = aP * 0.5 + 0.5; gl_Position = vec4(aP, 1.0, 1.0); }`;
+// The tank round it all: the page's backdrop, its floor with the glow under the egg, and far away the same weather as one slow lattice
+const TANK_FS = `#version 300 es
+precision highp float; in vec2 vU; out vec4 o;
+uniform vec4 uTan; uniform vec3 uEye, uR, uU, uF, uC, uColA, uColB, uBg0, uBg1; uniform float uTime, uFloor, uM, uBreath, uRich;
+float hash21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+void main(){
+  vec3 rd = normalize(uF + uR * mix(uTan.x, uTan.y, vU.x) + uU * mix(uTan.z, uTan.w, vU.y)), col = mix(uBg1, uBg0, smoothstep(-0.3, 0.8, rd.y));
+  if (uRich > 0.5){      // far off the same flood goes on: hairs that lie along the lattice, and bright seams where it parts
+    vec3 q = rd * 2.4 + 0.3 * sin(rd.yzx * 3.0 + uTime * 0.02); float th = 3.14159 * (sin(q.x * 1.7 + q.z * 1.4 + uTime * 0.02) + cos(q.y * 2.1 - uTime * 0.016)), w = q.x + q.z * 0.8; vec2 d = vec2(cos(th), sin(th));
+    float l = dot(vec2(w, q.y), vec2(-d.y, d.x)) * 21.0, along = dot(vec2(w, q.y), d) * 5.0 + 3.0 * sin(floor(l) * 12.9), hair = 1.0 - abs(fract(l) * 2.0 - 1.0), aw = fwidth(l); hair = mix(hair * hair * hair, 0.25, smoothstep(0.25, 0.8, aw)) * (0.5 + 0.5 * sin(along + uTime * 0.5));
+    float seam = 1.0 - abs(sin(th * 0.5 + 0.4)); seam *= seam; seam *= seam * seam; vec3 hue = mix(mix(uColA, vec3(0.42, 0.02, 0.9), 0.6), mix(uColB, vec3(0.95, 0.02, 0.5), 0.4), 0.5 + 0.5 * sin(th * 1.3 + q.z));
+    col += hue * (hair * (0.035 + 0.12 * seam) + 0.05 * seam) * smoothstep(-0.8, 0.1, rd.y);
+  }
+  if (rd.y < -0.004){
+    float t = (uFloor - uEye.y) / rd.y; vec3 fp = uEye + rd * t; vec2 g = (fp.xz - uC.xz) * uM; float r2 = dot(g, g), r = sqrt(r2), th = 6.2831853 * (sin(g.x * 2.3 + uTime * 0.05) + cos(g.y * 2.3 - uTime * 0.04)), web = 0.5 + 0.5 * cos(th + r * 6.0 - uTime * 0.8); web *= web; web *= web;
+    vec3 fl = uBg1 * 1.2 * (1.0 - 0.7 * exp(-r2 * 5.0)) + mix(uColA, vec3(0.45, 0.02, 0.8), 0.6) * (0.20 + 0.10 * uBreath) * exp(-r2 * 1.5) + mix(uColB, vec3(0.6, 0.02, 0.9), 0.5) * 0.16 * web * exp(-r2 * 0.8) + uColB * 0.05 * exp(-r2 * 0.3);
+    col = mix(col, fl, smoothstep(0.004, 0.15, -rd.y) * exp(-t * uM * 0.05));
+  }
+  col = pow(1.0 - exp(-max(col, vec3(0.0)) * 1.15), vec3(1.0 / 2.2)); o = vec4(col + (hash21(gl_FragCoord.xy) - 0.5) / 255.0, 1.0);      // a grain of noise: this dark, a headset shows steps
+}`;
+
+// ---------- what the graphics chip keeps for the room, made at the first visit ----------
+let RG = null, atlasSheet = null;
+/** Rings along the almond, close together where the lids fold, wider behind. */
+function eggShell(A, I, O){
+  const p = [], ix = [], rows = []; for (let i = 0; i <= I; i++) rows.push([Math.max(0.002, 1 - Math.pow(1 - i / I, 1.6)), 0]); for (let i = 0; i <= O; i++) rows.push([Math.min(0.9995, 0.55 * Math.pow(i / O, 1.9) + 0.45 * Math.pow(i / O, 1.15) * (0.25 + 0.75 * i / O)), 1]);
+  for (const r of rows) for (let a = 0; a < A; a++) p.push(a / A * TAU, r[0], r[1]);
+  for (let i = 0; i < rows.length - 1; i++) for (let a = 0; a < A; a++){ const b = (a + 1) % A, x = i * A, y = x + A; ix.push(x + a, y + a, y + b, x + a, y + b, x + b); }
+  return [new Float32Array(p), new Uint16Array(ix)];
+}
+/** The lamps the foil mirrors: a skylight, three tall windows, a magenta floor and coloured tubes. Small, soft and painted here, so nothing is loaded. */
+function studioCube(){
+  const n = 48, t = gl.createTexture(), sm = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); }; gl.bindTexture(gl.TEXTURE_CUBE_MAP, t);
+  const dirs = [(s, v) => [1, -v, -s], (s, v) => [-1, -v, s], (s, v) => [s, 1, v], (s, v) => [s, -1, -v], (s, v) => [s, -v, 1], (s, v) => [-s, -v, -1]], data = new Uint8Array(n * n * 4), c = [0, 0, 0];
+  const windows = [[0.25, 0.20, 0.16, 0.78, 1.7, 1, 0.86, 0.96], [1.62, 0.17, 0.02, 0.95, 1.6, 0.80, 0.95, 1], [-1.45, 0.34, 0.30, 0.64, 1.4, 1, 0.84, 0.92], [3.0, 0.19, 0.20, 0.90, 1.3, 1, 0.80, 0.78]], tubes = [[-1.0, 0.42, 0.62, 0.02, 0.42], [0.85, 0.34, 0.66, 0.24, 0.17], [2.3, 0.44, 0, 0.52, 0.70], [-2.5, 0.36, 0.30, 0.03, 0.80]];
+  dirs.forEach((dir, face) => {
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++){
+      let [x, y, z] = dir((i + 0.5) / n * 2 - 1, (j + 0.5) / n * 2 - 1); const l = Math.hypot(x, y, z); x /= l; y /= l; z /= l; const up = y * 0.5 + 0.5, az = Math.atan2(x, z), el = Math.asin(y);
+      c[0] = 0.030 + 0.075 * up; c[1] = 0.006 + 0.014 * up; c[2] = 0.060 + 0.13 * up; const put = (k, r, g, b) => { c[0] += k * r; c[1] += k * g; c[2] += k * b; };
+      if (y > 0.05){ const a = x / y + 0.42, b = z / y - 0.10; put(sm(0.36, 0.32, Math.abs(a)) * sm(0.24, 0.205, Math.abs(b)) * sm(0.012, 0.035, Math.abs(a - 0.07)) * 2.2, 1, 0.9, 0.97); put(Math.exp(-((x + 0.1) ** 2 + (z - 0.1) ** 2) * 5) * 0.16, 0.8, 0.15, 1); }
+      for (const [at, w, r, g, b] of tubes){ let d = Math.abs(az - at); d = Math.min(d, TAU - d); put(sm(w, 0, d) * sm(-0.6, -0.2, el) * sm(0.85, 0.45, el), r, g, b); }
+      for (const [at, w, e0, e1, k, r, g, b] of windows){ const v = (el - e0) / (e1 - e0); if (v < 0 || v > 1) continue; let d = az - at; d -= TAU * Math.round(d / TAU); const fat = Math.sin(v * Math.PI), ww = w * (0.22 + 0.78 * fat); put(k * fat * sm(ww, ww * 0.6, Math.abs(d)), r, g, b); }
+      put(Math.exp(-((y + 0.30) ** 2) * 26) * 0.30, 1, 0.25, 0.45); if (y < -0.2) put(sm(0.75, 0.30, Math.hypot(x / -y, z / -y)) * 0.75, 1, 0.22, 0.75);
+      const o = (j * n + i) * 4; for (let m = 0; m < 3; m++) data[o + m] = Math.min(255, Math.sqrt(c[m] / 4) * 255); data[o + 3] = 255;
+    }
+    gl.texImage2D(gl.TEXTURE_CUBE_MAP_POSITIVE_X + face, 0, gl.RGBA8, n, n, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
+  });
+  gl.generateMipmap(gl.TEXTURE_CUBE_MAP); gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.bindTexture(gl.TEXTURE_CUBE_MAP, null); return t;
+}
+const crisp = (t, canvas) => { upload(t, canvas); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); if (RG.aniso) gl.texParameteri(gl.TEXTURE_2D, RG.aniso.TEXTURE_MAX_ANISOTROPY_EXT, 4); };
+function roomGear(){
+  if (RG) return RG;
+  const g = RG = {}, prog = (vs, fs) => { const p = program(vs, fs), u = {}; for (let i = 0, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i < n; i++){ const name = gl.getActiveUniform(p, i).name; u[name.replace('[0]', '')] = gl.getUniformLocation(p, name); } return { p, u }; };
+  const buffer = (data, how) => { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, data, how || gl.STATIC_DRAW); return b; };
+  const attr = (b, at, size, each, stride = 0, from = 0) => { gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.enableVertexAttribArray(at); gl.vertexAttribPointer(at, size, gl.FLOAT, false, stride, from); gl.vertexAttribDivisor(at, each); };
+  const shape = (v, size, ix) => { const vao = gl.createVertexArray(); gl.bindVertexArray(vao); attr(buffer(v), 0, size, 0); if (ix){ gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, ix, gl.STATIC_DRAW); } gl.bindVertexArray(null); return { vao, n: ix ? ix.length : v.length / size }; };
+  g.egg = prog(EGG_VS, EGG_FS); g.streak = prog(STREAK_VS, STREAK_FS); g.dot = prog(DOT_VS, DOT_FS); g.word = prog(WORD_VS, WORD_FS); g.paper = prog(PAPER_VS, PAPER_FS); g.tank = prog(TANK_VS, TANK_FS);
+  g.fine = shape(...((s) => [s[0], 3, s[1]])(eggShell(96, 7, 40))); g.rough = shape(...((s) => [s[0], 3, s[1]])(eggShell(60, 5, 27))); g.tri = shape(new Float32Array([-1, -1, 3, -1, -1, 3]), 2);
+  { const v = [], ix = []; for (let i = 0; i <= 8; i++){ v.push(i / 8 - 0.5, -0.5, i / 8 - 0.5, 0.5); if (i < 8){ const k = i * 2; ix.push(k, k + 2, k + 1, k + 1, k + 2, k + 3); } } g.sheet = shape(new Float32Array(v), 2, new Uint16Array(ix)); }
+  // the flood: where every spark is and how it goes, sent once a frame. The looks back stay on the chip: three buffers that take turns, and one way through them for every turn
+  g.now = buffer(NSP * 16, gl.DYNAMIC_DRAW); g.vel = buffer(NSP * 16, gl.DYNAMIC_DRAW); g.back = [0, 1, 2].map(() => buffer(NST * 16, gl.DYNAMIC_DRAW)); const strip = buffer(new Float32Array([0, -1, 0, 1, 1, -1, 1, 1, 2, -1, 2, 1, 3, -1, 3, 1]));
+  g.ways = [0, 1, 2].map((k) => { const vao = gl.createVertexArray(); gl.bindVertexArray(vao); attr(strip, 0, 2, 0); attr(g.now, 1, 4, 1); attr(g.vel, 2, 4, 1); for (let j = 0; j < 3; j++) attr(g.back[(k + 3 - j) % 3], 3 + j, 4, 1); return vao; });      // k: the newest look
+  g.dots = gl.createVertexArray(); gl.bindVertexArray(g.dots); attr(g.now, 0, 4, 0); attr(g.vel, 1, 4, 0);
+  g.wordA = new Float32Array(WORDS * 8); g.wordB = buffer(g.wordA.byteLength, gl.DYNAMIC_DRAW); g.wordV = gl.createVertexArray(); gl.bindVertexArray(g.wordV); attr(buffer(new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1])), 0, 2, 0); attr(g.wordB, 1, 4, 1, 32, 0); attr(g.wordB, 2, 4, 1, 32, 16); gl.bindVertexArray(null); g.wordN = 0;
+  g.aniso = gl.getExtension('EXT_texture_filter_anisotropic'); g.studio = studioCube(); g.atlas = makeTex(); g.words = makeTex(); crisp(g.words, mk(1024, 64 * WORDS)); g.wordC = mk(1024, 64);
+  g.poke = new Float32Array(32); g.env = new Float32Array(16); g.body = new Float32Array(9); g.tip = new Float32Array(8); g.cols = {};
+  return g;
+}
+const roomLetters = () => { if (RG && atlasSheet) crisp(RG.atlas, atlasSheet); };
+/** Backdrops that are nearly grey look like fog once they are all round: here they keep their light, the grey ones lean into violet and the others deepen in their own colour. */
+const wet = (c) => { const l = c[0] * 0.3 + c[1] * 0.5 + c[2] * 0.2, top = Math.max(c[0], c[1], c[2], 1e-4), own = Math.min(1, (top - Math.min(c[0], c[1], c[2])) / top * 0.9), v = [1.25 * l, 0.22 * l, 2.6 * l], k = 0.75 * (1 - own * own); return c.map((x, i) => Math.max(0, (l + (x - l) * 2.0) * (1 - k) + v[i] * k) * 0.8); };
+function roomCols(){
+  const all = RG.cols; if (all[species]) return all[species]; const S = SPECIES[species], lin = (h) => hexRGB(h).map((c) => (c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4)));
+  return (all[species] = { A: lin(S.A), B: lin(S.B), C: lin(S.C), bg0: wet(lin(S.bg0)), bg1: wet(lin(S.bg1)) });
+}
+
+// ---------- what it knows about the room ----------
+const clampN = (v, a, b) => (v < a ? a : v > b ? b : v), ssN = (a, b, x) => { const t = clampN((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }, easeN = (v, to, dt, tau) => to + (v - to) * Math.exp(-dt / tau), wrapN = (a) => a - TAU * Math.round(a / TAU);
+const put = (o, x, y, z) => { o[0] = x; o[1] = y; o[2] = z; return o; }, gap = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+const inEgg = (v, out) => put(out, BODY[0] * v[0] + BODY[3] * v[1] + BODY[6] * v[2], BODY[1] * v[0] + BODY[4] * v[1] + BODY[7] * v[2], BODY[2] * v[0] + BODY[5] * v[1] + BODY[8] * v[2]);      // a direction of the room, as the egg feels it
+const face = { yaw: 0, pitch: 0 };                    // how it stands in the room. On the page it stands straight
+const newWell = () => ({ x: 0, y: 0, z: 0, down: false, orb: 0 });
+const room = {
+  m: 1 / HOME_S, floor: -9, E: [0, 0, 3], P: [0, 0, 0], was: [0, 0, 0], W: [0, 0, 1], lit: [0, 0, 0], az: 0, late: 0, fresh: false, page: null, knobs: false,
+  hold: { left: null, right: null }, touch: { left: null, right: null }, aim: { kind: null, card: null, word: null, t: 0 }, wells: [newWell(), newWell()], tapT: -9, tapAt: [0, 0, 0], turning: false, cup: 0, cupOn: false, asked: 0, palm: null, pleased: 0, sinks: [0, 0], calm: [0, 0, 0, 0],
+  meant: { left: { t: -9, card: null, word: null, far: 0 }, right: { t: -9, card: null, word: null, far: 0 } }, said: '', saidT: -9, docked: true, hungM: 1 / HOME_S, mark: [0, 0], stirT: 0,
+  cards: [], words: [], nextWord: 0.6, n: 0, clock: 0, stamp: [-99, -99, -99], newest: 0, hue: 0, stolen: 0, lungs: 0, bend: 0, see: 0, frames: 0, ms: 0
+};
+const v1 = [0, 0, 0], v2 = [0, 0, 0], v3 = [0, 0, 0], v4 = [0, 0, 0];
+const SA = new Float32Array(NSP * 4), SB = new Float32Array(NSP * 4), SL = new Float32Array(NSP), SR = new Float32Array(NSP);
+const SINES = new Float32Array(4096 + 1024); for (let i = 0; i < SINES.length; i++) SINES[i] = Math.sin(i / 4096 * TAU);
+
+// ---------- the flood in three dimensions ----------
+/** How far the skin is from the middle in that direction, for a height y of -1..1 on the unit ball. */
+function skinAt(y){ const s = y > 0 ? 0.74 : 0.95; return (1 / (Math.sqrt(1 - y * y * (1 - s * s)) + 0.04 * y)) * (1 + body.sq * (1.55 * y * y - 0.55)); }
+function born(i, out){
+  const o = i * 4; SA[o + 3] = 0; SL[i] = F.lifeMin + rnd() * F.lifeRange;
+  if (out){      // the way out is the eye: a spray that opens like a flower round the line of sight, and not into anybody's face
+    const a = rnd() * TAU, W = room.W, h = Math.hypot(W[0], W[2]) || 1, x = Math.cos(a), y = Math.sin(a), sx = W[2] / h, sz = -W[0] / h, ux = W[1] * sz, uy = W[2] * sx - W[0] * sz, uz = -W[1] * sx, dx = sx * x + ux * y, dy = uy * y, dz = sz * x + uz * y, r = 0.10 + rnd() * 0.12, v = (5 + rnd() * 7) * PXU, f = 0.35 + rnd() * 0.4;
+    SA[o] = W[0] * 1.04 + dx * r; SA[o + 1] = W[1] * 1.04 + dy * r; SA[o + 2] = W[2] * 1.04 + dz * r; SB[o] = (W[0] * f + dx) * v; SB[o + 1] = (W[1] * f + dy) * v; SB[o + 2] = (W[2] * f + dz) * v; SL[i] += 40; return;
+  }
+  const y = rnd() * 1.9 - 0.95, a = rnd() * TAU, h = Math.sqrt(1 - y * y), r = SR[i]; SA[o] = Math.cos(a) * h * r; SA[o + 1] = y * r; SA[o + 2] = Math.sin(a) * h * r; SB[o] = SB[o + 1] = SB[o + 2] = 0;
+}
+/** One step of the page's flood, 60 to a second. The lattice gives every spark a direction on the ball round the egg; breath and fingers are wells in it; the skin is a wall. */
+function stepRoomFlood(n){
+  const S = SINES, M = 4095, Q = 4096 / TAU, k = F.k / PXU * Q, t = stepClock * (F.drift + 0.0012) * Q, push = F.push * PXU, dmp = F.damping, sp = Math.min(F.speed, 3.2), P = room.P;
+  const cOn = cw.mode !== 0, cIn = cw.mode === 1, cOut = cw.mode === 2, W = room.W, wx = W[0], wy = W[1], wz = W[2], cR = 4.6, cK = cw.K * PXU, oa = F.orbitAngle * Math.PI / 180, oc = Math.cos(oa) * 0.4 - 0.12, os = Math.sin(oa), eR2 = (0.2 * eyeSize) ** 2;
+  const E = room.E, hx = E[0] - P[0], hy = E[1] - P[1], hz = E[2] - P[2], HR = FACE * room.m, HR2 = HR * HR, fR = 2.1 * FK.finger, fR2 = fR * fR, fK = 2.0 * PXU, core2 = (fR * 0.3) ** 2, w0 = room.wells[0], w1 = room.wells[1];
+  let swallowed = 0, strikes = 0, stolen = 0;
+  for (let i = 0; i < n; i++){
+    const o = i * 4; if (SA[o + 3] < 0){ if (cOut ? rnd() < 0.045 : !cOut && rnd() < 0.006) born(i, cOut); continue; }       // these are in its lungs
+    let x = SA[o], y = SA[o + 1], z = SA[o + 2], vx = SB[o], vy = SB[o + 1], vz = SB[o + 2]; const hh = Math.sqrt(x * x + z * z) + 1e-4, r = Math.sqrt(hh * hh + y * y), nx = x / r, ny = y / r, nz = z / r, ex = z / hh, ez = -x / hh;
+    const th = ((S[(k * (x + 0.8 * z) + t) & M] + S[((k * (y + 0.3 * z) - 0.7 * t) & M) + 1024]) * 4096) & M, c = S[th + 1024], s = S[th]; let ux = ex * c + ny * ez * s, uy = (nz * ex - nx * ez) * s, uz = ez * c - ny * ex * s, best = 0;
+    if (cOn){
+      const dx = wx - x, dy = wy - y, dz = wz - z, d2 = dx * dx + dy * dy + dz * dz; if (cIn && d2 < eR2){ swallowed++; if (rnd() < 0.4) SA[o + 3] = -1; else born(i, false); continue; }
+      const d = Math.sqrt(d2) + 1e-3;
+      if (d < cR){ let ax = dx / d, ay = dy / d, az = dz / d; if (cOut){ const qx = wy * az - wz * ay, qy = wz * ax - wx * az, qz = wx * ay - wy * ax; ax = ax * oc + qx * os; ay = ay * oc + qy * os; az = az * oc + qz * os; } const w = (cR - d) / cR, f = cK * w; vx += ax * f; vy += ay * f; vz += az * f; if (w > best){ best = w; ux = ax; uy = ay; uz = az; } }
+    }
+    for (let j = 0; j < 2; j++){
+      const w = j ? w1 : w0; if (!w.down && w.orb < 0.01) continue; const dx = w.x - x, dy = w.y - y, dz = w.z - z, d2 = dx * dx + dy * dy + dz * dz; if (d2 > fR2) continue;
+      const d = Math.sqrt(d2) + 1e-3, q = (fR - d) / fR; let ax = dx / d, ay = dy / d, az = dz / d, f = fK * q; if (!w.down){ const bx = az; az = -ax; ax = bx; ay *= 0.35; f *= w.orb; } else if (d2 < core2) stolen++;
+      vx += ax * f; vy += ay * f; vz += az * f; const g = q * (w.down ? 1 : w.orb); if (g > best){ best = g; ux = ax; uy = ay; uz = az; }
+    }
+    const home = (SR[i] - r) * 0.42 * PXU * (1 - best); vx = (vx + ux * push + nx * home) * dmp; vy = (vy + uy * push + ny * home) * dmp; vz = (vz + uz * push + nz * home) * dmp; x += vx * sp; y += vy * sp; z += vz * sp;
+    // the skin: sparks splash on it and slide round. Only straight before the eye is there a way in
+    const r2 = Math.sqrt(x * x + y * y + z * z) || 1e-3, mx = x / r2, my = y / r2, mz = z / r2, wall = skinAt(my) + 0.05;
+    if (r2 < wall && !(cIn && mx * wx + my * wy + mz * wz > 0.93)){ x = mx * wall; y = my * wall; z = mz * wall; const vn = vx * mx + vy * my + vz * mz; if (vn < 0){ vx -= 1.4 * vn * mx; vy -= 1.4 * vn * my; vz -= 1.4 * vn * mz; const q = -vn / PXU; if (q > 0.6){ strikes++; strikeE += q; if (q > strikeBest){ strikeBest = q; put(room.lit, mx, my, mz); } } } }
+    const qx = x - hx, qy = y - hy, qz = z - hz, q2 = qx * qx + qy * qy + qz * qz; if (q2 < HR2){ const q = HR / (Math.sqrt(q2) + 1e-4); x = hx + qx * q; y = hy + qy * q; z = hz + qz * q; }       // whoever watches is a stone in the stream
+    SA[o] = x; SA[o + 1] = y; SA[o + 2] = z; SB[o] = vx; SB[o + 1] = vy; SB[o + 2] = vz; SA[o + 3]++; if (--SL[i] < 0 || r2 > 3.9) born(i, cOut && rnd() < 0.5);
+  }
+  swallowedFrame += swallowed; swallowedTotal += swallowed; strikeFrame += strikes * 0.3; room.stolen = stolen; stepClock++; room.clock++; room.hue = (room.hue + Math.min(1.1, F.hueShift)) % 360;
+}
+function roomFlood(dt){
+  const g = RG, lv = xr.level, want = Math.round(SPARKS[lv] * (0.62 + 0.38 * F.count) * Math.min(1, FK.sparks / MAXN)); while (room.n < want){ const i = room.n++; born(i, false); } room.n = want;
+  cw.mode = breath.phase === 'in' || breath.phase === 'hold' ? 1 : breath.phase === 'out' ? 2 : 0;
+  cw.K = (cw.mode === 2 ? 1.05 : 1.4) * breath.str * FK.strength * (breath.phase === 'hold' ? 0.35 : breath.phase === 'out' ? Math.max(0.15, 1 - breath.t / breath.dur * 0.8) : 1) * (FK.reach / 2.4);
+  // what follows the hand that carries it lags a little behind
+  const P = room.P, lag = 0.55, dx = (P[0] - room.was[0]) * lag, dy = (P[1] - room.was[1]) * lag, dz = (P[2] - room.was[2]) * lag; if (Math.abs(dx) + Math.abs(dy) + Math.abs(dz) > 1e-5) for (let i = 0, o = 0; i < room.n; i++, o += 4){ SA[o] -= dx; SA[o + 1] -= dy; SA[o + 2] -= dz; } put(room.was, P[0], P[1], P[2]);
+  acc += dt * 60 * (reduceMotion ? 0.5 : 1); const steps = Math.min(3, Math.floor(acc)); acc -= steps; if (acc > 3) acc = 0; swallowedFrame = strikeFrame = 0;
+  const every = clampN(Math.round(13 / F.speed), 3, 14), t0 = performance.now(); gl.activeTexture(gl.TEXTURE0);
+  for (let s = 0; s < steps; s++){
+    stepRoomFlood(room.n); stepRoomWords();
+    if (room.clock - room.stamp[room.newest] >= every){ room.newest = (room.newest + 1) % 3; room.stamp[room.newest] = room.clock; gl.bindBuffer(gl.ARRAY_BUFFER, g.back[room.newest]); gl.bufferSubData(gl.ARRAY_BUFFER, 0, SA, 0, NST * 4); }
+  }
+  if (steps){ stepMs = stepMs * 0.9 + (performance.now() - t0) / steps * 0.1; gl.bindBuffer(gl.ARRAY_BUFFER, g.now); gl.bufferSubData(gl.ARRAY_BUFFER, 0, SA, 0, room.n * 4); gl.bindBuffer(gl.ARRAY_BUFFER, g.vel); gl.bufferSubData(gl.ARRAY_BUFFER, 0, SB, 0, room.n * 4); }
+  if (strikeBest > 0 && T - lastStrikePoke > 0.4 && strikeE > 12){ inEgg(room.lit, v1); poke(v1, Math.min(0.38, 0.1 + strikeE * 0.006), true); lastStrikePoke = T; strikeE = 0; strikeBest = 0; } strikeE *= 0.97;
+  const down = room.wells[0].down || room.wells[1].down; stolenFrame = room.stolen; feel(dt, Math.max(1, room.n), down, 0.00002);
+  room.see = easeN(room.see, 1, dt, 0.5);
+}
+
+// ---------- words that drift in it, and can be caught ----------
+function paintWord(line, text){      // one line of the sheet is painted and sent, not all six: a word is no reason for a frame to come late
+  const c = RG.wordC, x = c.getContext('2d'); x.save(); x.fillStyle = '#000'; x.fillRect(0, 0, 1024, 64); x.textAlign = 'center'; x.textBaseline = 'middle'; try { x.letterSpacing = '9px'; } catch (e) { /* then they stand closer */ }
+  let px = 34; x.font = `700 ${px}px "Cinzel Decorative", Georgia, serif`; const w0 = x.measureText(text).width; if (w0 > 950){ try { x.letterSpacing = '3px'; } catch (e) { /* as it is */ } px *= Math.min(1, 930 / x.measureText(text).width); x.font = `700 ${px}px "Cinzel Decorative", Georgia, serif`; }
+  x.globalCompositeOperation = 'lighter'; x.shadowColor = '#0f0'; x.shadowBlur = 16; x.fillStyle = '#f00'; x.fillText(text, 512, 33); x.shadowBlur = 7; x.fillText(text, 512, 33); const w = Math.min(1000, x.measureText(text).width + 44); x.restore();       // red: the letters, green: the light round them
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, RG.words); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, line * 64, gl.RGBA, gl.UNSIGNED_BYTE, c); gl.generateMipmap(gl.TEXTURE_2D); return w;
+}
+function roomWord(text, at, kind){
+  let line = -1; for (let i = 0; i < WORDS; i++) if (!room.words.some((w) => w.line === i)){ line = i; break; } if (line < 0){ if (kind !== 'flash') return null; const old = room.words.find((w) => w.state === 'drift'); if (!old) return null; line = old.line; room.words.splice(room.words.indexOf(old), 1); }
+  const w = { text, line, w: paintWord(line, text), p: at.slice(), v: [0, 0, 0], age: 0, life: kind === 'flash' ? 1.5 : 16 + rnd() * 12, state: kind || 'drift', t: 0, from: [0, 0, 0], s: 1 }; room.words.push(w); return w;
+}
+/** The dock went away while its line still said something: the line would now lie across the eye. The rest of the time the letters over the egg say it. */
+function untell(){
+  const open = xr.dock.open; if (open === room.docked) return; room.docked = open; const left = (room.saidT - performance.now()) / 1000; if (open || left <= 0) return; room.saidT = 0; xr.say(' ', 0.01); if (left > 0.8) tell(room.said, left);
+}
+/** Says it on the line over the dock. Is the dock away, that line would hang right across the eye: then it stands over the egg in the flood's own letters. */
+function tell(text, seconds){
+  if (xr.dock.open){ xr.say(text, seconds); room.said = text; room.saidT = performance.now() + seconds * 1000; return; } for (let i = room.words.length - 1; i >= 0; i--) if (room.words[i].told) room.words.splice(i, 1);
+  const w = roomWord(text.toUpperCase(), [room.W[0] * 0.5, 1.42 + 0.045 * room.m, room.W[2] * 0.5], 'flash'); if (w){ w.life = seconds; w.told = true; }
+}
+function stepRoomWords(){      // heavy particles in the same flood
+  const W = room.W, S = SINES, M = 4095, Q = 4096 / TAU, k = F.k / PXU * Q, t = stepClock * 0.0012 * Q, tall = Math.max(0.42, 0.045 * room.m), wide = Math.max(2.2, 0.30 * room.m);      // letters keep their size when the egg is made small, so they need more room then
+  for (const w of room.words){
+    if (w.state !== 'drift') continue; const p = w.p, v = w.v, r = Math.hypot(p[0], p[1], p[2]) || 1, hh = Math.hypot(p[0], p[2]) || 1e-3, ex = p[2] / hh, ez = -p[0] / hh, th = ((S[(k * (p[0] + 0.8 * p[2]) + t) & M] + S[((k * p[1] - 0.7 * t) & M) + 1024]) * 4096) & M, c = S[th + 1024], s = S[th];
+    v[0] += (ex * c * 0.05 + p[0] / r * (2.15 - r) * 0.10) * PXU; v[1] += (s * 0.035 - p[1] * 0.012) * PXU; v[2] += (ez * c * 0.05 + p[2] / r * (2.15 - r) * 0.10) * PXU;
+    if (cw.mode){ const d = Math.max(0.05, gap(W, p)); if (d < 4.6){ const f = cw.K * PXU * (1 - d / 4.6) * 0.5; if (cw.mode === 1){ if (d < 0.85){ roomEatWord(w); continue; } for (let q = 0; q < 3; q++) v[q] += (W[q] - p[q]) / d * f; } else { v[0] += ex * f * 0.6; v[2] += ez * f * 0.6; } } }
+    for (const q of room.wells) if (q.down){ const d = Math.max(0.05, Math.hypot(q.x - p[0], q.y - p[1], q.z - p[2])); if (d < 2.1){ const f = 0.8 * PXU * (1 - d / 2.1); v[0] += (q.x - p[0]) / d * f; v[1] += (q.y - p[1]) / d * f; v[2] += (q.z - p[2]) / d * f; } }
+    // they keep off each other, and off the line between its eye and whoever looks into it: one can read them and still see it
+    for (const o of room.words) if (o !== w && (o.state === 'drift' || o.told)){ const dx = p[0] - o.p[0], dy = p[1] - o.p[1], dz = p[2] - o.p[2], flat = Math.hypot(dx, dz); const k = o.told ? 3 : 0.5; if (flat < wide && Math.abs(dy) < tall) v[1] += (dy >= 0 ? 1 : -1) * (tall - Math.abs(dy)) * k * PXU; }
+    if (cw.mode !== 1){ const d = (p[0] * W[0] + p[1] * W[1] + p[2] * W[2]) / r; if (d > 0.72){ const f = (d - 0.72) * 1.6 * PXU, up = p[1] - W[1] * r > 0 ? 1 : -1; v[1] += up * f; v[0] += (p[0] - W[0] * r) * f; v[2] += (p[2] - W[2] * r) * f; } }
+    const sp = Math.min(2.2, F.speed * 0.7); for (let q = 0; q < 3; q++){ v[q] *= 0.955; p[q] += v[q] * sp; } const l = Math.hypot(p[0], p[1], p[2]) || 1; if (l < 1.5) for (let q = 0; q < 3; q++) p[q] *= 1.5 / l;
+  }
+}
+function roomEatWord(w){ w.state = 'eat'; w.t = 0; put(w.from, w.p[0], w.p[1], w.p[2]); swallowWord(w.text); xr.buzz('left', 0.12, 12); xr.buzz('right', 0.12, 12); }
+function roomWords(dt){
+  room.nextWord -= dt; let adrift = 0; for (const w of room.words) if (w.state === 'drift') adrift++; if (room.nextWord < 0 && adrift < (xr.world.scale < 0.09 ? 2 : xr.level > 0 ? 5 : 3)){ const a = Math.atan2(room.E[0] - room.P[0], room.E[2] - room.P[2]) + (rnd() - 0.5) * 3.6, y = (rnd() - 0.4) * 2.2, r = 2.1; roomWord(pickWord(), [Math.sin(a) * r, y, Math.cos(a) * r]); room.nextWord = 0.8 + rnd() * 2.2; }
+  const A = RG.wordA, P = room.P; let n = 0;
+  for (let i = room.words.length - 1; i >= 0; i--){
+    const w = room.words[i]; w.age += dt; let a = 1;
+    if (w.state === 'drift'){ a = Math.min(1, w.age / 1.4) * clampN((w.life - w.age) / 1.4, 0, 1); if (w.age > w.life){ room.words.splice(i, 1); continue; } w.s = easeN(w.s, 1, dt, 0.25); }
+    else if (w.state === 'eat'){ w.t += dt / 0.55; const k = Math.min(1, w.t); for (let q = 0; q < 3; q++) w.p[q] = w.from[q] + (room.W[q] - w.from[q]) * k * k; w.s = 1 - 0.9 * k; a = 1 - 0.8 * k; if (k >= 1){ room.words.splice(i, 1); continue; } }
+    else if (w.state === 'held'){ w.life = w.age + 10; w.s = easeN(w.s, 1.25, dt, 0.1); }
+    else { a = Math.min(1, 2.5 * Math.sin(Math.min(1, w.age / w.life) * Math.PI)); w.p[1] += dt * (w.told ? 0.02 : 0.12); w.s = 1.35; if (w.age > w.life){ room.words.splice(i, 1); continue; } }
+    // as large as a line on a label held out, at any size of the egg: and never on the nose
+    const far = gap(room.E, put(v1, P[0] + w.p[0], P[1] + w.p[1], P[2] + w.p[2])) / room.m, h = 0.020 * room.m * clampN(far / 0.62, 0.7, 3.4) * w.s * (w.told ? 0.9 : Math.min(1, Math.sqrt(460 / w.w))), o = n * 8; if (far < 0.36 && w.state !== 'held') a *= ssN(0.26, 0.36, far);
+    A[o] = w.p[0]; A[o + 1] = w.p[1]; A[o + 2] = w.p[2]; A[o + 3] = a * 0.95; A[o + 4] = h * w.w / 64; A[o + 5] = h; A[o + 6] = w.line; A[o + 7] = w.w / 1024; n++;
+  }
+  RG.wordN = n; if (n){ gl.bindBuffer(gl.ARRAY_BUFFER, RG.wordB); gl.bufferSubData(gl.ARRAY_BUFFER, 0, A, 0, n * 8); }
+}
+
+// ---------- tickets one can hold ----------
+function newCard(o, at){
+  const c = { c: o.c, text: o.text, lines: o.lines, inks: o.inks, serial: o.serial, tex: makeTex(), p: at.slice(), v: [0, 0, 0], g: at.slice(), s: 0.05, z: [0, 0, 1], x: [1, 0, 0], y: [0, 1, 0], roll: (Math.random() - 0.5) * 2, state: 'float', ph: Math.random() * 6, k: 0, hot: 0, far: 1, hand: null };
+  gl.activeTexture(gl.TEXTURE0); crisp(c.tex, o.c); room.cards.push(c); if (room.cards.length > 5){ const i = room.cards.findIndex((x) => x.state === 'float'); if (i >= 0) dropCard(room.cards[i]); } return c;
+}
+function dropCard(c){ gl.deleteTexture(c.tex); c.state = 'gone'; const i = room.cards.indexOf(c); if (i >= 0) room.cards.splice(i, 1); for (const id of ['left', 'right']) if (room.hold[id] && room.hold[id].card === c) room.hold[id] = null; }
+/** A free place to hang a ticket: beside the egg, within reach, clear of the dock. */
+function freeSlot(){
+  let best = null, far = -1; const m = room.m, E = room.E;
+  for (const [az, up] of [[0.56, -0.06], [-0.56, -0.06], [0.92, -0.10], [-0.92, -0.10], [1.28, -0.10], [-1.28, -0.10]]){
+    const a = room.az + az, p = [E[0] + Math.sin(a) * 0.6 * m, E[1] + up * m, E[2] - Math.cos(a) * 0.6 * m]; let d = 9; for (const c of room.cards) d = Math.min(d, gap(c.g, p) / m);
+    if (d > 0.2) return p; if (d > far){ far = d; best = p; }
+  }
+  return best;
+}
+const eyeSpot = (out, k = 1) => put(out, room.P[0] + room.W[0] * k, room.P[1] + room.W[1] * k, room.P[2] + room.W[2] * k);
+/** It speaks: a ticket flies out of the eye, hangs itself where it can be read, and the line under the horizon says it as well. */
+function roomSpit(power){
+  const o = printOracle(Math.floor(Math.random() * 1e9)), c = newCard(o, eyeSpot(v1, 0.95)), m = room.m, W = room.W; c.g = freeSlot(); put(c.v, W[0] * 1.1 * m + (Math.random() - 0.5) * m, (0.8 + 0.5 * power) * m, W[2] * 1.1 * m); uttered(o, power);
+  tell(o.lines.join(' · ').toLowerCase().replace(/(^|· )[a-zæöê]/g, (s) => s.toUpperCase()), 7); for (const id of ['left', 'right']) xr.buzz(id, 0.7, 60);
+}
+const roomFeed = (c) => { if (!c || c.state === 'gulp') return; c.state = 'gulp'; c.k = 0; for (const id of ['left', 'right']) if (room.hold[id] && room.hold[id].card === c){ room.hold[id] = null; xr.buzz(id, 0.7, 50); } };
+function roomCards(dt){
+  const m = room.m, E = room.E; let read = null;
+  // made much larger or smaller, the world carries its tickets out of reach or right before the egg: when the hands let go they hang themselves up afresh
+  if (Math.abs(Math.log(m / room.hungM)) > 0.25 && !xr.hands[0].gripping && !xr.hands[1].gripping){ room.hungM = m; for (const c of room.cards) if (c.state === 'float') c.g[1] = 1e4; for (const c of room.cards) if (c.state === 'float') c.g = freeSlot(); }
+  for (let i = room.cards.length - 1; i >= 0; i--){
+    const c = room.cards[i]; c.hot = easeN(c.hot, room.aim.card === c || c.state === 'grab' ? 1 : 0, dt, 0.07);
+    if (c.state === 'gulp'){
+      c.k += dt / 0.6; eyeSpot(v1, 0.92); const q = Math.min(1, dt * 9); for (let k = 0; k < 3; k++) c.p[k] += (v1[k] - c.p[k]) * q; c.s = Math.max(0.02, 1 - ssN(0.1, 1, c.k)); c.roll += dt * 6;
+      if (c.k >= 1){ digest(c); tell('It ate it. The flood takes its colours', 3.5); dropCard(c); } continue;
+    }
+    c.s = easeN(c.s, 1, dt, 0.28);
+    if (c.state === 'float'){
+      const bob = 0.010 * m * Math.sin(T * 1.3 + c.ph); for (let k = 0; k < 3; k++){ c.v[k] += ((c.g[k] + (k === 1 ? bob : 0) - c.p[k]) * 9 - c.v[k] * 4.2) * dt; c.p[k] += c.v[k] * dt; }
+      const P = room.P, d = gap(c.p, P), need = 1.45 + 0.08 * m; if (c.s > 0.9 && d < need && d > 1e-3) for (let k = 0; k < 3; k++) c.v[k] += (c.p[k] - P[k]) / d * (need - d) * 20 * dt;
+      const f = gap(c.p, E), least = 0.42 * m; if (f < least && f > 1e-3) for (let k = 0; k < 3; k++) c.p[k] = E[k] + (c.p[k] - E[k]) / f * least; c.roll = easeN(c.roll, 0.06 * Math.sin(T * 0.9 + c.ph), dt, 0.45);
+    }
+    put(v1, E[0] - c.p[0], E[1] - c.p[1], E[2] - c.p[2]); const l = Math.hypot(v1[0], v1[1], v1[2]) || 1, q = 1 - Math.exp(-dt / (c.state === 'grab' ? 0.07 : 0.25)); for (let k = 0; k < 3; k++) c.z[k] += (v1[k] / l - c.z[k]) * q; const zl = Math.hypot(c.z[0], c.z[1], c.z[2]) || 1; for (let k = 0; k < 3; k++) c.z[k] /= zl;
+    const h = Math.hypot(c.z[0], c.z[2]) || 1, sx = c.z[2] / h, sz = -c.z[0] / h, ux = c.z[1] * sz, uy = c.z[2] * sx - c.z[0] * sz, uz = -c.z[1] * sx, co = Math.cos(c.roll), si = Math.sin(c.roll); put(c.x, sx * co + ux * si, uy * si, sz * co + uz * si); put(c.y, ux * co - sx * si, uy * co, uz * co - sz * si); c.far = l;
+    if (c.state === 'grab' || (!read && c.far / m < 0.7 && c.s > 0.8)) read = c;
+  }
+  for (let i = 1; i < room.cards.length; i++) for (let j = i; j > 0 && room.cards[j].far > room.cards[j - 1].far; j--){ const t = room.cards[j]; room.cards[j] = room.cards[j - 1]; room.cards[j - 1] = t; }
+  // where somebody reads, the storm leaves the page free
+  const K = room.calm; if (read){ for (let k = 0; k < 3; k++) K[k] = read.p[k] + (E[k] - read.p[k]) * 0.12 - room.P[k]; } K[3] = easeN(K[3], read ? 0.17 * m : 0, dt, 0.2); if (K[3] < 0.002) K[3] = 0;
+}
+
+// ---------- hands ----------
+const aimed = { kind: null, card: null, word: null, t: 0 };
+/** What a hand means: a ticket or a word at its fingers or on its beam, the egg, or the water round it. */
+function aimAt(h, out){
+  const m = room.m, o = h.origin, d = h.dir, P = room.P; out.kind = out.card = out.word = null; out.t = 6 * m;
+  for (const c of room.cards){
+    if (c.state !== 'float' && !(c.state === 'grab' && c.hand !== h.id && gap(h.tip, c.p) < 0.10 * m)) continue; if (gap(h.tip, c.p) < 0.10 * m){ out.kind = 'card'; out.card = c; out.t = 0.09 * m; return out; }
+    const dn = d[0] * c.z[0] + d[1] * c.z[1] + d[2] * c.z[2]; if (Math.abs(dn) < 0.05) continue; const t = ((c.p[0] - o[0]) * c.z[0] + (c.p[1] - o[1]) * c.z[1] + (c.p[2] - o[2]) * c.z[2]) / dn; if (t < 0 || t > out.t) continue;
+    put(v1, o[0] + d[0] * t - c.p[0], o[1] + d[1] * t - c.p[1], o[2] + d[2] * t - c.p[2]); if (Math.abs(dot(v1, c.x)) < (CARD_W / 2 + 0.015) * m && Math.abs(dot(v1, c.y)) < (CARD_H / 2 + 0.015) * m){ out.kind = 'card'; out.card = c; out.t = t; }
+  }
+  const px = P[0] - h.tip[0], py = P[1] + 0.1 - h.tip[1], pz = P[2] - h.tip[2], near = Math.hypot(px, py, pz);
+  for (const w of room.words){
+    if (w.state !== 'drift') continue; put(v1, P[0] + w.p[0], P[1] + w.p[1], P[2] + w.p[2]); if (gap(h.tip, v1) < 0.055 * m){ out.kind = 'word'; out.word = w; out.card = null; out.t = 0.09 * m; return out; }
+    if (near < 3.2 && h.kind === 'hand') continue; const x = v1[0] - o[0], y = v1[1] - o[1], z = v1[2] - o[2], t = x * d[0] + y * d[1] + z * d[2]; if (t < 0 || t > out.t) continue; const off = Math.sqrt(Math.max(0, x * x + y * y + z * z - t * t)); if (off < Math.max(0.022 * m, t * 0.035)){ out.kind = 'word'; out.word = w; out.card = null; out.t = t; }
+  }
+  if (near < 1.62){ if (!out.kind || out.t > 0.2 * m){ out.kind = 'egg'; out.card = out.word = null; out.t = 0.09 * m; } return out; }
+  if (near < 3.1 && h.kind === 'hand') return out;               // fingers in the storm mean the storm, whatever is behind them
+  const x = P[0] - o[0], y = P[1] + 0.1 - o[1], z = P[2] - o[2], t = x * d[0] + y * d[1] + z * d[2], off = x * x + y * y + z * z - t * t; if (t > 0 && off < 1.25){ const e = Math.max(0.02 * m, t - Math.sqrt(1.25 - off)); if (e < out.t){ out.kind = 'egg'; out.card = out.word = null; out.t = e; } }
+  return out;
+}
+/** Where on the egg a hand works: a direction of the room from its middle. */
+function onEgg(h, t, out){ const P = room.P, x = h.tip[0] - P[0], y = h.tip[1] - P[1] - 0.1, z = h.tip[2] - P[2], l = Math.hypot(x, y, z); if (l < 1.7) return put(out, x / l, y / l, z / l); const a = h.origin[0] + h.dir[0] * t - P[0], b = h.origin[1] + h.dir[1] * t - P[1] - 0.1, c = h.origin[2] + h.dir[2] * t - P[2], k = Math.hypot(a, b, c) || 1; return put(out, a / k, b / k, c / k); }
+const side = (h) => (h.id === 'left' ? 0 : 1);
+const roomDown = (h) => {
+  aimAt(h, aimed); lastTouch = T; const id = h.id, was = room.meant[id];
+  // a word drifts on while the fingers close: whoever was shown it a moment ago gets it
+  if (T - was.t < 0.35 && aimed.kind !== 'card' && aimed.kind !== 'word'){ const w = was.word, c = was.card; if (w && w.state === 'drift' && gap(h.tip, put(v1, room.P[0] + w.p[0], room.P[1] + w.p[1], room.P[2] + w.p[2])) < Math.max(0.12 * room.m, was.far * 1.15)){ aimed.kind = 'word'; aimed.word = w; } else if (c && c.state === 'float' && gap(h.tip, c.p) < Math.max(0.16 * room.m, was.far * 1.15)){ aimed.kind = 'card'; aimed.card = c; } }
+  if (aimed.kind === 'card' && aimed.card.state === 'grab') for (const o of ['left', 'right']) if (o !== id && room.hold[o] && room.hold[o].card === aimed.card) room.hold[o] = null;
+  if (aimed.kind === 'card'){ const c = aimed.card; c.state = 'grab'; c.hand = id; room.hold[id] = { mode: 'card', card: c, t0: T }; xr.buzz(id, 0.5, 24); return; }
+  if (aimed.kind === 'word'){ const w = aimed.word; w.state = 'held'; room.hold[id] = { mode: 'word', word: w, t0: T }; xr.buzz(id, 0.35, 18); return; }
+  if (aimed.kind === 'egg'){ onEgg(h, aimed.t, v2); room.hold[id] = { mode: 'egg', t: aimed.t, d: v2.slice(), last: v2.slice(), hd: inEgg(v2, [0, 0, 0]), t0: T, moved: false, tick: 0, stroke: 0 }; xr.buzz(id, 0.4, 20); return; }
+  const w = room.wells[side(h)]; w.down = true; w.orb = 1; room.hold[id] = { mode: 'water', t0: T }; xr.buzz(id, 0.25, 16);
+  if (T - room.tapT < 0.5 && gap(h.tip, room.tapAt) < 0.12 * room.m){ room.tapT = -9; setTemper(temperIdx + 1, true); } else { room.tapT = T; put(room.tapAt, h.tip[0], h.tip[1], h.tip[2]); roomWord(PRESS_WORDS[(rnd() * PRESS_WORDS.length) | 0], [h.tip[0] - room.P[0], h.tip[1] - room.P[1] + 0.045 * room.m, h.tip[2] - room.P[2]], 'flash'); }
+};
+const roomUp = (h) => {
+  const id = h.id, q = room.hold[id], w = room.wells[side(h)]; room.hold[id] = null; if (!q) return; lastTouch = T; eyeSpot(v1, 1.0);
+  if (q.mode === 'card'){
+    const c = q.card; if (c.state !== 'grab') return; if (gap(c.p, v1) < 0.75 + 0.05 * room.m){ roomFeed(c); return; } c.state = 'float'; const m = room.m, E = room.E; for (let k = 0; k < 3; k++) c.g[k] = c.p[k] + clampN(h.vel[k] * 0.2, -0.3 * m, 0.3 * m); put(c.v, h.vel[0] * 0.5, h.vel[1] * 0.5, h.vel[2] * 0.5);
+    const x = c.g[0] - E[0], z = c.g[2] - E[2], r = Math.hypot(x, z) || 1, k = clampN(r, 0.52 * m, 1.2 * m) / r; c.g[0] = E[0] + x * k; c.g[2] = E[2] + z * k; c.g[1] = clampN(c.g[1], room.floor + 0.6 * m, E[1] + 0.04 * m);
+  } else if (q.mode === 'word'){ if (q.word.state !== 'held') return; if (gap(q.word.p, room.W) < 0.95){ roomEatWord(q.word); return; } q.word.state = 'drift'; q.word.life = q.word.age + 9; for (let k = 0; k < 3; k++) q.word.v[k] = clampN(h.vel[k] / 60, -0.05, 0.05); }
+  else if (q.mode === 'egg'){ const held = T - q.t0; if (!q.moved){ if (held > 0.45) spit(Math.min(1.5, held / 1.2)); else { poke(q.hd, 1.0); xr.buzz(id, 0.6, 40); } } }
+  else if (q.mode === 'water'){ w.down = false; w.orb = 1; if (!room.wells[0].down && !room.wells[1].down) robBack(); }
+};
+function roomHands(dt){
+  const m = room.m, P = room.P, E = room.E; room.aim.kind = room.aim.card = room.aim.word = null; room.turning = false; let hold = 0, look1 = null, near = 0.42 * m, touched = 0, cradle = null; eyeSpot(v4, 1.0);
+  for (const h of xr.hands){
+    const i = side(h), w = room.wells[i], q = room.hold[h.id]; let sink = 0; h.reach = null;
+    if (!h.on){ room.touch[h.id] = null; w.down = false; w.orb = Math.max(0, w.orb - dt); room.sinks[i] = easeN(room.sinks[i], 0, dt, 0.08); continue; }
+    const fast = Math.hypot(h.vel[0], h.vel[1], h.vel[2]) / m, x = h.tip[0] - P[0], y = h.tip[1] - P[1], z = h.tip[2] - P[2], r = Math.hypot(x, y, z) || 1, busy = h.gripping || h.onDock;
+    if (w.down){ const k = 1 - Math.exp(-dt / 0.05), a = h.kind === 'wand' && r > 4 ? 0.35 * m : 0; w.x += (x + h.dir[0] * a - w.x) * k; w.y += (y + h.dir[1] * a - w.y) * k; w.z += (z + h.dir[2] * a - w.z) * k; }
+    else { w.x = x; w.y = y; w.z = z; w.orb = Math.max(!busy && r < 3.6 ? Math.min(0.55, 0.16 + fast * 0.7) : 0, w.orb - dt / 2.5); }                 // a hand that only passes stirs it a little
+    if (q) lastTouch = T;
+    if (!q){ if (!busy && !(room.aim.kind === 'card' || room.aim.kind === 'word')){ aimAt(h, room.aim); if (room.aim.kind && room.aim.t > 0.1 * m) h.reach = room.aim.t; if (room.aim.kind === 'card' || room.aim.kind === 'word'){ const k = room.meant[h.id]; k.t = T; k.card = room.aim.card; k.word = room.aim.word; k.far = room.aim.t; } } }
+    else if (q.mode === 'card'){ const c = q.card, k = 1 - Math.exp(-dt / (T - q.t0 < 0.4 ? 0.09 : 0.03)); for (let n = 0; n < 3; n++) c.p[n] += (h.tip[n] + h.dir[n] * 0.045 * m + (n === 1 ? 0.085 * m : 0) - c.p[n]) * k; c.roll = easeN(c.roll, clampN(-dot(h.vel, c.x) / m * 0.25, -0.35, 0.35), dt, 0.12); if (T - q.t0 > 0.5 && gap(c.p, v4) < 0.42 + 0.03 * m) roomFeed(c); }
+    else if (q.mode === 'word'){ const c = q.word; if (c.state === 'held'){ const k = 1 - Math.exp(-dt / 0.05); for (let n = 0; n < 3; n++) c.p[n] += (h.tip[n] - P[n] + (n === 1 ? 0.03 * m : 0) - c.p[n]) * k; if (T - q.t0 > 0.35 && gap(c.p, room.W) < 0.42) { room.hold[h.id] = null; roomEatWord(c); } } }
+    else if (q.mode === 'egg'){
+      onEgg(h, q.t, v2); const away = Math.hypot(v2[0] - q.d[0], v2[1] - q.d[1], v2[2] - q.d[2]); if (away > 0.17) q.moved = true;
+      if (q.moved){      // it turns under the hand, and every stroke leaves a wake of rings
+        room.turning = true; const da = wrapN(Math.atan2(v2[0], v2[2]) - Math.atan2(q.last[0], q.last[2])) * clampN(Math.hypot(v2[0], v2[2]) * 1.6, 0, 1), de = Math.asin(clampN(v2[1], -1, 1)) - Math.asin(clampN(q.last[1], -1, 1)); body.vyaw = clampN(da, -0.2, 0.2); body.vpitch = clampN(-de * 0.7, -0.1, 0.1); body.yaw += body.vyaw; body.pitch = clampN(body.pitch + body.vpitch, -0.6, 0.6); room.late = 0;
+        if (T - q.stroke > 0.12){ q.stroke = T; inEgg(v2, v3); poke(v3, 0.45 + Math.min(fast, 1.5) * 0.35); xr.buzz(h.id, 0.15 + Math.min(fast * 0.2, 0.3), 14); }
+      } else { const v = Math.min(1, (T - q.t0) / 1.2); hold = Math.max(hold, v); q.tick -= dt; if (v > 0.25 && q.tick < 0){ q.tick = 0.13; xr.buzz(h.id, 0.12 + v * 0.45, 18); } }
+      put(q.last, v2[0], v2[1], v2[2]); sink = 0.09;
+    }
+    // the tip of a finger or a wand is a thing: the goo gives way to it, and it feels it
+    const skin = skinAt(y / r), was = room.touch[h.id];
+    if (!busy && (!q || q.mode === 'egg') && r < skin + 0.05){
+      sink = Math.max(sink, clampN(skin + 0.05 - r, 0.02, 0.20)); lastTouch = T; touched++; put(v1, x / r, y / r, z / r); if (i === 0) put(v2, v1[0], v1[1], v1[2]); else put(v3, v1[0], v1[1], v1[2]);
+      const eyeHit = v1[0] * room.W[0] + v1[1] * room.W[1] + v1[2] * room.W[2] > 0.965; inEgg(v1, v1);
+      if (!was){ room.touch[h.id] = { t0: T, last: T }; poke(v1, 0.5 + Math.min(fast, 2) * 0.4); xr.buzz(h.id, 0.35 + Math.min(fast * 0.3, 0.5), 30); if (eyeHit){ blinkT = T + 0.02; constrict = 1; } }
+      else { was.t = T; if (eyeHit && T - blinkT > 0.7) blinkT = T; if (fast > 0.05 && T - was.last > 0.12){ was.last = T; poke(v1, 0.26 + Math.min(fast, 1.2) * 0.4, fast < 0.5); xr.buzz(h.id, 0.10 + Math.min(fast * 0.2, 0.25), 12); if (fast < 0.45){ room.pleased += 0.12; } } }
+    } else if (was && T - (was.t || was.t0) > 0.12) room.touch[h.id] = null;
+    room.sinks[i] = easeN(room.sinks[i], sink, dt, sink > room.sinks[i] ? 0.05 : 0.12); if (sink > 0 || room.sinks[i] > 0.003){ put(v1, x / r, y / r, z / r); if (q && q.mode === 'egg') put(v1, q.last[0], q.last[1], q.last[2]); inEgg(v1, v1); const o = i * 4; RG.tip[o] = v1[0]; RG.tip[o + 1] = v1[1]; RG.tip[o + 2] = v1[2]; } RG.tip[i * 4 + 3] = room.sinks[i];
+    // whom it looks at: the hand that comes near, as long as that is news
+    const d = gap(h.tip, v4), stir = fast > 0.05 || (q && q.mode !== 'egg'); h.dull = stir ? 0 : (h.dull || 0) + dt; if (!busy && h.dull < 4 && d < near){ near = d; look1 = h.tip; } if (d < 0.9 && !(q && q.mode === 'card')){ constrict = Math.max(constrict, 0.55 * ssN(0.9, 0.3, d)); excite = Math.min(1.2, excite + dt * 0.9); }
+    // 💕 an open hand held under it, palm up, is a nest
+    if (h.kind === 'hand' && !q && !busy && h.up[1] < -0.55 && xr.world.scale < 0.34){ const cx = (h.tip[0] + h.origin[0]) / 2, cy = Math.max(h.tip[1], h.origin[1]), cz = (h.tip[2] + h.origin[2]) / 2, off = Math.hypot(P[0] - cx, P[2] - cz), up = P[1] - cy; if (room.palm === h.id ? off < 3.2 && Math.abs(up) < 4.5 : !room.palm && off < 1.15 && up > 0.5 && up < 2.7){ cradle = h.id; put(room.nest || (room.nest = [0, 0, 0]), cx, cy + 1.16 + 0.03 * m, cz); } }
+  }
+  // both hands on it, one on either side: that is a squeeze too, and letting go is the question asked
+  const L = room.touch.left, R = room.touch.right, both = touched === 2 && v2[0] * v3[0] + v2[1] * v3[1] + v2[2] * v3[2] < -0.25 && !room.hold.left && !room.hold.right; if (both && L && R){ room.cup += dt; if (room.cup > 0.3){ hold = Math.max(hold, Math.min(1, room.cup / 1.2)); room.cupOn = true; } } else { if (room.cupOn && room.cup > 0.6) spit(Math.min(1.5, room.cup / 1.2)); room.cup = 0; room.cupOn = false; }
+  if (room.asked > 0){ room.asked -= dt; hold = Math.max(hold, 1 - room.asked / 1.3); lastTouch = T; if (room.asked <= 0) spit(1.1); }      // asked from the dock it squeezes itself
+  if (cradle && cradle !== room.palm) { xr.buzz(cradle, 0.4, 30); poke(inEgg([0, -1, 0], v1), 0.8); } room.palm = cradle; body.hold = hold; room.pleased = Math.max(0, room.pleased - dt * 0.35); if (room.pleased > 0.9){ happy = Math.max(happy, 0.5); room.pleased = Math.min(room.pleased, 1.6); }
+  if (hold > 0.25 && Math.random() < dt * 9) poke(norm([Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5]), 0.25 + hold * 0.5);
+
+  // ---- the eye: a hand that comes near, a finger that hoards sparks, else whoever stands there. Now and then it glances aside
+  if (robbed > 0.05){ const w = room.wells[0].down ? room.wells[0] : room.wells[1]; if (w.down){ look1 = put(v3, w.x + P[0], w.y + P[1], w.z + P[2]); constrict = Math.max(constrict, 0.7); } }
+  const G = look1 || E; put(v1, G[0] - P[0], G[1] - P[1] - 0.1, G[2] - P[2]); const l = Math.hypot(v1[0], v1[1], v1[2]) || 1; put(v1, v1[0] / l, v1[1] / l, v1[2] / l); inEgg(v1, v2); if (v2[2] < 0.15){ const k = Math.hypot(v2[0], v2[1]) || 1; v2[0] /= k; v2[1] /= k; }
+  if (look1 || Math.sin(T * 0.83) + Math.sin(T * 0.37 + 1) > -0.9){ lookT[0] = clampN(v2[0] / 0.42, -1, 1); lookT[1] = clampN((v2[1] - 0.06) / 0.36, -1, 1); lastPointer = T; } else if (T - lastPointer < 2) lastPointer = T - 2.01;
+  // it turns to whoever walks round it, but heavily, and not at once: so its back can be seen
+  const az = Math.atan2(E[0] - P[0], E[2] - P[2]), off = wrapN(az - face.yaw - body.yaw), asleep = T - Math.max(lastTouch, room.stirT) > 40; if (Math.hypot(E[0] - room.mark[0], E[2] - room.mark[1]) > 0.25 * m){ room.mark[0] = E[0]; room.mark[1] = E[2]; room.stirT = T; }     // steps are company as well
+  room.late = Math.abs(off) > (room.late > 1.4 ? 0.06 : 0.55) ? room.late + dt : 0; if (room.late > 1.4 && !room.turning && !asleep) face.yaw = wrapN(face.yaw + clampN(off, -1, 1) * Math.min(1, (room.late - 1.4) * 2) * (reduceMotion ? 0.45 : 0.9) * dt);
+  const lift = Math.atan2(E[1] - P[1], Math.hypot(E[0] - P[0], E[2] - P[2])); face.pitch = easeN(face.pitch, -clampN(lift * 0.45, -0.25, 0.4), dt, 0.8);
+}
+
+// ---------- one frame ----------
+function roomWhere(dt){
+  const m = room.m = 1 / xr.world.scale, E = put(room.E, xr.head.pos[0], xr.head.pos[1], xr.head.pos[2]), D = xr.head.dir, P = room.P; room.floor = xr.world.toToy([0, 0, 0])[1]; if (Math.abs(D[1]) < 0.92){ const az = Math.atan2(D[0], -D[2]); room.az = room.fresh ? az : room.az + wrapN(az - room.az) * (1 - Math.exp(-dt / 0.5)); }
+  if (room.fresh){ room.fresh = false; room.hungM = m; put(P, 0, 0, 0); put(room.was, 0, 0, 0); face.yaw = Math.atan2(E[0], E[2]); body.yaw = body.vyaw = 0; for (const c of room.cards){ c.g = freeSlot(); c.p = c.g.slice(); c.s = 0.05; } }
+  const go = room.palm && room.nest ? room.nest : put(v1, 0, 0.012 * m * Math.sin(T * 1.1), 0), k = 1 - Math.exp(-dt / (room.palm ? 0.09 : 0.7)); for (let i = 0; i < 3; i++) P[i] += (go[i] - P[i]) * k;
+  // the lamp hangs over the shoulder of whoever looks, wherever they stand
+  const a = Math.atan2(E[0] - P[0], E[2] - P[2]) + 0.42; lightT[0] = Math.sin(a) * 3.4; lightT[1] = 2.3; lightT[2] = Math.cos(a) * 3.4;
+}
+function roomStep(now){
+  const t0 = performance.now(); room.frames++;
+  const dt = Math.min(Math.max((now - prev) / 1000, 0.0005), 0.05); prev = now; T += reduceMotion ? dt * 0.3 : dt;
+  untell(); roomWhere(dt); roomHands(dt); creature(dt, room.turning);
+  const e = eyeDir(); put(room.W, BODY[0] * e[0] + BODY[1] * e[1] + BODY[2] * e[2], BODY[3] * e[0] + BODY[4] * e[1] + BODY[5] * e[2], BODY[6] * e[0] + BODY[7] * e[1] + BODY[8] * e[2]);
+  moodTargets(); easeLaws(dt); roomFlood(dt); roomCards(dt); roomWords(dt); room.bend = easeN(room.bend, happy > 0 ? 0.42 : 0, dt, 0.16);
+  // what the skin needs to know of the rings, worked out once for both eyes
+  const g = RG; for (let i = 0; i < 8; i++){ const p = pokes[i], age = T - p.t0, o = i * 4, on = age >= 0 && age < 5; g.poke[o] = p.d[0]; g.poke[o + 1] = p.d[1]; g.poke[o + 2] = p.d[2]; g.poke[o + 3] = age * K.waveSpeed; g.env[i * 2] = on ? p.amp * Math.exp(-age * 1.1) * Math.min(1, age * 16) : 0; g.env[i * 2 + 1] = on ? p.amp * Math.exp(-age * 1.45) * Math.min(1, age * 16) * ssN(5, 3.5, age) : 0; }
+  for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) g.body[c * 3 + r] = BODY[r * 3 + c];
+  room.ms = room.ms * 0.95 + (performance.now() - t0) * 0.05;
+}
+
+/** All of it, for one eye. What is solid comes first, so the tank behind it is only painted where it can be seen. */
+function roomDraw(view){
+  const g = RG, C = roomCols(), lv = xr.level, m = 1 / room.m, P = room.P; if (!g.sheetOk){ g.sheetOk = true; roomLetters(); }
+  const use = (Q) => { gl.useProgram(Q.p); const u = Q.u; gl.uniformMatrix4fv(u.uVP, false, view.vp); if (u.uEye) gl.uniform3fv(u.uEye, view.eye); if (u.uC) gl.uniform3fv(u.uC, P); if (u.uM) gl.uniform1f(u.uM, m); return u; };
+  gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LESS); gl.depthMask(true); gl.colorMask(true, true, true, true); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  // ---- the creature
+  let u = use(g.egg); const E = eyeDir(), ex = Math.hypot(E[0], E[2]) || 1, X0 = E[2] / ex, X2 = -E[0] / ex, sq = body.sq, near = gap(view.eye, P) * m, open = clampN(lid, 0.03, 1.35), bliss = room.bend / 0.42;
+  gl.uniform3fv(u.uE, E); gl.uniform3f(u.uEx, X0, 0, X2); gl.uniform3f(u.uEy, E[1] * X2, E[2] * X0 - E[0] * X2, -E[1] * X0); gl.uniform4f(u.uL, Math.max(0.03, open * (1 + 0.55 * bliss)), Math.max(0.03, open * (1 - 0.1 * bliss)), room.bend, clampN(eyeSize, 0.8, 1.36)); gl.uniformMatrix3fv(u.uBody, false, g.body);
+  gl.uniform3f(u.uSquash, 1 - sq * 0.55, 1 + sq, 1 - sq * 0.55); inEgg(put(v1, body.jig[0] * 0.25, 0, body.jig[1] * 0.25), v2); gl.uniform2f(u.uJig, clampN(v2[0], -0.3, 0.3), clampN(v2[2], -0.3, 0.3)); gl.uniform4fv(u.uPoke, g.poke); gl.uniform2fv(u.uEnv, g.env); gl.uniform4fv(u.uTip, g.tip);
+  gl.uniform1f(u.uTime, T); gl.uniform1f(u.uIdle, K.wobble); gl.uniform3f(u.uLight, light[0] + P[0], light[1] + P[1], light[2] + P[2]); gl.uniform2f(u.uLook, look[0], look[1]); gl.uniform1f(u.uZoom, zoom); gl.uniform1f(u.uRoll, roll); gl.uniform1f(u.uFly, fly); gl.uniform1f(u.uHue, hue % TAU); gl.uniform1f(u.uExcite, Math.min(1, excite));
+  gl.uniform1f(u.uFoil, K.foil); gl.uniform1f(u.uGlyph, K.glyph * (1 + body.hold)); gl.uniform1f(u.uSpiral, K.spiral); gl.uniform1f(u.uSizzle, sizzle); gl.uniform1f(u.uGulp, gulp); gl.uniform1f(u.uGutT, gutT); gl.uniform1f(u.uInhale, breath.inh); gl.uniform1f(u.uTicketOn, ticketOn); gl.uniform1f(u.uGlyphN, glyphN); gl.uniform1f(u.uRich, lv > 1 ? 1 : 0);
+  gl.uniform1f(u.uDeep, lv > 1 ? 3.4 + 2.6 * ssN(0.25, 0.6, near) : lv ? 3 + ssN(0.25, 0.6, near) : 2.4);       // every mirror costs the same for every pixel: whoever leans in, and has the eye all over the view, gets fewer
+  gl.uniform3fv(u.uColA, C.A); gl.uniform3fv(u.uColB, C.B); gl.uniform3fv(u.uColC, C.C);
+  gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_CUBE_MAP, g.studio); gl.uniform1i(u.uStudio, 2); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, ticketTex); gl.uniform1i(u.uTicket, 1); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, g.atlas); gl.uniform1i(u.uAtlas, 0);
+  gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); gl.frontFace(gl.CCW); const egg = lv > 0 ? g.fine : g.rough; gl.bindVertexArray(egg.vao); gl.drawElements(gl.TRIANGLES, egg.n, gl.UNSIGNED_SHORT, 0); gl.disable(gl.CULL_FACE);
+  // ---- tickets
+  if (room.cards.length){
+    u = use(g.paper); gl.uniform3f(u.uLight, light[0] + P[0], light[1] + P[1], light[2] + P[2]); gl.uniform1i(u.uMap, 0); gl.bindVertexArray(g.sheet.vao);
+    for (const c of room.cards){ const w = CARD_W * room.m * c.s, h = CARD_H * room.m * c.s; gl.uniform3fv(u.uAt, c.p); gl.uniform3f(u.uX, c.x[0] * w, c.x[1] * w, c.x[2] * w); gl.uniform3f(u.uY, c.y[0] * h, c.y[1] * h, c.y[2] * h); gl.uniform3fv(u.uZ, c.z); gl.uniform1f(u.uBend, 0.05 + 0.025 * Math.sin(T * 1.1 + c.ph)); gl.uniform1f(u.uHot, c.hot); gl.bindTexture(gl.TEXTURE_2D, c.tex); gl.drawElements(gl.TRIANGLES, g.sheet.n, gl.UNSIGNED_SHORT, 0); }
+  }
+  // the paper and the letters are drawn once with no size at all: a program that is first used when the first ticket flies would cost that ticket its first frames
+  if (!g.warm){ g.warm = true; u = use(g.paper); const t = makeTex(); crisp(t, printOracle(1).c); g.first = t; gl.uniform1i(u.uMap, 0); gl.uniform3f(u.uX, 1e-6, 0, 0); gl.uniform3f(u.uY, 0, 1e-6, 0); gl.uniform3f(u.uZ, 0, 0, 1); gl.uniform3fv(u.uAt, P); gl.bindVertexArray(g.sheet.vao); gl.drawElements(gl.TRIANGLES, g.sheet.n, gl.UNSIGNED_SHORT, 0); }
+  // ---- the tank. In one's own room there is none
+  if (!view.passthrough){
+    gl.depthFunc(gl.LEQUAL); gl.depthMask(false); gl.useProgram(g.tank.p); u = g.tank.u; gl.uniform4f(u.uTan, view.tan[0], view.tan[1], view.tan[2], view.tan[3]); gl.uniform3fv(u.uEye, view.eye); gl.uniform3fv(u.uR, view.R); gl.uniform3fv(u.uU, view.U); gl.uniform3fv(u.uF, view.F); gl.uniform3fv(u.uC, P); gl.uniform3fv(u.uColA, C.A); gl.uniform3fv(u.uColB, C.B); gl.uniform3fv(u.uBg0, C.bg0); gl.uniform3fv(u.uBg1, C.bg1);
+    gl.uniform1f(u.uTime, T); gl.uniform1f(u.uFloor, room.floor); gl.uniform1f(u.uM, m); gl.uniform1f(u.uBreath, breath.exh - breath.inh); gl.uniform1f(u.uRich, lv > 0 ? 1 : 0); gl.bindVertexArray(g.tri.vao); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.depthFunc(gl.LESS);
+  }
+  // ---- the flood
+  gl.enable(gl.BLEND); gl.blendEquation(gl.FUNC_ADD); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+  const flood = (Q) => { u = use(Q); gl.uniform3fv(u.uW, room.W); gl.uniform1f(u.uAhead, clampN(acc, 0, 1) * Math.min(F.speed, 3.2)); gl.uniform1f(u.uHue, room.hue); gl.uniform1f(u.uLaw, F.law); gl.uniform1f(u.uFedAmt, fedAmt); gl.uniform3fv(u.uFedA, fedCols[0]); gl.uniform3fv(u.uFedB, fedCols[1]); gl.uniform3fv(u.uFedC, fedCols[2]); gl.uniform1f(u.uSee, room.see); gl.uniform4fv(u.uCalm, room.calm); gl.uniform1f(u.uWide, 0.0105 * Math.min(1, Math.pow(HOME_S * room.m, 0.62))); gl.uniform1f(u.uPx, view.px); };
+  const nst = Math.min(STREAKS[lv], room.n), k = room.newest, a0 = room.clock - room.stamp[k], a1 = room.clock - room.stamp[(k + 2) % 3], a2 = room.clock - room.stamp[(k + 1) % 3];
+  flood(g.streak); gl.uniform4f(u.uAges, a0, a1, a2, clampN(a0 / Math.max(1, a2 - a1), 0, 1)); gl.bindVertexArray(g.ways[k]); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, STREAK * 2, nst);
+  if (room.n > nst){ flood(g.dot); gl.bindVertexArray(g.dots); gl.drawArrays(gl.POINTS, nst, room.n - nst); }
+  if (g.wordN || g.warm === true){ g.warm = 1; u = use(g.word); gl.bindTexture(gl.TEXTURE_2D, g.words); gl.uniform1i(u.uMap, 0); gl.uniform3f(u.uGlow, 1, 0.05, 0.95); gl.bindVertexArray(g.wordV); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, g.wordN || 1); }
+  gl.depthMask(true); gl.disable(gl.BLEND); gl.bindVertexArray(null);
+}
+
+// ---------- the door ----------
+const plainName = (s) => { const t = s.replace(/[^A-Z ]/g, '').trim().toLowerCase(); return t.replace(/(^| )[a-z]/g, (c) => c.toUpperCase()); };
+const roomAsk = () => { if (room.asked <= 0) room.asked = 1.3; };
+const DIALS = [[K, 'foil', 'Foil', [0, 0.5, 1, 1.6]], [K, 'glyph', 'Letters', [0, 0.5, 1, 2]], [K, 'waveSpeed', 'Rings', [0.6, 1.25, 2.2]], [K, 'spiral', 'Spiral', [-2.4, 0, 1.4, 3]], [K, 'wobble', 'Wobble', [0, 1, 2.2]], [FK, 'sparks', 'Sparks', [MAXN * 0.35, MAXN * 0.65, MAXN]], [FK, 'strength', 'Breath', [0.5, 1, 1.8]], [FK, 'reach', 'Reach', [1.6, 2.4, 3.6]], [FK, 'tempo', 'Tempo', [0.6, 1, 1.8]], [FK, 'finger', 'Finger', [0.6, 1, 1.6]]];
+/** The bench's sliders as buttons: a press goes on to the next mark. The page's own slider goes along. */
+function turnDial([obj, key, , marks]){ const v = obj[key], next = marks.find((x) => x > v + Math.abs(v) * 0.02 + 0.001); obj[key] = next === undefined ? marks[0] : key === 'sparks' ? Math.round(next / 500) * 500 : next; const s = $('s-' + key); if (s){ s.value = obj[key]; $('o-' + key).textContent = +s.step >= 1 ? String(Math.round(obj[key])) : (+obj[key]).toFixed(2); } if (key !== 'sparks') poke(EYE, 0.7); }
+const xr = !window.GooXR ? { active: false } : GooXR.create({
+  gl, canvas: cv, tick: roomStep, draw: roomDraw, ar: true, minScale: 0.3, maxScale: 7,
+  home: { center: [0, 0.1, 0], radius: 1.2, size: 2.4 * HOME_S, height: 1.42, ahead: 0.78, yaw: 0 },
+  title: () => plainName(TEMPERS[temperIdx].name) + ' · ' + mood.toLowerCase() + (inhaled.length ? ` · holds ${inhaled.length} ${inhaled.length > 1 ? 'words' : 'word'}` : ''),      // the next prophecy says the words it holds
+  hint: () => {
+    const bare = xr.hands.some((h) => h.on && h.kind === 'hand'), pull = bare ? 'pinch' : 'trigger'; for (const id of ['left', 'right']) if (room.hold[id]){ if (room.hold[id].mode === 'card') return 'Read it. Give it to the eye, or let go and it hangs in the air'; if (room.hold[id].mode === 'word') return 'Give the word to the eye: the next prophecy will say it'; }
+    return room.knobs ? 'Every press turns one a little further' : bare ? 'Hold a pinch on the egg, let go: it answers. Pinch in the storm pulls sparks. Open palm under it: a nest' : `Hold the ${pull} on the egg, let go: it answers. In the storm it pulls sparks. Grip holds the world`;
+  },
+  menu: () => (room.knobs ? DIALS.map((d) => ({ id: d[1], label: d[2] + ' ' + (d[1] === 'sparks' ? Math.round(FK.sparks / MAXN * 100) + '%' : (+d[0][d[1]]).toFixed(1)), press: () => turnDial(d) })).concat([{ id: 'back', label: 'Back', on: true, press: () => { room.knobs = false; } }]) : [
+    { id: 'ask', label: 'Ask it', on: room.asked > 0, press: roomAsk }, { id: 'inhale', label: 'Inhale', press: () => $('bInhale').onclick() }, { id: 'poke', label: 'Poke', press: () => $('bPoke').onclick() },
+    { id: 'feed', label: 'Feed ticket', press: () => { const c = room.cards.filter((x) => x.state !== 'gulp').pop(); if (c) roomFeed(c); else roomAsk(); } },
+    { id: 'temper', label: 'Temper', press: () => setTemper(temperIdx + 1, true) }, { id: 'species', label: 'Species: ' + species, press: () => { const all = Object.keys(SPECIES); species = all[(all.indexOf(species) + 1) % all.length]; renderSpecies(); poke(EYE, 1.2); } },
+    { id: 'knobs', label: 'Knobs', press: () => { room.knobs = true; } }]),
+  trigger: { down: roomDown, up: roomUp }, buttons: { a: roomAsk, x: () => setTemper(temperIdx + 1, true) },
+  onStart: () => {
+    if (ptr && ptr.tk) ptr.tk.state = 'fly'; ptr = null; finger.down = false; finger.orb = 0; body.hold = 0; robbed = 0; roomGear(); roomLetters(); room.page = { light: lightT.slice() }; lightT = lightT.slice(); lookT = lookT.slice(); lastTouch = T;
+    prev = performance.now(); room.fresh = true; room.knobs = false; room.palm = null; room.asked = room.cup = room.see = 0; room.cupOn = false; room.hold.left = room.hold.right = room.touch.left = room.touch.right = null; for (const w of room.wells){ w.down = false; w.orb = 0; } room.words.length = 0; room.nextWord = 0.6; room.stamp.fill(room.clock - 60); RG.tip.fill(0);
+    for (let i = 0; i < NSP; i++){ const h = rnd(); SR[i] = 1.45 + 1.45 * h * (0.55 + 0.45 * h); SB[i * 4 + 3] = rnd(); born(i, false); SL[i] = 20 + rnd() * 130; } room.n = 0;
+    const mine = tickets.filter((t) => t.state !== 'eaten'); tickets = []; newest = null; for (const t of mine) newCard(t, [0, 0, 0]); setBreath('out', 3, 1.2); poke(EYE, 1.0);
+    room.docked = true; tell('It sees you. Hold it until it answers', 5);
+  },
+  onEnd: () => {      // back to the page: it looks straight ahead again, and the tickets come along
+    prev = performance.now(); face.yaw = face.pitch = 0; lightT = room.page.light; lookT = [0, 0]; body.hold = 0; robbed = 0; room.hold.left = room.hold.right = null; acc = 0; lastTouch = T; flashT = 9; resize(); camBasis(); const w = Math.min(W * 0.24, 150), all = room.cards.filter((c) => c.state !== 'gulp');
+    all.forEach((c, i) => tickets.push({ c: c.c, sh: tint(c.c, 'rgba(0,0,0,0.35)'), text: c.text, lines: c.lines, inks: c.inks, serial: c.serial, x: W * (i + 1) / (all.length + 1), y: H * 0.3, w, h: w * 1.5, s: 0.4, a: 0, vx: 0, vy: 0, va: 0, state: 'fly', ph: c.ph })); newest = tickets[tickets.length - 1] || null; while (room.cards.length) dropCard(room.cards[0]);
+  }
+});
+
 resize(); camBasis();
 { const eg = eggScreen(); bodyE.x = eg.x; bodyE.y = eg.y; bodyE.rx = eg.r * 0.9; bodyE.ry = eg.r * 1.12; }
 for (let i = 0; i < MAXN; i++) respawn(i);
@@ -1199,7 +1841,7 @@ window.__fo = {
   breath: (ph, dur, str) => setBreath(ph, dur || 3, str || 1), temper: (i) => setTemper(i, true), spit: () => spit(1.1),
   feedNewest: () => $('bFeed').onclick(), finger: (x, y, down) => { finger.x = x; finger.y = y; finger.down = !!down; finger.orb = 1; lastTouch = T; }, release: releaseFinger,
   squeeze: (on) => { if (on){ const e = eggScreen(); ptr = { start: { x: e.x, y: e.y, t: 0 }, last: { x: e.x, y: e.y, t: 0 }, vx: 0, vy: 0, moved: false, mode: 'egg', t0: T, hd: EYE }; } else endPtr(); },
-  setMode, state: () => ({ mood, breath: breath.phase, nActive, swallowedTotal, rate: rates, gulp, sizzle, hunger, robbed, stolen: stolenFrame / Math.max(1, nActive), inhaled: inhaled.slice(), words: words.length, fps: 1000 / frameAvg, stepMs, scale, halfFloat, tickets: tickets.length, fedAmt }),
+  setMode, xr, room, get gear(){ return RG; }, look: () => ({ look, lid, eyeSize, face, hold: body.hold, happy, T }), state: () => ({ mood, breath: breath.phase, nActive, swallowedTotal, rate: rates, gulp, sizzle, hunger, robbed, stolen: stolenFrame / Math.max(1, nActive), inhaled: inhaled.slice(), words: words.length, fps: 1000 / frameAvg, stepMs, scale, halfFloat, tickets: tickets.length, fedAmt }),
 };
 requestAnimationFrame(frame);
 })();

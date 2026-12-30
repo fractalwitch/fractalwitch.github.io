@@ -1,5 +1,6 @@
 <!doctype html><html><head><meta charset=utf8><link rel="stylesheet" href="/gooae/shell/gooae-shell.css">
 <script src="/gooae/shell/gooae-shell.js" data-toy="jelly-sea-oracle" data-dev="#devBtn" data-bar=".devbar" data-panel="header, .bench, .anatomy, .tank .say" data-frame="device"></script>
+<script src="/gooae/shell/gooae-xr.js"></script>
 <meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <title>Jelly Sea Oracle</title>
 <meta name="claude:viewport-fit-sides" content="cover">
@@ -540,7 +541,7 @@ function printOracle(seed){
 }
 
 // ================= GL =================
-const gl = cv.getContext('webgl2', { antialias: false, alpha: false, preserveDrawingBuffer: location.search.includes('test') });
+const gl = cv.getContext('webgl2', { antialias: false, alpha: false, xrCompatible: !!navigator.xr, preserveDrawingBuffer: location.search.includes('test') });
 if (!gl){ tank.insertAdjacentHTML('beforeend', '<div class="err">The jelly needs WebGL2. Try a current Chrome, Safari or Firefox.</div>'); return; }
 function sh(type, src){ const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; }
 const prog = gl.createProgram();
@@ -575,6 +576,7 @@ let W = 1, H = 1, dpr = 1, scale = matchMedia('(pointer: coarse)').matches ? 0.5
 const FOV = Math.tan(32 * Math.PI / 360);
 const cam = { pos: [0, 0.3, 9.4], target: [0, -0.8, 0] };
 const FLOOR = -2.9;
+let xr = { active: false };       // the headset, see far below. While somebody is inside, the page's own loop rests
 const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const norm = (a) => { const l = Math.hypot(...a) || 1; return a.map((v) => v / l); };
@@ -593,7 +595,7 @@ function resize(){
 new ResizeObserver(resize).observe(tank);
 
 // ================= the creature's state =================
-const J = { x: 0, y: 0.32, vx: 0, vy: 0 };
+const J = { x: 0, y: 0.32, z: 0, vx: 0, vy: 0, vz: 0 };       // z moves only in a headset
 const body = { yaw: 0, pitch: 0.22, roll: 0, vyaw: 0, vpitch: 0, jig: [0, 0], vjig: [0, 0], sq: 0, vsq: 0, hold: 0 };
 const swim = { ph: 0.6, t: 9, str: 1, c: 0 };
 const pokes = Array.from({ length: 8 }, () => ({ d: [0, 0, 1], t0: -99, amp: 0 })); let pokeI = 0;
@@ -608,7 +610,7 @@ const m3 = (A, B) => { const C = new Array(9); for (let r = 0; r < 3; r++) for (
 const mv = (M, v) => [M[0] * v[0] + M[1] * v[1] + M[2] * v[2], M[3] * v[0] + M[4] * v[1] + M[5] * v[2], M[6] * v[0] + M[7] * v[1] + M[8] * v[2]];
 const mtv = (M, v) => [M[0] * v[0] + M[3] * v[1] + M[6] * v[2], M[1] * v[0] + M[4] * v[1] + M[7] * v[2], M[2] * v[0] + M[5] * v[1] + M[8] * v[2]];
 let BODY = ry(0), HEART = ry(0), SQ = [1, 1, 1], JIG = [0, 0];
-const center = () => [J.x, J.y, 0];
+const center = () => [J.x, J.y, J.z];
 // local rest-shape point -> world, following the same squash / pinch / jiggle as the shader
 function toWorld(l){
   const pin = 1 - swim.c * 0.3 * ss(0.9, -0.15, l[1]);
@@ -726,6 +728,7 @@ function strumAll(){
 function stroke(str){
   swim.t = 0; swim.str = str;
   for (const ch of chains) if (ch.kind === 't') wave(ch, 0, 0.35 * str);
+  if (xr.active){ roomStroke(str); return; }
   for (let k = 0; k < 6 + str * 6; k++){ const ch = chains[Math.floor(Math.random() * 10)]; bubbles.push({ x: ch.scr[0] + (Math.random() - 0.5) * 10, y: ch.scr[1], vx: (Math.random() - 0.5) * 30, vy: -40 - Math.random() * 60, r: 1.5 + Math.random() * 3.5 * (H / 900), ph: Math.random() * 6, life: 0 }); }
 }
 const strokeEnv = (t) => t < 0.32 ? Math.sin(t / 0.32 * Math.PI / 2) : Math.exp(-(t - 0.32) * 3.2);
@@ -746,8 +749,9 @@ function stepParticles(dt){
 function stirSnow(p, vx, vy){ for (const s of snow){ const dx = s.x * W - p.x, dy = s.y * H - p.y; if (dx * dx + dy * dy < 3600){ s.vx += vx / W * 0.15; s.vy += vy / H * 0.15; } } }
 
 // ================= tickets in the sea =================
-let tickets = [], newest = null;
+let tickets = [], newest = null, eaten = null;       // eaten: the picture that hangs in its heart
 function spit(power = 1){
+  if (xr.active){ roomSpit(power); return; }
   const seed = Math.floor(Math.random() * 1e9), o = printOracle(seed), m = project(toWorld(MOUTH));
   const w = Math.min(W * 0.2, 120);
   const tk = { c: o.c, sh: tint(o.c, 'rgba(0,0,0,0.35)'), text: o.text, serial: o.serial, x: m[0], y: m[1], w, h: w * 1.5, s: 0.15, a: (Math.random() - 0.5) * 0.6,
@@ -757,9 +761,10 @@ function spit(power = 1){
   stroke(1.4 + power * 0.6); J.vy += 0.5 * power;
   poke([0, -1, 0], 1.2); poke([0, 1, 0.3], 0.8, true);
   body.vsq -= 4 * power; excite = 1.5;
-  const li = document.createElement('li'); li.innerHTML = `${o.text}<span>${o.serial} · ${o.lucky}</span>`; $('log').prepend(li); $('logEmpty').hidden = true;
+  logged(o);
   hunger = Math.min(1, hunger + 0.25);
 }
+function logged(o){ const li = document.createElement('li'); li.innerHTML = `${o.text}<span>${o.serial} · ${o.lucky}</span>`; $('log').prepend(li); $('logEmpty').hidden = true; }
 function feed(tk, node){
   if (!tk || tk.state === 'reel' || tk.state === 'eaten') return;
   if (!node) node = { ch: chains[Math.floor(Math.random() * 10)], i: 3 };
@@ -767,9 +772,9 @@ function feed(tk, node){
   wave(node.ch, node.i, 1.3); node.ch.reach = 1;
 }
 function digest(tk){
-  upload(ticketTex, tk.c); ticketOn = 0.0001;
+  eaten = tk.c; ticketOn = 0.0001; if (!xr.active) upload(ticketTex, tk.c);
   for (const ch of (tk.text + tk.serial)) if (ch.trim()) alphabet.add(ch);
-  buildAtlas();
+  if (!xr.active) buildAtlas();
   fed++; hunger = Math.max(0, hunger - 0.5); happy = 2.4; excite = 1.5;
   poke([0, -1, 0], 1.1, true); poke(norm([0.6, 0.4, 0.5]), 0.8, true); poke(norm([-0.6, 0.4, 0.5]), 0.8);
   body.vsq += 4; stroke(1.2);
@@ -962,7 +967,7 @@ tank.addEventListener('pointerleave', () => { lightT = [2, 3, 4]; });
 $('bSpit').onclick = () => spit(1.1);
 $('bPoke').onclick = () => poke(norm([Math.random() - 0.5, Math.random() * 0.6, 0.8]), 1.0);
 $('bStrum').onclick = strumAll;
-const feedNewest = () => { const t = newest && newest.state !== 'reel' && newest.state !== 'eaten' ? newest : tickets.filter((x) => x.state === 'sink' || x.state === 'rest').pop(); if (t) feed(t, nearestNode(t.x, t.y)); else spit(1); };
+const feedNewest = () => { if (xr.active){ roomFeed(); return; } const t = newest && newest.state !== 'reel' && newest.state !== 'eaten' ? newest : tickets.filter((x) => x.state === 'sink' || x.state === 'rest').pop(); if (t) feed(t, nearestNode(t.x, t.y)); else spit(1); };
 $('bFeed').onclick = feedNewest;
 
 // ================= loop =================
@@ -974,7 +979,31 @@ function setMood(){
   if (m !== mood){ mood = m; $('mood').textContent = 'MOOD: ' + m; }
 }
 let prev = performance.now(), started = false;
+/** Squash and jiggle: the jelly's own springs, the same on the page and in the room. */
+function springs(dt){
+  body.vsq += (90 * (0 - body.sq) - 7 * body.vsq) * dt; body.sq += body.vsq * dt;
+  for (let k = 0; k < 2; k++){ body.vjig[k] += (-40 * body.jig[k] - 3 * body.vjig[k]) * dt; body.jig[k] += body.vjig[k] * dt; }
+  SQ = [1 - body.sq * 0.55, (1 + body.sq) * (1 + 0.16 * swim.c), 1 - body.sq * 0.55]; JIG = [body.jig[0] * 0.25, body.jig[1] * 0.25];
+}
+/** What goes on inside it: excitement, colours, the turning heart, the light, hunger. */
+function feelings(dt){
+  excite = Math.min(1.5, Math.max(0, excite - dt * 0.35) + body.hold * dt * 1.5);
+  happy = Math.max(0, happy - dt);
+  const digesting = ticketOn > 0 && ticketOn < 1 ? 1 : 0;
+  hue += dt * (0.2 + excite * 1.6 + digesting * 3 + (happy > 0 ? 1.5 : 0));
+  roll += dt * rollDir * (0.12 + excite * 0.9);
+  heartYaw += dt * (0.3 + excite * 1.2 + digesting * 2);
+  HEART = m3(ry(heartYaw), rx(0.6 + 0.4 * Math.sin(T * 0.23) + look[1] * 0.3));
+  heartS += (1 + 0.14 * swim.c + excite * 0.1 + (happy > 0 ? 0.1 : 0) - heartS) * Math.min(1, dt * 6);
+  const glowT = (mood === 'DREAMING' ? 0.25 : 0.5) + excite * 0.4 + (happy > 0 ? 0.6 : 0) + digesting * 0.5 + swim.c * 0.3;
+  glow += (glowT - glow) * Math.min(1, dt * 4);
+  if (!reduceMotion && T > nextIdlePoke){ nextIdlePoke = T + 4 + Math.random() * 4; poke(norm([Math.random() - 0.5, Math.random() * 0.8, Math.random() - 0.5]), 0.35 * K.wobble, true); }
+  light = light.map((v, i) => v + (lightT[i] - v) * Math.min(1, dt * 3));
+  if (ticketOn > 0) ticketOn = Math.min(1, ticketOn + dt / 1.5);
+  hunger = Math.min(1, hunger + dt * 0.008);
+}
 function frame(now){
+  if (xr.active){ requestAnimationFrame(frame); return; }       // somebody is inside: the headset's loop calls step() and draws
   const dt = Math.min((now - prev) / 1000, 0.05); prev = now;
   frameAvg = frameAvg * 0.95 + dt * 1000 * 0.05;
   T += reduceMotion ? dt * 0.3 : dt;
@@ -997,9 +1026,7 @@ function frame(now){
   J.vx += ((0.4 * Math.sin(T * 0.11) * Math.min(1, xLim) - J.x) * 0.25 + K.current * 0.05 * Math.sin(T * 0.23)) * dt; J.vx *= 1 - 1.2 * dt; J.x += J.vx * dt;
   J.y = Math.max(-0.5, Math.min(yMax + 0.12, J.y)); J.x = Math.max(-xLim, Math.min(xLim, J.x));
   // squash + jiggle springs
-  body.vsq += (90 * (0 - body.sq) - 7 * body.vsq) * dt; body.sq += body.vsq * dt;
-  for (let k = 0; k < 2; k++){ body.vjig[k] += (-40 * body.jig[k] - 3 * body.vjig[k]) * dt; body.jig[k] += body.vjig[k] * dt; }
-  SQ = [1 - body.sq * 0.55, (1 + body.sq) * (1 + 0.16 * swim.c), 1 - body.sq * 0.55]; JIG = [body.jig[0] * 0.25, body.jig[1] * 0.25];
+  springs(dt);
   // orientation: spin with inertia, tilt top towards you, lean with the current
   if (!ptr || ptr.mode !== 'bell' || !ptr.moved){ body.yaw += body.vyaw; body.vyaw *= 0.93; body.yaw += (look[0] * 0.5 - body.yaw) * Math.min(1, dt * 0.25); }
   body.pitch += (0.24 - look[1] * 0.12 - body.pitch) * Math.min(1, dt * 1.5);
@@ -1009,20 +1036,7 @@ function frame(now){
   if (T - lastPointer > 2 && T > nextSaccade){ nextSaccade = T + 0.8 + Math.random() * 2.5; lookT = Math.random() < 0.3 ? [0, 0] : [(Math.random() - 0.5) * 1.4, (Math.random() - 0.5) * 0.9]; if (Math.random() < 0.3) rollDir *= -1; }
   look = look.map((v, i) => v + (lookT[i] - v) * Math.min(1, dt * 8));
   if (T > blinkWave + 0.8 && Math.random() < dt * 0.25) blinkWave = T;
-  excite = Math.min(1.5, Math.max(0, excite - dt * 0.35) + body.hold * dt * 1.5);
-  happy = Math.max(0, happy - dt);
-  const digesting = ticketOn > 0 && ticketOn < 1 ? 1 : 0;
-  hue += dt * (0.2 + excite * 1.6 + digesting * 3 + (happy > 0 ? 1.5 : 0));
-  roll += dt * rollDir * (0.12 + excite * 0.9);
-  heartYaw += dt * (0.3 + excite * 1.2 + digesting * 2);
-  HEART = m3(ry(heartYaw), rx(0.6 + 0.4 * Math.sin(T * 0.23) + look[1] * 0.3));
-  heartS += (1 + 0.14 * swim.c + excite * 0.1 + (happy > 0 ? 0.1 : 0) - heartS) * Math.min(1, dt * 6);
-  const glowT = (mood === 'DREAMING' ? 0.25 : 0.5) + excite * 0.4 + (happy > 0 ? 0.6 : 0) + digesting * 0.5 + swim.c * 0.3;
-  glow += (glowT - glow) * Math.min(1, dt * 4);
-  if (!reduceMotion && T > nextIdlePoke){ nextIdlePoke = T + 4 + Math.random() * 4; poke(norm([Math.random() - 0.5, Math.random() * 0.8, Math.random() - 0.5]), 0.35 * K.wobble, true); }
-  light = light.map((v, i) => v + (lightT[i] - v) * Math.min(1, dt * 3));
-  if (ticketOn > 0) ticketOn = Math.min(1, ticketOn + dt / 1.5);
-  hunger = Math.min(1, hunger + dt * 0.008);
+  feelings(dt);
   if (!started){ initChains(); started = true; }
   stepChains(dt); stepParticles(dt); stepTickets(dt); setMood();
 
@@ -1070,10 +1084,622 @@ for (const [key, label, min, max, step] of SLIDERS){
   s.oninput = () => { K[key] = +s.value; o.textContent = (+K[key]).toFixed(2); };
 }
 
+// ================= in the headset =================
+// The same oracle as a body in the room. The page looks for the bell with a hundred steps of a ray for every pixel, no headset can do that for two eyes:
+// in here the bell, the strings, the glands and the mirrored heart are real shapes, and what lies in the jelly is moved by the vertices the way the jelly would bend it.
+// One toy unit stays one toy unit (the bell is 2.3 across). The kit says how many of them make a metre.
+const TAU = Math.PI * 2, UPW = [0, 1, 0], TENT = 20, ARMS = 4, STRS = TENT + ARMS, LINKS = 26, ARM_N = 18, DENTS = 2, BUBS = 16;
+const CARD_W = 0.17, CARD_H = 0.255, SIZE = 0.16;     // metres: a ticket like a paperback, readable at arm's length; and a unit of the sea when it is hung for the first time
+const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), lerp = (a, b, k) => a + (b - a) * k, wrapA = (a) => a - TAU * Math.round(a / TAU);
+const put = (o, x, y, z) => { o[0] = x; o[1] = y; o[2] = z; return o; }, ease = (now, goal, dt, t) => goal + (now - goal) * Math.exp(-dt / t);
+const gap3 = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]), unit = (o) => { const l = Math.hypot(o[0], o[1], o[2]) || 1; o[0] /= l; o[1] /= l; o[2] /= l; return o; };
+const crossTo = (o, a, b) => put(o, a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]), chance = (i, k = 0) => { const x = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return x - Math.floor(x); };
+
+const R_HEAD = `#version 300 es
+precision highp float; precision highp int; precision highp sampler2D;
+#define TAU 6.2831853
+uniform float uT, uGlow, uM, uAir;                    // uM: toy units in a metre. uAir: 1 in one's own room, where there is no sea to look at
+uniform vec3 uEye, uColA, uColB, uColC, uBg0, uBg1, uLight, uC; uniform mat3 uB; uniform float uFloor;
+vec3 tone(vec3 c){ return pow(1.0 - exp(-max(c, vec3(0.0)) * 1.15), vec3(0.4545)); }
+vec3 ink(vec3 c, float s){ c = tone(c); return max(mix(vec3(dot(c, vec3(0.30, 0.52, 0.18))), c, s), 0.0); }     // foil over foil adds up to milk: every layer keeps more of its colour
+vec3 vivid(vec3 c){ float m = max(c.r, max(c.g, c.b)); return c * mix(c / m, vec3(1.0), 0.2); }     // the codex's milky colours, deep enough for black water
+vec3 hueRot(vec3 c, float a){ const vec3 k = vec3(0.57735); float ca = cos(a); return c * ca + cross(k, c) * sin(a) + k * dot(k, c) * (1.0 - ca); }
+float hash21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float caust(vec2 p, int n){ float c = 0.0; for (int i = 0; i < n; i++){ p = p * 1.6 + vec2(sin(p.y * 1.3 + uT * 0.4), cos(p.x * 1.1 - uT * 0.35)); c += abs(sin(p.x) + sin(p.y)); } return pow(max(0.0, 1.0 - c / (float(n) * 1.07)), 3.0); }
+// the water itself, whichever way one looks: darker below, light from a surface far above, a floor that glows under the bell
+vec3 water(vec3 ro, vec3 rd, int rich){
+  vec3 col = mix(uBg0, uBg1, smoothstep(-0.5, 0.7, rd.y));
+  vec2 s = rd.xz / (abs(rd.y) + 0.42); float sh = pow(max(rd.y + 0.25, 0.0), 1.5) * (0.5 + 0.5 * sin(s.x * 5.0 + s.y * 2.0 + uT * 0.15) * sin(s.x * 9.0 - s.y * 7.0 - uT * 0.11));
+  col += uColB * 0.09 * sh;
+  if (rd.y < -0.02){
+    float t = (uFloor - ro.y) / rd.y; vec3 fp = ro + rd * max(t, 0.0); vec2 dj = fp.xz - uC.xz; float r2 = dot(dj, dj);
+    vec3 fl = uBg0 * 1.5; if (rich > 0) fl += uColB * 0.32 * caust(fp.xz * 0.55, rich) * exp(-sqrt(r2) * 0.05);
+    fl += uColA * 0.10 * (0.5 + uGlow) * exp(-r2 * 0.06);
+    col = mix(col, fl, smoothstep(0.02, 0.10, -rd.y) * exp(-t * 0.018));
+  }
+  return col;
+}
+`;
+// how the bell stands and is bent right now: the same squash, pinch and jiggle as in bent() below
+const R_BODY = `
+uniform vec3 uSq; uniform vec2 uJig, uPin;
+vec3 place(vec3 q){ float lo = 1.0 - smoothstep(-0.15, 0.9, q.y), c = mix(uPin.x, uPin.y, lo); q.xz *= 1.0 - c * 0.3 * lo; q *= uSq; q.xz += uJig * (0.9 - q.y) * 0.5; return q; }
+vec3 world(vec3 q){ return uC + uB * q; }
+// what lies in the jelly is seen larger and nearer than it is, as in water. From below, through the open mouth, it is seen as it is
+vec3 lens(vec3 p, float w){
+  vec3 c = world(vec3(0.0, 0.32, 0.0)), d = c - uEye; float l = length(d); d /= l; w *= smoothstep(-0.35, 0.15, -dot(d, uB[1])) * smoothstep(1.2, 2.2, l);
+  vec3 r = p - c; float a = dot(r, d); vec3 s = r - d * a; p += (s * (0.24 - 0.14 * dot(s, s)) - d * a * 0.12 + s * 0.045 * sin(uT * 1.7 + a * 4.0)) * w;
+  vec3 q = (p - uC) * uB, S = vec3(1.05, 0.78, 1.05) * uSq; q.xz -= uJig * (0.9 - q.y) * 0.5; float g = length(q / S);       // and never pokes out of the skin
+  if (g > 0.82 && q.y > 0.0) p += uB * (q * ((0.82 + 0.18 * (1.0 - exp((0.82 - g) * 5.5))) / g - 1.0)); return p;
+}`;
+const R_LIGHT = `
+float pane(vec3 r, vec3 d, vec2 s){ float z = dot(r, d); vec3 x = normalize(cross(vec3(0.0, 1.0, 0.0), d)), y = cross(d, x); vec2 p = abs(vec2(dot(r, x), dot(r, y))) / max(z, 1e-3) / s; return z <= 0.0 ? 0.0 : (1.0 - smoothstep(0.72, 1.0, p.x)) * (1.0 - smoothstep(0.72, 1.0, p.y)); }
+vec3 glints(vec3 r, vec3 L){ return vec3(1.0, 0.97, 1.0) * pane(r, L, vec2(0.30, 0.20)) * 1.3 + uColB * pane(r, normalize(vec3(0.85, 0.22, -0.4)), vec2(0.13, 0.62)) * 0.9 + uColC * pane(r, normalize(vec3(-0.8, -0.2, 0.5)), vec2(0.14, 0.5)) * 0.8 + mix(uColB, vec3(1.0), 0.3) * pow(max(r.y, 0.0), 6.0) * 0.18; }
+vec3 filmOf(float thick, float nv, float slant){ float cosT = sqrt(max(1.0 - (1.0 - nv * nv) / 1.7689, 0.0)); return pow(0.5 + 0.5 * cos(TAU * (2.66 * thick * cosT + slant) / vec3(650.0, 532.0, 450.0)), vec3(2.2)) * 1.15; }
+vec3 wet(vec3 n, vec3 v, vec3 L, vec3 c, float gloss){ float nv = clamp(dot(n, v), 0.0, 1.0), f = 1.0 - nv; return c * (0.30 + 0.55 * max(dot(n, L), 0.0)) + c * f * f * 0.9 + glints(reflect(-v, n), L) * (0.14 + 0.9 * f * f * f) * gloss; }`;
+
+// ---------- all that is solid, in one draw: strings, pearls, arms, eyes, the heart, the glands ----------
+const SOLID_VS = `${R_HEAD}${R_BODY}
+in vec3 aPos; in vec4 aPart; uniform mat4 uVP; uniform vec3 uR, uU, uF, uLook; uniform highp sampler2D uX; uniform mat3 uH; uniform float uHeartS, uRoll, uTalk; uniform vec4 uEyes;
+flat out int K; out vec3 vN, vE, vO, vD; out vec4 vQ, vX; flat out vec3 vF, vUp;
+vec4 nd(int i, int k){ return texelFetch(uX, ivec2(i, k), 0); }
+void cord(int k, int n, float u, out vec3 p, out vec3 t, out float b){
+  float f = clamp(u, 0.0, 1.0) * float(n - 1); int i = int(min(floor(f), float(n - 2))); f -= float(i); vec4 B = nd(i, k), C = nd(i + 1, k), A = i > 0 ? nd(i - 1, k) : 2.0 * B - C, D = i < n - 2 ? nd(i + 2, k) : 2.0 * C - B; float g = f * f;
+  vec4 q = 0.5 * (2.0 * B + (C - A) * f + (2.0 * A - 5.0 * B + 4.0 * C - D) * g + (3.0 * B - A - 3.0 * C + D) * g * f); p = q.xyz; b = max(q.w, 0.0); t = 0.5 * ((C - A) + 2.0 * (2.0 * A - 5.0 * B + 4.0 * C - D) * f + 3.0 * (3.0 * B - A - 3.0 * C + D) * g).xyz;
+}
+void main(){
+  K = int(aPart.x + 0.5); vec3 p = vec3(0.0), n = vec3(0.0, 1.0, 0.0); vX = vec4(0.0); vQ = aPart; vO = aPos; vD = vec3(0.0); vF = vec3(0.0, 0.0, 1.0); vUp = vec3(0.0, 1.0, 0.0);
+  if (K < 2){                                           // a string, and the pearls on it
+    int k = int(aPart.y + 0.5); float u = K == 0 ? aPos.x : aPart.z, b; vec3 t; cord(k, ${LINKS}, u, p, t, b); t = normalize(t + vec3(0.0, -1e-6, 0.0)); float a = float(k) * 2.4;
+    float r = (0.0175 * (1.0 - 0.72 * u) + 0.0035) * (1.0 + 0.6 * b) * sqrt(clamp(u * 60.0, 0.0, 1.0)); vX = vec4(b, float(k), 0.0, 0.0);
+    if (K == 0){ vec3 s = normalize(cross(t, vec3(cos(a), 0.17, sin(a)))), q = cross(s, t); n = s * cos(aPos.y) + q * sin(aPos.y); if (u > 0.999) r = 0.0; p += n * r; vQ = vec4(u, aPos.y, 0.0, 0.0); }
+    else { float z = sqrt(max(0.0, 1.0 - dot(aPos.xy, aPos.xy))), rr = aPart.w * (1.0 - 0.5 * u) * (1.0 + 0.7 * b); n = uR * aPos.x + uU * aPos.y - uF * z; p += (uR * aPos.x + uU * aPos.y - uF * 0.95) * rr; vO = vec3(aPos.xy, z); vQ = vec4(u, 0.0, 0.0, aPart.w); }
+  } else if (K == 2){                                   // an arm: a ribbon far too long for itself at both edges
+    int k = int(aPart.y + 0.5); float u = aPos.x, c = aPos.y, b; vec3 t; cord(${TENT} + k, ${ARM_N}, u, p, t, b);
+    float f = clamp(u, 0.0, 1.0) * float(${ARM_N - 1}); int i = int(min(floor(f), float(${ARM_N - 2}))); f -= float(i); vec3 s = mix(nd(i, ${STRS} + k).xyz, nd(i + 1, ${STRS} + k).xyz, f); float sl = length(t) + 1e-6; t /= sl; s = normalize(s - t * dot(s, t) + 1e-6); vec3 q = cross(t, s);
+    float w = 0.150 * smoothstep(-0.02, 0.14, u) * (1.0 - 0.86 * u) * (1.0 + 0.8 * u) * (1.0 + 0.15 * b), am = (0.085 + 0.05 * uTalk) * smoothstep(0.0, 0.12, u) * (1.0 - 0.7 * u), ac = abs(c), ed = ac * sqrt(ac), sg = c < 0.0 ? 1.9 : 0.0, p1 = u * 38.0 + sg + float(k) * 1.7 - uT * 1.5, p2 = u * 59.0 + sg * 2.3 - uT * 2.1;
+    float wv = sin(p1) + 0.3 * sin(p2), dz = ed * (38.0 * cos(p1) + 17.7 * cos(p2)), zc = 1.5 * sqrt(ac) * (c < 0.0 ? -1.0 : 1.0) * wv;
+    p += s * c * w + q * ed * wv * am; n = normalize(cross(t * sl * float(${ARM_N - 1}) + q * dz * am, s * w + q * zc * am) + 1e-9); vX = vec4(b, float(k), 0.0, 0.0); vQ = vec4(u, c, ed * wv, 0.0);
+  } else if (K == 3){                                   // an eye of the margin: eight of them, all of one mind
+    float a = aPart.y * TAU / 8.0 + 0.5627; vec3 od = normalize(uB * vec3(cos(a), -0.08, sin(a))), c = world(place(vec3(cos(a) * 1.10, -0.065, sin(a) * 1.10))) + od * 0.03, to = normalize(uLook - c); to = normalize(to + od * max(0.0, 0.62 - dot(od, to)) * 1.5);
+    n = aPos; p = c + aPos * 0.074; vF = to; vUp = normalize(uB[1] - to * dot(uB[1], to) + 1e-5); float bl = uEyes.z - aPart.y * 0.05; vX = vec4(uEyes.x * smoothstep(0.0, 0.1, abs(bl - 0.09)), aPart.y, uEyes.y, uEyes.w);
+  } else if (K == 4){                                   // the heart: a cube of mirrors, looking inwards
+    float s = uHeartS * 0.215; vec3 q = uH * aPos * s + vec3(0.0, 0.42, 0.0); p = lens(world(q), 1.0); n = uB * (uH * aPart.yzw); vD = ((world(q) - uEye) * uB) * uH;
+  } else {                                              // four horseshoe glands, round the heart
+    float a = aPart.y * TAU / 4.0 + TAU / 8.0 + uRoll * 0.15, b = aPos.x * 2.2, r = 0.155 + 0.01 * sin(uT * 1.2 + aPart.y * 2.0); vec3 o = vec3(cos(a), 0.0, sin(a)), s = vec3(-o.z, 0.0, o.x), o2 = o * 0.86 + vec3(0.0, 0.51, 0.0), di = o2 * cos(b) + s * sin(b), nn = di * cos(aPos.y) + cross(s, o2) * sin(aPos.y);
+    p = lens(world(place(o * 0.53 + vec3(0.0, 0.17, 0.0) + di * r + nn * 0.034 * aPos.z * (1.0 + 0.08 * sin(b * 7.0 + uT * 2.0)))), 0.8); n = uB * nn; vX = vec4(aPart.y, 0.0, 0.0, 0.0); vQ = vec4(aPos.x, aPos.y, 0.0, 0.0);
+  }
+  vN = n; vE = uEye - p; gl_Position = uVP * vec4(p, 1.0);
+}`;
+const SOLID_FS = `${R_HEAD}${R_LIGHT}
+flat in int K; in vec3 vN, vE, vO, vD; in vec4 vQ, vX; flat in vec3 vF, vUp; uniform vec3 uR, uU, uF; uniform sampler2D uTicket; uniform float uTicketOn, uHue, uSpiral, uExcite, uTalk; uniform int uDeep; out vec4 o;
+// The page's mirror vault: light runs along the edges of a box of mirrors, the bounces go on for ever, the ticket it ate last hangs on both end walls.
+// The page asks all twelve edges at every bounce. Here only the wall that is hit is asked: an edge lies on its wall anyway
+vec3 vault(vec3 p, vec3 d){
+  vec3 ad = abs(d), acc = vec3(0.0); int cax = ad.x >= ad.y && ad.x >= ad.z ? 0 : ad.y >= ad.z ? 1 : 2; float att = 1.0, go = 0.0;
+  for (int b = 0; b < 10; b++){
+    if (b >= uDeep) break;
+    vec3 sd = vec3(d.x >= 0.0 ? 1.0 : -1.0, d.y >= 0.0 ? 1.0 : -1.0, d.z >= 0.0 ? 1.0 : -1.0), tt = (sd - p) / (d + sd * 1e-5); float T = max(min(tt.x, min(tt.y, tt.z)), 0.0); int ax = tt.x <= tt.y && tt.x <= tt.z ? 0 : tt.y <= tt.z ? 1 : 2;
+    p += d * T; go += T; vec2 w = ax == 0 ? p.zy : ax == 1 ? p.xz : p.xy, e = 1.0 - abs(w); float px = 0.018 + 0.009 * go;
+    vec2 run = 0.5 + 0.5 * sin(w.yx * 2.6 - uT * 2.6 + float(b) * 2.1 + vec2(0.0, 2.0)); run *= run; run *= run; run = 0.55 + 2.2 * run;
+    float g = dot(exp(-e * e / (px * px)), run) + 0.07 * dot(exp(-e * 7.0), run); acc += mix(uColA, uColB, (b & 1) == 1 ? 0.75 : 0.0) * g * att;
+    if (ax == cax){ vec2 uv = w / vec2(0.62, 0.93) * 0.5 + 0.5; if (uTicketOn > 0.01 && uv.x > 0.0 && uv.x < 1.0 && uv.y > 0.0 && uv.y < 1.0){ vec4 tx = textureLod(uTicket, vec2(uv.x, 1.0 - uv.y), 2.0 + 0.5 * float(b)); acc += tx.rgb * tx.a * (1.0 - smoothstep(0.62, 0.86, dot(tx.rgb, vec3(0.3333)))) * att * uTicketOn * 0.8; }
+      else if (uTicketOn < 0.99) acc += uColC * (1.0 - uTicketOn) * att * 0.5 * (1.0 - smoothstep(0.02, 0.05 + 0.02 * go, abs(length(w) - 0.42 - 0.12 * cos(atan(w.y, w.x) * 5.0 + uT * 0.4)))); }       // nothing eaten yet: a flower of light waits there
+    float tw = ax == cax ? uSpiral * 0.07 : 0.0, c = cos(tw), s = sin(tw); mat2 r = mat2(c, s, -s, c);
+    if (ax == 0){ d.x = -d.x; p.yz = r * p.yz; d.yz = r * d.yz; } else if (ax == 1){ d.y = -d.y; p.xz = r * p.xz; d.xz = r * d.xz; } else { d.z = -d.z; p.xy = r * p.xy; d.xy = r * d.xy; }
+    p = clamp(p, -0.9999, 0.9999); att *= ax == cax ? 0.80 : 0.42; if (att < 0.02) break;
+  }
+  return acc * 1.35;
+}
+void main(){
+  vec3 n = normalize(vN), v = normalize(vE), L = normalize(uLight - (uEye - vE)), A = vivid(uColA), B = uColB, C3 = uColC, c = vec3(0.0); if (length(vE) < 0.06 * uM) discard;
+  if (K == 1) n = normalize(uR * vO.x + uU * vO.y - uF * sqrt(max(0.0, 1.0 - dot(vO.xy, vO.xy)))); if (dot(n, v) < 0.0) n = -n; float nv = clamp(dot(n, v), 0.0, 1.0), f = 1.0 - nv;
+  float spec = pow(max(dot(reflect(-v, n), L), 0.0), 48.0); vec3 foil = vec3(0.0); if (uDeep > 3 && K != 2 && K != 4) foil = filmOf(330.0 + 130.0 * sin(vQ.x * 9.0 + vX.y), nv, 0.0) * f;       // the last resort does without the foil
+  if (K == 0){ float u = vQ.x, b = vX.x; vec3 s = mix(A, mix(A, C3, 0.6), smoothstep(0.15, 0.9, u)), deep = s * s * 0.9;       // a wet glass cord: dark flesh, a thread of light in it, foil at its edges
+    c = deep * (0.16 + 0.34 * max(dot(n, L), 0.0)) + s * pow(nv, 7.0) * (0.55 + 0.45 * pow(0.5 + 0.5 * sin(u * 163.0), 4.0)) + foil * 0.42 + s * f * f * 0.5 + vec3(1.0) * spec * 0.75;
+    c = mix(c, mix(B, vec3(1.0), 0.25 + 0.4 * nv) * (0.8 + 0.8 * b), min(1.0, b * 1.1)); }
+  else if (K == 1){ float b = vX.x, r = fract(vX.y * 0.37 + vQ.x * 7.0); vec3 s = r > 0.62 ? C3 : r > 0.30 ? B : A; float in_ = max(dot(n, normalize(v * 0.55 - L)), 0.0);       // a pearl of glass: the light goes in on one side and gathers on the other
+    c = s * s * (0.22 + 0.45 * max(dot(n, L), 0.0)) + s * (0.10 + 1.05 * in_ * in_ * in_) + foil * 0.75 + glints(reflect(-v, n), L) * (0.22 + 0.6 * f * f) + vec3(1.0) * spec * 1.1 + mix(B, vec3(1.0), 0.6) * b * (0.5 + 0.8 * nv); }
+  else if (K == 2){ float u = vQ.x, ac = abs(vQ.y), b = vX.x, rib = 1.0 - smoothstep(0.03, 0.24, ac), lace = smoothstep(0.66, 1.0, ac); vec3 s = mix(C3, A, smoothstep(0.35, 0.98, ac)); c = wet(n, v, L, s, 0.9) + s * (0.22 + 0.5 * f * f); c *= 0.62 + 0.38 * smoothstep(-0.9, 0.9, vQ.z);
+    c += mix(C3, vec3(1.0), 0.18) * rib * (0.75 + 0.4 * sin(u * 40.0 - uT * 5.0) * (0.3 + uTalk)) + filmOf(330.0 + 160.0 * sin(u * 9.0 + vQ.z * 2.0), nv, 0.0) * lace * 0.45 + mix(B, C3, 0.35) * b * 0.8; }
+  else if (K == 3){
+    vec3 F = normalize(vF), Up = normalize(vUp), S = cross(Up, F); float a = dot(n, F), r0 = length(vec2(dot(n, S), dot(n, Up))); vec2 q = vec2(dot(n, S), dot(n, Up)), par = vec2(dot(v, S), dot(v, Up)) * 0.16; float r = length(q - par * (1.0 - smoothstep(0.2, 0.75, r0))); if (a < 0.0) r = 2.0 - r0;
+    float an = atan(q.y, q.x), str = 0.5 + 0.5 * sin(an * 19.0 + 2.0 * sin(an * 5.0)), ir = 1.0 - smoothstep(0.60, 0.65, r); vec3 I = mix(C3, B, smoothstep(0.30, 0.62, r + 0.05 * str)) * (0.55 + 0.6 * str), W = mix(vec3(0.62, 0.36, 1.0), vec3(1.55, 1.45, 1.6), smoothstep(-0.5, 0.6, dot(n, L))) * (0.45 + 0.55 * nv) + foil * 0.6;
+    W = mix(W, C3, smoothstep(0.86, 1.3, r) * 0.7); c = mix(W, I, ir); c = mix(c, vec3(0.010, 0.0, 0.03), 1.0 - smoothstep(vX.w - 0.03, vX.w + 0.03, length(q - par))); c *= 0.3 + 0.7 * smoothstep(0.0, 0.08, abs(r - 0.63));
+    float op = vX.x, hp = vX.z, top = mix(-0.30, 1.12, op) - 0.30 * hp - 0.22 * q.x * q.x * (1.0 - hp), low = mix(-0.36, -1.2, op) + 0.62 * hp - 0.45 * hp * q.x * q.x, lid = max(smoothstep(top - 0.03, top + 0.03, q.y), 1.0 - smoothstep(low - 0.03, low + 0.03, q.y)); if (a < -0.05) lid = 1.0;       // happy eyes are little bows
+    c += vec3(1.0) * (1.0 - smoothstep(0.12, 0.17, length(q - par * 0.5 - vec2(-0.22, 0.28)))) * 0.95 + glints(reflect(-v, n), L) * 0.2; c = mix(c, wet(n, v, L, A, 1.2) + A * 0.25, lid); c += B * f * f * 0.5; }
+  else if (K == 4){
+    vec3 d = normalize(vD), a = abs(vO); float m1 = max(a.x, max(a.y, a.z)), m3 = min(a.x, min(a.y, a.z)), m2 = a.x + a.y + a.z - m1 - m3, fw = fwidth(m2) + 1e-4;
+    c = hueRot(vault(clamp(vO, -0.9999, 0.9999), d), uHue) + B * 0.05; c = max(c, 0.0); float g = max(c.r, max(c.g, c.b)); c = max(mix(vec3(dot(c, vec3(0.3333))), c, 1.35), 0.0); if (g > 1.0) c *= (1.0 + 0.7 * (1.0 - exp((1.0 - g) * 0.8))) / g;
+    c += glints(reflect(-v, n), L) * (0.10 + 0.6 * f * f); c = mix(c, mix(B, vec3(1.0), 0.4) * (1.0 + 0.5 * uExcite), smoothstep(0.955 - fw, 0.955 + fw, m2) * 0.9); }
+  else { vec3 s = hueRot(C3, uHue * 0.3); s = vivid(max(s, 0.0)); c = wet(n, v, L, s * s, 1.1) + s * (0.18 + 0.45 * uGlow) * nv * nv * (0.7 + 0.3 * sin(vQ.x * 21.0 + uT * 2.0)) + foil * 0.4 + vec3(1.0) * spec * 0.6; }
+  o = vec4(tone(c), 1.0);
+}`;
+
+// ---------- all that one looks through, in one draw, from the farthest skin to the nearest ----------
+const SHEER_VS = `${R_HEAD}${R_BODY}
+in vec3 aPos, aNrm; in vec4 aPart; uniform mat4 uVP; uniform vec3 uR, uU, uF; uniform highp sampler2D uX; uniform vec4 uWave[8], uDent[${DENTS}], uBub[${BUBS}], uBox; uniform vec2 uAmp[8]; uniform float uIdle, uLetters;
+flat out int K; out vec3 vN, vE, vO, vV; out vec4 vQ; flat out vec2 vCell;
+vec4 nd(int i, int k){ return texelFetch(uX, ivec2(i, k), 0); }
+void main(){
+  K = int(aPart.x + 0.5); vec3 p = vec3(0.0), n = aNrm, q = aPos; vO = aPos; vQ = aPart; vV = vec3(0.0); vCell = vec2(0.0);
+  if (K < 2){                                           // the bell, outside and inside. A ring of light lifts it, a finger dents it
+    vec3 qn = normalize(q - vec3(0.0, 0.25, 0.0)), g = vec3(0.0), dn = vec3(0.0); float dd = 0.0, tr = 0.0, a = aPart.z, si = K == 0 ? 1.0 : -1.0, lo = 1.0 - smoothstep(-0.12, 0.4, q.y), low = 1.0 - smoothstep(-0.1, 0.25, q.y);
+    for (int i = 0; i < 8; i++){ if (uAmp[i].y < 0.004) continue; float c = clamp(dot(qn, uWave[i].xyz), -1.0, 1.0), x = acos(c) - uWave[i].w, b = uAmp[i].x * exp(-x * x * 28.6); dd += b; g += (uWave[i].xyz - qn * c) / max(sqrt(1.0 - c * c), 0.05) * b * x * 57.0; tr += uAmp[i].y * smoothstep(-1.2, -0.06, x) * (1.0 - smoothstep(-0.06, 0.1, x)); }
+    float am = K == 0 ? 0.08 : 0.03; q += aNrm * dd * am * si;
+    for (int i = 0; i < ${DENTS}; i++){ if (abs(uDent[i].w) < 0.002) continue; vec3 z = q - uDent[i].xyz; float k = exp(-dot(z, z) * 8.0) * uDent[i].w; q -= normalize(uDent[i].xyz - vec3(0.0, 0.25, 0.0)) * k; dn += z * k * 16.0; }
+    n = normalize(aNrm - g * am * si - dn * 0.9 * si);
+    q += qn * min(1.0, length(aPos.xz) * 1.6) * (0.014 * sin(uT * 1.4 + aPos.y * 3.0 + a * 3.0) + 0.012 * sin(3.1 * aPos.x + uT * 1.3) * sin(2.7 * aPos.z - uT)) * uIdle; q.xz *= 1.0 + 0.045 * cos(8.0 * a) * lo; q.y -= 0.035 * cos(8.0 * a) * low;
+    float l2 = 1.0 - smoothstep(-0.15, 0.9, aPos.y), s = 1.0 - mix(uPin.x, uPin.y, l2) * 0.3 * l2; n = uB * normalize(vec3(n.x / (s * uSq.x), n.y / uSq.y, n.z / (s * uSq.z))); p = world(place(q)); vQ = vec4(aPart.y, tr, dd, a); vV = (p - uEye) * uB;
+  } else {
+    vec3 c; float r;
+    if (K == 2){ vec4 b = uBub[int(aPart.y + 0.5)]; c = b.xyz; r = b.w; }                                             // a bubble
+    else if (K == 3){ vec3 h = aPart.yzw, w = fract(h * 7.0 + vec3(0.05 * sin(uT * 0.21 + h.x * 9.0), -0.03 * uT * (0.5 + h.y), 0.05 * cos(uT * 0.17 + h.z * 9.0)) * 0.7 - uBox.xyz / uBox.w) - 0.5; c = uBox.xyz + w * uBox.w; r = uM * (0.0016 + 0.0034 * h.z * h.z) * (1.0 - smoothstep(0.34, 0.5, length(w))) * smoothstep(0.3, 0.6, distance(c, uEye) / uM); vQ = vec4(h, 0.0); }     // marine snow, a box of it that goes where it is looked at
+    else if (K == 4){ int i = int(aPart.z + 0.5), k = int(aPart.y + 0.5); vec4 a = nd(i, k); float b = a.w; c = a.xyz - uF * 0.03 + uR * 0.075 * sin(float(i) + uT * 4.0); r = 0.058 * smoothstep(0.4, 0.7, b); float ch = 1.0 + mod(floor(float(i) * 7.0 + float(k) * 3.0 + uT * 3.0), uLetters); vCell = vec2(mod(ch, 8.0), floor(ch / 8.0)); vQ = vec4(b, 0.0, 0.0, 0.0); }      // letters drip off a string where a wave runs
+    else { int i = int(aPos.x + 0.5), k = int(aPart.y + 0.5), nn = k < ${TENT} ? ${LINKS} : ${ARM_N}; vec4 a = nd(i, k), b = nd(min(i + 1, nn - 1), k), z = nd(max(i - 1, 0), k); vec3 t = normalize(b.xyz - z.xyz + vec3(0.0, -1e-6, 0.0)), sd = normalize(cross(uEye - a.xyz, t)); float u = float(i) / float(nn - 1); r = (k < ${TENT} ? 0.085 : 0.20) * (1.0 - 0.7 * u) * (1.0 + 0.5 * a.w); vQ = vec4(aPos.y, u, a.w, k < ${TENT} ? 0.0 : 1.0); p = a.xyz + sd * aPos.y * r; vN = -uF; vE = uEye - p; gl_Position = uVP * vec4(p, 1.0); return; }     // the glow in the water along a string
+    p = r < 1e-5 ? vec3(0.0, -999.0, 0.0) : c + (uR * aPos.x + uU * aPos.y) * r; n = -uF;
+  }
+  vN = n; vE = uEye - p; gl_Position = uVP * vec4(p, 1.0);
+}`;
+const SHEER_FS = `${R_HEAD}${R_LIGHT}
+flat in int K; in vec3 vN, vE, vO, vV; in vec4 vQ; flat in vec2 vCell; uniform vec3 uR, uU, uF; uniform sampler2D uText; uniform float uFoil, uMurk, uGlyph, uIdle, uLetters, uExcite; uniform int uRich; out vec4 o;
+// glowing letters where a ripple has just passed: the page's grid, but with fewer of them in a row toward the crown, so nobody who looks from above sees them squeezed
+float scars(vec3 q, float a, float lum, float tr){
+  float th = acos(clamp(q.y, -1.0, 1.0)) / 3.14159265 * 24.0, row = floor(th), nn = max(5.0, floor(56.0 * sin((row + 0.5) / 24.0 * 3.14159265) + 0.5)), x = (0.25 - a / TAU) * nn + row * 0.37, col = mod(floor(x), nn); vec2 cell = vec2(col, row), f = vec2(fract(x), fract(th));
+  float h = hash21(cell + floor(uT * 2.5 + hash21(cell) * 5.0)), ch = 1.0 + floor(clamp(0.25 + lum * 0.6 + tr * 0.3 + (h - 0.5) * 0.45, 0.0, 0.999) * uLetters), fw = fwidth(vO.y) + length(fwidth(vO.xz));
+  return textureLod(uText, (vec2(mod(ch, 8.0), floor(ch / 8.0)) + 0.1 + f * 0.8) / 8.0, max(log2(max(fw * 400.0, 1.0)) - 0.9, 0.0)).a;
+}
+void main(){
+  vec3 n = normalize(vN), v = normalize(vE); float nr = smoothstep(0.09, 0.19, length(vE) / uM); if (nr <= 0.0) discard;       // nearer than a hand is wide it is not there
+  if (K == 2){ float r = length(vO.xy); if (r > 1.0) discard; float e = smoothstep(0.62, 0.95, r) * (1.0 - smoothstep(0.93, 1.0, r)); vec3 c = mix(uColB, uColC, 0.5 + 0.5 * vO.y), C = c * e * 0.8 + vec3(0.95) * (1.0 - smoothstep(0.12, 0.26, length(vO.xy - vec2(-0.38, 0.42)))) + c * (1.0 - smoothstep(0.1, 0.3, length(vO.xy - vec2(0.36, -0.45)))) * 0.5; o = vec4(C, 0.35 * max(C.r, max(C.g, C.b))) * nr; return; }
+  if (K == 3){ float r = dot(vO.xy, vO.xy); if (r > 1.0) discard; r = 1.0 - r; r *= r; o = vec4(mix(vec3(0.95, 0.91, 1.0), vQ.x > 0.7 ? uColC : uColB, vQ.x > 0.4 ? 0.6 : 0.1) * r * (0.35 + 0.45 * vQ.z), r * 0.2); return; }
+  if (K == 4){ float a = texture(uText, (vCell + 0.08 + (vec2(vO.x, -vO.y) * 0.5 + 0.5) * 0.84) / 8.0).a * min(1.0, vQ.x) * nr; o = vec4(mix(uColB, vec3(1.0), step(0.9, vQ.x)) * a, a * 0.4); return; }
+  if (K == 5){ float e = max(0.0, 1.0 - abs(vQ.x)), b = vQ.z; e *= e; o = vec4(tone(mix(mix(vivid(uColA), uColC, vQ.w), uColB, min(b, 1.0) * 0.6) * e * (0.055 + 0.05 * vQ.w + 0.24 * b)) * (1.0 - vQ.y * vQ.y) * nr, 0.0); return; }
+  vec3 L = normalize(uLight - (uEye - vE)), H = normalize(L + v), A = vivid(uColA), B = uColB, C3 = uColC; float s0 = dot(n, v); bool back = K == 0 ? s0 < 0.0 : s0 > 0.0; if (s0 < 0.0) n = -n;
+  float nv = clamp(abs(s0), 0.0, 1.0), f = 1.0 - nv, fr = pow(f, 2.2), tr = min(vQ.y, 1.3), nh = max(dot(n, H), 0.0); vec3 q = normalize(vO - vec3(0.0, 0.25, 0.0)), C; float a;
+  float thick = 300.0 + 240.0 * (0.5 + 0.5 * sin(q.x * 5.0 + uT * 0.3) * sin(q.y * 6.0 - uT * 0.2)) + 560.0 * tr; vec3 gd = normalize(cross(n, vec3(0.0, 1.0, 0.0)) + vec3(1e-4)), film = filmOf(thick, nv, uFoil * 520.0 * dot(v + L, gd));
+  vec3 dl = normalize(vV), c0 = cross(dl, vec3(0.0, 0.42, 0.0) - vO); float hd = dot(c0, c0), rim = exp(-pow((vO.y + 0.1) / 0.075, 2.0));
+  if (K == 0){
+    float drift = smoothstep(0.66, 0.95, sin(q.x * 3.0 + uT * 0.4) * sin(q.y * 2.5 - uT * 0.31) * sin(q.z * 3.2 + uT * 0.5) * 0.5 + 0.5), gm = clamp((tr * 1.7 + drift * 0.45 * uIdle + 0.10) * uGlyph, 0.0, 1.0), gA = gm > 0.02 && uRich > 0 ? scars(q, vQ.w, dot(film, vec3(0.333)), tr) : 0.0;
+    if (back){                                          // the far wall: the sea behind it, bent, and what the foil makes of it
+      vec3 rr = refract(-v, n, 0.752); C = uAir > 0.5 ? vec3(0.0) : water(uEye - vE, rr, 0) * mix(vec3(1.0), B, 0.3) * 1.2; if (uRich > 1) C += mix(B, A, 0.35) * caust(vO.xz * 3.2 + vO.y, 2) * 0.22;
+      C += A * fr * 0.20 + film * (0.05 + 0.24 * fr) * uFoil + A * tr * 0.12 + (film * 1.1 + C3 * 0.5) * gA * gm * 0.30 + C3 * rim * 0.06 * (0.5 + uGlow); a = uAir > 0.5 ? 0.42 + 0.3 * f : 0.80; }
+    else {
+      C = A * (0.05 + 0.55 * fr) + film * (0.10 + 0.35 * pow(nh, 36.0) + 0.85 * fr) * uFoil; a = clamp(uMurk + 0.55 * fr + gm * gA * 0.5 + rim * 0.35, 0.0, 0.95); C *= a * 1.15;
+      C += vec3(1.0) * pow(nh, 300.0) * 0.6 + glints(reflect(-v, n), L) * mix(vec3(1.0), film * 1.3 + 0.1, 0.5) * (0.07 + 0.55 * f * f * f * f); C += (film * 1.4 + C3 * 0.5) * gA * gm * 1.6 + A * rim * 0.45 * (0.5 + uGlow);
+      a = max(a, 0.62 * smoothstep(0.18, 0.9, gm));                          // where the letters stand the foil is dark, or nobody could read them
+      C += B * 0.30 * exp(-hd * 14.0) * (0.35 + 0.6 * uExcite + uGlow * 0.4); }
+    C += mix(B, film, 0.4) * min(vQ.z, 1.5) * (back ? 0.15 : 0.55);
+  } else {                                              // the roof of the mouth: sixteen canals that fork toward the rim
+    float rr = length(vO.xz), can = pow(0.5 + 0.5 * cos(16.0 * vQ.w + 1.2 * sin(rr * 7.0)), 18.0) * smoothstep(0.14, 0.35, rr), fork = pow(0.5 + 0.5 * cos(32.0 * vQ.w), 12.0) * smoothstep(0.55, 0.8, rr); a = 0.10 + 0.28 * fr + 0.25 * max(can, fork * 0.6);
+    C = mix(uBg1, A, 0.10 + 0.35 * fr) * a + mix(C3, A, smoothstep(0.2, 0.9, rr)) * (can + 0.6 * fork) * (0.16 + 0.22 * uGlow) * (back ? 0.5 : 1.0) + film * fr * 0.22 * uFoil + C3 * tr * 0.10 + B * 0.25 * exp(-hd * 12.0) * (0.4 + uGlow) * (back ? 0.0 : 1.0); }
+  o = vec4(ink(C * 0.72, 1.45), min(1.0, a)) * nr;
+}`;
+
+// ---------- the sea round whoever is in it, painted last and only where nothing stands ----------
+const SEA_VS = `#version 300 es
+in vec2 aPos; out vec2 q; void main(){ q = aPos * 0.5 + 0.5; gl_Position = vec4(aPos, 1.0, 1.0); }`;
+const SEA_FS = `${R_HEAD}
+in vec2 q; uniform vec4 uTan; uniform vec3 uR, uU, uF; uniform int uRich; out vec4 o;
+void main(){
+  vec3 rd = normalize(uF + uR * mix(uTan.x, uTan.y, q.x) + uU * mix(uTan.z, uTan.w, q.y)), col = water(uEye, rd, uRich > 1 ? 3 : uRich > 0 ? 2 : 0);
+  float el = rd.y / max(length(rd.xz), 1e-3);
+  if (uRich > 0 && el > -0.12 && el < 0.75){            // the Bubble Cathedral, far off on the sea floor, all the way round
+    float az = atan(rd.x, -rd.z) / TAU * 7.0, id = floor(az), h = fract(sin(mod(id, 7.0) * 41.3 + 2.0) * 437.5), r = 0.15 + 0.15 * h; vec2 p = vec2((fract(az) - 0.5) * 0.898, el + 0.05); float dd = length(p) - r, in1 = 1.0 - smoothstep(-0.004, 0.004, dd), up = smoothstep(-0.05, 0.02, el);
+    vec3 c = mix(uColA, uColB, 0.25 + 0.5 * h); float rib = pow(0.5 + 0.5 * cos(atan(p.x, p.y) * 9.0), 24.0) * smoothstep(-r, 0.0, dd); vec2 p2 = p - vec2(r * 0.95, 0.0); float d2 = length(p2) - r * 0.42;
+    col += c * up * (0.10 * exp(-dd * dd * 2600.0) + in1 * (0.022 + 0.05 * exp(dd * 14.0) + 0.05 * rib * exp(dd * 5.0)) + 0.06 * exp(-d2 * d2 * 5000.0) + 0.02 * step(d2, 0.0));
+  }
+  if (uRich > 1 && rd.y > 0.25){ vec2 s = rd.xz / rd.y; col += mix(uColB, vec3(1.0), 0.15) * caust(s * 1.7 + 3.0, 2) * 0.16 * smoothstep(0.25, 0.9, rd.y); }       // light on the surface, high above
+  vec3 dc = uC - uEye; float t = max(dot(dc, rd), 0.0), hz = length(dc - rd * t); col += vivid(uColA) * 0.05 * exp(-hz * hz * 0.35) * (0.4 + uGlow);      // it lights the water round itself
+  o = vec4(ink(col, 1.3) + (hash21(gl_FragCoord.xy) - 0.5) / 255.0, 1.0);          // a grain of noise: this dark, a headset shows steps
+}`;
+// in one's own room there is no sea floor: its light lies on the real one
+const POOL_VS = `${R_HEAD}
+in vec2 aPos; uniform mat4 uVP; out vec2 vP; void main(){ vP = aPos; gl_Position = uVP * vec4(uC.x + aPos.x * 4.5, uFloor + 0.02, uC.z + aPos.y * 4.5, 1.0); }`;
+const POOL_FS = `${R_HEAD}
+in vec2 vP; out vec4 o; void main(){ float r = length(vP); if (r > 1.0) discard; float k = (1.0 - r) * (1.0 - r); o = vec4(tone((uColB * caust(vP * 3.2, 2) * 0.55 + vivid(uColA) * 0.12 * (0.5 + uGlow)) * k) * k, 0.0); }`;
+const CARD_VS = `${R_HEAD}
+in vec2 aPos; uniform mat4 uVP; uniform vec3 uP, uX3, uY3, uZ3; uniform float uBend; out vec2 vUv; out vec3 vN, vE;
+void main(){ vec2 p = aPos; vUv = vec2(p.x + 0.5, 0.5 - p.y); float b = uBend * length(uX3); vec3 w = uP + uX3 * p.x + uY3 * p.y + uZ3 * b * (p.x * p.x * 4.0 - 0.33 + p.y * 0.25); vN = normalize(uZ3 - normalize(uX3) * uBend * 8.0 * p.x); vE = uEye - w; gl_Position = uVP * vec4(w, 1.0); }`;
+const CARD_FS = `${R_HEAD}
+in vec2 vUv; in vec3 vN, vE; uniform sampler2D uTicket; uniform float uHot; out vec4 o;
+void main(){
+  vec4 t = texture(uTicket, vUv, -0.5); if (t.a < 0.5) discard; vec3 V = normalize(vE), n = normalize(vN); bool back = dot(n, V) < 0.0; if (back) n = -n;
+  vec3 film = 0.5 + 0.5 * cos(TAU * (vec3(0.0, 0.36, 0.62) + dot(n, V) * 1.7 + (vUv.x + vUv.y) * 0.7 + uT * 0.05)), c = t.rgb; if (back) c = mix(vec3(0.16, 0.05, 0.24), film, 0.18 + 0.1 * step(0.5, fract((vUv.x + vUv.y * 1.5) * 9.0)));
+  c *= 0.80 + 0.18 * max(dot(n, normalize(uLight - uEye + vE)), 0.0); c += film * 0.07 * (1.0 - dot(n, V)); vec2 m = min(vUv, 1.0 - vUv) * vec2(1.0, 1.5);
+  o = vec4(min(mix(c, vec3(0.91, 1.0, 0.396), uHot * (1.0 - smoothstep(0.035, 0.05, min(m.x, m.y))) * 0.85), 1.0), 1.0);
+}`;
+
+// ---------- shapes ----------
+const newShape = () => ({ v: [], ix: [] });
+/** rows x cols squares between points that are already there. `flip`: seen from the other side */
+function net(g, stride, first, rows, cols, flip){ for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++){ const a = first + r * (cols + 1) + c, d = a + cols + 1; if (flip) g.ix.push(a, d, a + 1, d, d + 1, a + 1); else g.ix.push(a, a + 1, d, d, a + 1, d + 1); } }
+function solidShape(fine){
+  const g = newShape(), S = 7, at = () => g.v.length / S, disc = (corners, ...more) => { const v = at(); for (let c = 0; c < corners; c++) g.v.push(Math.cos(c / corners * TAU), Math.sin(c / corners * TAU), 0, ...more); for (let c = 1; c < corners - 1; c++) g.ix.push(v, v + c, v + c + 1); };
+  const rows = fine ? 36 : 24, sides = fine ? 6 : 3, pearls = fine ? 12 : 9, along = (r) => (r < 3 ? [0, 0.0015, 0.007][r] : 0.02 + 0.98 * (r - 3) / (rows - 3));       // rows close together where a string begins: a round end, not a thorn
+  for (let k = 0; k < TENT; k++){ const v = at(); for (let r = 0; r <= rows; r++) for (let c = 0; c <= sides; c++) g.v.push(along(r), c / sides * TAU, 0, 0, k, 0, 0); net(g, S, v, rows, sides); }
+  for (let k = 0; k < TENT; k++) for (let b = 0; b < pearls; b++) disc(fine ? 14 : 8, 1, k, (b + 0.8 + 0.3 * chance(k, b)) / (pearls + 0.5), 0.030 + 0.022 * chance(k + 40, b) ** 2 + (b % 4 === 3 ? 0.013 : 0));
+  const ar = fine ? 46 : 32, ac = fine ? 10 : 6; for (let k = 0; k < ARMS; k++){ const v = at(); for (let r = 0; r <= ar; r++) for (let c = 0; c <= ac; c++) g.v.push(r / ar, c / ac * 2 - 1, 0, 2, k, 0, 0); net(g, S, v, ar, ac); }
+  const er = fine ? 10 : 7, ec = fine ? 18 : 11; for (let k = 0; k < 8; k++){ const v = at(); for (let r = 0; r <= er; r++) for (let c = 0; c <= ec; c++){ const t = r / er * Math.PI, a = c / ec * TAU, s = Math.sin(t); g.v.push(s * Math.cos(a), Math.cos(t), s * Math.sin(a), 3, k, 0, 0); } net(g, S, v, er, ec); }
+  const hq = fine ? 5 : 3; for (let s = 0; s < 6; s++){ const v = at(), ax = s >> 1, sg = s & 1 ? -1 : 1, m = [0, 0, 0]; m[ax] = sg; for (let r = 0; r <= hq; r++) for (let c = 0; c <= hq; c++){ const q = [0, 0, 0]; q[ax] = sg; q[(ax + 1) % 3] = c / hq * 2 - 1; q[(ax + 2) % 3] = r / hq * 2 - 1; g.v.push(...q, 4, ...m); } net(g, S, v, hq, hq); }
+  const gr = fine ? 18 : 12, gc = fine ? 8 : 5; for (let k = 0; k < 4; k++){ const v = at(); for (let r = 0; r <= gr; r++) for (let c = 0; c <= gc; c++){ const u = r / gr * 2 - 1; g.v.push(u, c / gc * TAU, Math.sqrt(Math.max(0, 1 - Math.pow(Math.abs(u), 7))), 5, k, 0, 0); } net(g, S, v, gr, gc); }
+  return g;
+}
+/** The bell from its crown over the lip up into its mouth, then all that floats. `mid`: where the near wall begins, for the level that leaves the roof out */
+function sheerShape(fine){
+  const g = newShape(), S = 10, at = () => g.v.length / S, cols = fine ? 88 : 56, ra = fine ? 20 : 14, rb = fine ? 6 : 4, A = [0, 0], B = [0, 0], C = [0, 0], EDGE = Math.acos(-0.1 / 0.85);
+  const outer = (u, o) => { if (u < 0.8){ const t = u / 0.8 * EDGE; o[0] = 1.15 * Math.sin(t); o[1] = 0.85 * Math.cos(t); } else { const f = (u - 0.8) / 0.2 * Math.PI; o[0] = 1.04 + 0.102 * Math.cos(f); o[1] = -0.1 - 0.085 * Math.sin(f); } };
+  const inner = (u, o) => { const t = u * Math.PI / 2; o[0] = 0.938 * Math.cos(t); o[1] = -0.1 + 0.2 * Math.sin(t); };
+  const turned = (fn, rows, kind) => { const v = at(); for (let r = 0; r <= rows; r++){ const u = r / rows; fn(clamp(u - 0.004, 0, 1), A); fn(clamp(u + 0.004, 0, 1), B); fn(u, C); let nx = -(B[1] - A[1]), ny = B[0] - A[0]; const l = Math.hypot(nx, ny) || 1; nx /= l; ny /= l; for (let c = 0; c <= cols; c++){ const a = c / cols * TAU; g.v.push(C[0] * Math.cos(a), C[1], C[0] * Math.sin(a), nx * Math.cos(a), ny, nx * Math.sin(a), kind, u, a, 0); } } return v; };
+  const card = (...more) => { const v = at(); for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) g.v.push(x, y, 0, 0, 0, 1, ...more); g.ix.push(v, v + 1, v + 2, v, v + 2, v + 3); };
+  // farthest first: the far wall seen from inside, the far roof, the near roof seen from behind, what glows in the water, the near wall
+  const a = turned(outer, ra, 0), b = turned(inner, rb, 1); net(g, S, a, ra, cols, true); net(g, S, b, rb, cols, false); net(g, S, b, rb, cols, true);
+  if (fine){
+    for (let k = 0; k < STRS; k++){ const n = k < TENT ? LINKS : ARM_N, v = at(); for (let i = 0; i < n; i++) for (const y of [-1, 1]) g.v.push(i, y, 0, 0, 0, 1, 5, k, 0, 0); for (let i = 0; i < n - 1; i++){ const q = v + i * 2; g.ix.push(q, q + 1, q + 2, q + 2, q + 1, q + 3); } }
+    for (let k = 0; k < TENT; k++) for (let i = 3; i < LINKS; i += 2) card(4, k, i, 0);
+  }
+  g.mid = g.ix.length; net(g, S, a, ra, cols, false); for (let i = 0; i < BUBS; i++) card(2, i, 0, 0); for (let i = 0; i < (fine ? 150 : 60); i++) card(3, chance(i, 1), chance(i, 2), chance(i, 3));
+  return g;
+}
+
+// ---------- what the graphics chip keeps for the room, made at the first visit ----------
+let RG = null;
+function program(vs, fs, names){
+  const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs)); names.forEach((n, i) => gl.bindAttribLocation(p, i, n)); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+  const u = {}; for (let i = 0, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i < n; i++){ const name = gl.getActiveUniform(p, i).name; u[name.replace('[0]', '')] = gl.getUniformLocation(p, name); } return { p, u, beat: -1 };
+}
+function roomGear(){
+  if (RG) return RG; const g = RG = {};
+  const shape = (sizes, v, ix) => { const vao = gl.createVertexArray(), stride = sizes.reduce((a, b) => a + b); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.STATIC_DRAW); let at = 0; sizes.forEach((n, i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, stride * 4, at * 4); at += n; });
+    if (ix){ gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(ix), gl.STATIC_DRAW); } gl.bindVertexArray(null); if (ix && v.length / stride > 65535) throw new Error('too many corners'); return { vao, n: ix ? ix.length : v.length / stride }; };
+  g.solidP = program(SOLID_VS, SOLID_FS, ['aPos', 'aPart']); g.sheerP = program(SHEER_VS, SHEER_FS, ['aPos', 'aNrm', 'aPart']); g.seaP = program(SEA_VS, SEA_FS, ['aPos']); g.poolP = program(POOL_VS, POOL_FS, ['aPos']); g.cardP = program(CARD_VS, CARD_FS, ['aPos']);
+  g.solid = [0, 1].map((f) => { const s = solidShape(f); return shape([3, 4], s.v, s.ix); }); g.sheer = [0, 1].map((f) => { const s = sheerShape(f); return Object.assign(shape([3, 3, 4], s.v, s.ix), { mid: s.mid }); });
+  g.tri = shape([2], [-1, -1, 3, -1, -1, 3]); g.square = shape([2], [-1, -1, 1, -1, 1, 1, -1, -1, 1, 1, -1, 1]);
+  { const v = [], ix = []; for (let i = 0; i <= 8; i++) for (let j = 0; j <= 4; j++){ v.push(i / 8 - 0.5, j / 4 - 0.5); if (i < 8 && j < 4){ const k = i * 5 + j; ix.push(k, k + 5, k + 1, k + 1, k + 5, k + 6); } } g.card = shape([2], v, ix); }
+  g.data = new Float32Array(LINKS * (STRS + ARMS) * 4); g.strings = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, g.strings); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA32F, LINKS, STRS + ARMS); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+  g.text = gl.createTexture(); g.heart = gl.createTexture(); g.aniso = gl.getExtension('EXT_texture_filter_anisotropic'); g.sheet = mk(512, 512); g.sheetX = g.sheet.getContext('2d'); crisp(g.heart, mk(4, 4));
+  g.wave = new Float32Array(32); g.amp = new Float32Array(16); g.dent = new Float32Array(DENTS * 4); g.bub = new Float32Array(BUBS * 4); g.b9 = new Float32Array(9); g.h9 = new Float32Array(9);
+  return g;
+}
+/** A picture that stays sharp when it is held close and calm when it is far. */
+function crisp(t, canvas){
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, canvas); gl.generateMipmap(gl.TEXTURE_2D);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); if (RG.aniso) gl.texParameteri(gl.TEXTURE_2D, RG.aniso.TEXTURE_MAX_ANISOTROPY_EXT, 4);
+}
+/** The letters on the bell, one to a cell, thin ones first like the page's. What it eats in here is added behind them. */
+function letterSheet(all){
+  const x = RG.sheetX; x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '700 54px "JetBrains Mono", ui-monospace, Menlo, monospace'; if (all){ x.clearRect(0, 0, 512, 512); room.letters = []; }
+  const more = all ? glyphList : Array.from(alphabet); let n = 0;
+  for (const c of more) if (room.letters.length < 63 && c.trim() && !room.letters.includes(c)){ room.letters.push(c); n++; const i = room.letters.length; x.fillText(c, i % 8 * 64 + 32, Math.floor(i / 8) * 64 + 35); }
+  if (n) crisp(RG.text, RG.sheet);
+}
+
+// ---------- what it knows about the room ----------
+const room = {
+  t: 0, m: 6, floor: -7, E: [0, 0, 0], az: 0, fresh: false, beat: 0, rim: 0, vrim: 0, kept: null, page: 0, letters: [], stock: [], raw: null, nextAt: 0, lure: null, carry: null, home: [0, 0.32, 0], up: [0, 1, 0], turn: 0, look: [0, 0, 5], eye: 1, talk: 0, petted: 0, heartAt: -9, seaAt: null, seaYaw: 0,
+  hold: { left: null, right: null }, side: { left: null, right: null }, aims: [0, 1].map(() => ({ kind: null, card: null, t: 0, p: [0, 0, 0] })), cards: [], own: [], dents: Array.from({ length: DENTS }, () => ({ p: [0, 1, 0], d: 0, v: 0, want: 0 })), bubs: Array.from({ length: BUBS }, () => ({ p: [0, 0, 0], v: [0, 0, 0], r: 0, t: 9, ph: 0 })), bub: 0
+};
+const a1 = [0, 0, 0], a2 = [0, 0, 0], a3 = [0, 0, 0], a4 = [0, 0, 0], a5 = [0, 0, 0], aimed = { kind: null, card: null, t: 0, p: [0, 0, 0] };
+/** A place of the resting bell, where it is now. The same as place() and world() in the shaders. */
+function bent(x, y, z, o){
+  const lo = 1 - ss(-0.15, 0.9, y), s = 1 - lerp(swim.c, room.rim, lo) * 0.3 * lo; x *= s * SQ[0]; y *= SQ[1]; z *= s * SQ[2]; const k = (0.9 - y) * 0.5; x += JIG[0] * k; z += JIG[1] * k; const B = BODY;
+  return put(o, J.x + B[0] * x + B[1] * y + B[2] * z, J.y + B[3] * x + B[4] * y + B[5] * z, J.z + B[6] * x + B[7] * y + B[8] * z);
+}
+/** The other way round, for a finger: a point of the room in the resting bell. */
+function unbent(p, o){
+  const x = p[0] - J.x, y = p[1] - J.y, z = p[2] - J.z, B = BODY; let u = B[0] * x + B[3] * y + B[6] * z, v = B[1] * x + B[4] * y + B[7] * z, w = B[2] * x + B[5] * y + B[8] * z; const k = (0.9 - v) * 0.5; u -= JIG[0] * k; w -= JIG[1] * k; v /= SQ[1];
+  const lo = 1 - ss(-0.15, 0.9, v), s = 1 - lerp(swim.c, room.rim, lo) * 0.3 * lo; return put(o, u / (s * SQ[0]), v, w / (s * SQ[2]));
+}
+const depthOf = (l) => Math.hypot(l[0] / 1.15, l[1] / 0.85, l[2] / 1.15);        // under 1: inside the dome, if it is not below the rim
+const inToy = (B, v, o) => put(o, B[0] * v[0] + B[1] * v[1] + B[2] * v[2], B[3] * v[0] + B[4] * v[1] + B[5] * v[2], B[6] * v[0] + B[7] * v[1] + B[8] * v[2]);
+function puff(p, n, spread = 1, size = 1){
+  const m = room.m; for (let i = 0; i < n; i++){ const b = room.bubs[room.bub]; room.bub = (room.bub + 1) % BUBS; put(b.p, p[0] + (Math.random() - 0.5) * 0.1 * m * spread, p[1] + (Math.random() - 0.5) * 0.04 * m, p[2] + (Math.random() - 0.5) * 0.1 * m * spread); put(b.v, (Math.random() - 0.5) * 0.08 * m, (0.04 + Math.random() * 0.06) * m, (Math.random() - 0.5) * 0.08 * m); b.r = (0.0025 + 0.0075 * Math.random() ** 2) * m * size; b.t = 0; b.ph = Math.random() * 9; }
+}
+function roomStroke(str){ const n = reduceMotion ? 1 : 2 + Math.round(str * 2); for (let k = 0; k < n; k++){ const a = Math.random() * TAU; bent(1.04 * Math.cos(a), -0.12, 1.04 * Math.sin(a), a5); puff(a5, 1, 0.3); } }
+
+// ---------- tickets one can hold ----------
+/** Drawing a ticket takes a good while, so two are kept ready: drawn when nobody asks, and sent to the graphics chip a frame later. */
+function printNext(){
+  if (room.raw){ const o = room.raw; room.raw = null; if (o.of === species){ o.tex = gl.createTexture(); crisp(o.tex, o.c); room.stock.push(o); } room.nextAt = room.t + 0.4; return; }
+  while (room.stock.length && room.stock[0].of !== species) gl.deleteTexture(room.stock.shift().tex); if (room.stock.length < 2){ room.raw = printOracle(Math.floor(Math.random() * 1e9)); room.raw.of = species; }
+}
+function newCard(o, at, slot){
+  let tex = o.tex; if (!tex){ tex = gl.createTexture(); crisp(tex, o.c); } o.tex = null;
+  const c = { c: o.c, text: o.text, serial: o.serial, tex, p: at.slice(), v: [0, 0, 0], g: slot, s: 0.02, z: [0, 0, 1], x: [1, 0, 0], y: [0, 1, 0], roll: (Math.random() - 0.5) * 1.6, state: 'float', t: 0, ph: Math.random() * 6, hot: 0, eat: 0, ri: 0, ch: null, reach: 0 }; room.cards.push(c);
+  if (room.cards.length > 7){ const i = room.cards.findIndex((x) => x.state === 'rest'), j = i >= 0 ? i : room.cards.findIndex((x) => x.state === 'float' || x.state === 'sink'); if (j >= 0) dropCard(room.cards[j]); }
+  return c;
+}
+function dropCard(c){ if (c.tex) gl.deleteTexture(c.tex); c.state = 'gone'; const i = room.cards.indexOf(c); if (i >= 0) room.cards.splice(i, 1); for (const id of ['left', 'right']) if (room.hold[id] && room.hold[id].card === c) room.hold[id] = null; }
+/** A free place to hang a ticket: within reach, beside the line of sight, where neither the bell nor the dock is in the way. */
+function freeSlot(){
+  let best = null, most = -1; const E = room.E, m = room.m;
+  for (const [az, up] of [[0.52, -0.16], [-0.52, -0.16], [0.88, -0.18], [-0.88, -0.18], [1.24, -0.16], [-1.24, -0.16], [0.52, 0.14], [-0.52, 0.14]]){
+    const a = room.az + az, p = [E[0] + Math.sin(a) * 0.6 * m, E[1] + up * m, E[2] - Math.cos(a) * 0.6 * m]; let d = Math.hypot(p[0] - J.x, p[2] - J.z) / m - 0.12; for (const c of room.cards) if (c.state !== 'rest') d = Math.min(d, gap3(c.g, p) / m); for (const h of xr.hands) if (h.on) d = Math.min(d, gap3(h.tip, p) / m); if (d > 0.24) return p; if (d > most){ most = d; best = p; }
+  }
+  return best;
+}
+/** The oracle speaks: it draws together, jets up, and a ticket slides out of its mouth. */
+function roomSpit(power){
+  while (room.stock.length && room.stock[0].of !== species) gl.deleteTexture(room.stock.shift().tex); const o = room.stock.shift() || (room.raw && room.raw.of === species ? room.raw : printOracle(Math.floor(Math.random() * 1e9))); if (o === room.raw) room.raw = null; room.nextAt = room.t + 2;
+  bent(0, -0.25, 0, a4); const c = newCard(o, a4, freeSlot()), B = BODY, m = room.m; put(c.v, -B[1] * 0.5 * m, -B[4] * 0.5 * m, -B[7] * 0.5 * m); spat++; logged(o);
+  stroke(1.4 + power * 0.6); J.vy += 0.5 * power; poke([0, -1, 0], 1.2); poke([0, 1, 0.3], 0.8, true); for (let k = TENT; k < STRS; k++) wave(chains[k], 0, 1.2, T + 0.05 * (k - TENT)); puff(a4, 6, 1, 1.3); body.vsq -= 4 * power; excite = 1.5; room.talk = 1; hunger = Math.min(1, hunger + 0.25); xr.say(o.text, 6);
+}
+function roomFeed(){
+  let t = null; for (const c of room.cards) if (c.state === 'float' || c.state === 'sink' || c.state === 'rest') t = c; if (t) roomReel(t); else { roomSpit(1); xr.say('Nothing to eat yet. Here is one: read it, then feed it', 5); }
+}
+/** The string that is nearest takes the ticket, and hauls it up to the bell. */
+function roomReel(c){
+  if (c.state === 'reel' || c.state === 'eaten' || c.state === 'gone') return; let best = 1e9; c.ri = 4; c.ch = chains[0];
+  for (let k = 0; k < TENT; k++){ const ch = chains[k]; for (let i = 3; i < ch.n; i++){ const j = i * 3, d = Math.hypot(ch.p[j] - c.p[0], ch.p[j + 1] - c.p[1], ch.p[j + 2] - c.p[2]); if (d < best){ best = d; c.ri = i; c.ch = ch; } } }
+  c.state = 'reel'; c.t = 0; wave(c.ch, c.ri, 1.3); c.ch.reach = 1; for (const id of ['left', 'right']) if (room.hold[id] && room.hold[id].card === c){ room.hold[id] = null; xr.buzz(id, 0.6, 45); }
+}
+function stepCards(dt){
+  const m = room.m, E = room.E;
+  for (let i = room.cards.length - 1; i >= 0; i--){
+    const c = room.cards[i]; c.t += dt; c.hot = ease(c.hot, (room.aims[0].card === c || room.aims[1].card === c) && c.state !== 'grab' ? 1 : 0, dt, 0.06); let flat = 0;
+    if (c.state === 'reel'){
+      c.ri -= dt * 11; const ch = c.ch, j = Math.max(0, Math.floor(c.ri)) * 3, q = 1 - Math.exp(-dt * 9); c.p[0] += (ch.p[j] - c.p[0]) * q; c.p[1] += (ch.p[j + 1] - c.p[1]) * q; c.p[2] += (ch.p[j + 2] - c.p[2]) * q; c.s = ease(c.s, 0.55, dt, 0.3); c.roll = ease(c.roll, Math.sin(T * 6) * 0.3, dt, 0.2); ch.reach = 1; if (Math.random() < dt * 8) wave(ch, Math.max(0, Math.floor(c.ri)), 0.6); if (c.ri <= 0 || c.t > 4){ c.state = 'eaten'; c.t = 0; }
+    } else if (c.state === 'eaten'){       // up through the mouth, and into the heart: one sees it go
+      const k = clamp(c.t / 1.1, 0, 1), y = lerp(-0.45, 0.42, ss(0.25, 1, k)), q = 1 - Math.exp(-dt * lerp(7, 16, k)); bent(0, y, 0, a1); for (let n = 0; n < 3; n++) c.p[n] += (a1[n] - c.p[n]) * q; c.s = 0.55 * (1 - 0.86 * ss(0.1, 0.8, k)); c.roll += dt * 5;
+      if (k >= 1){ const t = c.text; gl.deleteTexture(RG.heart); RG.heart = c.tex; c.tex = null; dropCard(c); digest(c); for (const q2 of ['left', 'right']) xr.buzz(q2, 0.35, 60); letterSheet(false); puff(a1, 5); room.petted = 1; xr.say('It tastes: ' + t.toLowerCase(), 4); }
+    } else if (c.state === 'float'){       // out of the mouth it rocks like a leaf, then hangs where it can be read
+      const soon = ss(0.25, 1.4, c.t), bob = 0.01 * m * Math.sin(T * 1.3 + c.ph); let near = 0;
+      for (let k = 0; k < 3; k++){ const to = c.g[k] + (k === 1 ? bob : 0) - c.p[k]; near += to * to; c.v[k] += (to * 5.5 * soon - c.v[k] * lerp(1.6, 3.6, soon)) * dt; c.p[k] += c.v[k] * dt; } if (soon < 1) for (let k = 0; k < 3; k += 2) c.p[k] += Math.sin(T * 5 + c.ph + k) * 0.05 * m * dt * (1 - soon);
+      c.s = ease(c.s, 1, dt, 0.35); c.roll = ease(c.roll, 0.06 * Math.sin(T * 0.9 + c.ph), dt, 0.5); if (c.t > 26 && !c.hot){ c.state = 'sink'; put(c.v, 0, 0, 0); }
+    } else if (c.state === 'sink' || c.state === 'rest'){      // nobody took it: it sinks to the floor of the sea, rocking, and waits there
+      const low = room.floor + 0.012 * m; flat = c.state === 'rest' ? 1 : ss(0.5 * m, 0.03 * m, c.p[1] - low); if (c.state === 'sink'){ c.v[1] = ease(c.v[1], -0.16 * m, dt, 0.8); c.p[1] += c.v[1] * dt; c.p[0] += Math.sin(T * 1.7 + c.ph) * 0.12 * m * dt; c.p[2] += Math.cos(T * 1.3 + c.ph) * 0.08 * m * dt; c.roll = 0.35 * Math.sin(T * 1.7 + c.ph + 1.2) * (1 - flat) + c.ph * 0.2 * flat; if (c.p[1] <= low){ c.p[1] = low; c.state = 'rest'; c.g = c.p.slice(); puff(c.p, 4, 1); } } else c.p[1] = low;
+    } else c.s = ease(c.s, 1, dt, 0.2);
+    // it shows its words to the eyes, late enough to feel like paper. On the floor it lies down
+    put(a1, E[0] - c.p[0], E[1] - c.p[1], E[2] - c.p[2]); unit(a1); if (flat){ put(a1, a1[0] * (1 - flat) + 0.05 * flat, a1[1] * (1 - flat) + flat, a1[2] * (1 - flat) + 0.05 * flat); unit(a1); }
+    const q = 1 - Math.exp(-dt / (c.state === 'grab' ? 0.07 : 0.25)); for (let k = 0; k < 3; k++) c.z[k] += (a1[k] - c.z[k]) * q; unit(c.z);
+    if (flat > 0.5) put(a5, E[0] - c.p[0], 0, E[2] - c.p[2]); crossTo(a2, flat > 0.5 ? put(a5, -a5[0], 0, -a5[2]) : UPW, c.z); if (Math.hypot(a2[0], a2[1], a2[2]) < 1e-3) put(a2, 1, 0, 0); unit(a2); crossTo(a3, c.z, a2); const co = Math.cos(c.roll), si = Math.sin(c.roll); for (let k = 0; k < 3; k++){ c.x[k] = a2[k] * co + a3[k] * si; c.y[k] = a3[k] * co - a2[k] * si; }
+  }
+}
+
+// ---------- hands ----------
+/** What a hand touches or points at: a ticket, the bell, or only water. */
+function aimAt(h, out){
+  const m = room.m, o = h.origin, d = h.dir; out.kind = 'water'; out.card = null; out.t = 6 * m;
+  for (const c of room.cards){
+    if (c.state === 'reel' || c.state === 'eaten') continue; if (gap3(h.tip, c.p) < 0.1 * m){ out.kind = 'card'; out.card = c; out.t = gap3(o, c.p); return out; }
+    const dn = dot(d, c.z); if (Math.abs(dn) < 0.05) continue; const t = ((c.p[0] - o[0]) * c.z[0] + (c.p[1] - o[1]) * c.z[1] + (c.p[2] - o[2]) * c.z[2]) / dn; if (t < 0 || t > out.t) continue;
+    put(a1, o[0] + d[0] * t - c.p[0], o[1] + d[1] * t - c.p[1], o[2] + d[2] * t - c.p[2]); if (Math.abs(dot(a1, c.x)) < (CARD_W / 2 + 0.02) * m && Math.abs(dot(a1, c.y)) < (CARD_H / 2 + 0.02) * m){ out.kind = 'card'; out.card = c; out.t = t; }
+  }
+  unbent(h.tip, a2); if (a2[1] > -0.35 && depthOf(a2) < 1 + 0.25 * m * 0.16){ out.kind = 'bell'; out.card = null; out.t = Math.max(0.02 * m, gap3(o, h.tip)); put(out.p, h.tip[0], h.tip[1], h.tip[2]); return out; }
+  // the ray against the dome, in the bell's own space where it is a ball
+  unbent(o, a2); put(a3, o[0] + d[0], o[1] + d[1], o[2] + d[2]); unbent(a3, a4); a2[0] /= 1.15; a2[1] /= 0.85; a2[2] /= 1.15; const x = a4[0] / 1.15 - a2[0], y = a4[1] / 0.85 - a2[1], z = a4[2] / 1.15 - a2[2], a = x * x + y * y + z * z, b = a2[0] * x + a2[1] * y + a2[2] * z, disc = b * b - a * (dot(a2, a2) - 1);
+  if (disc > 0){ const t = (-b - Math.sqrt(disc)) / a; if (t > 0 && t < out.t && a2[1] + y * t > -0.24){ out.kind = 'bell'; out.card = null; out.t = t; put(out.p, o[0] + d[0] * t, o[1] + d[1] * t, o[2] + d[2] * t); } }
+  return out;
+}
+const handDown = (h) => {
+  aimAt(h, aimed); lastTouch = T; const q = { mode: aimed.kind, t0: room.t, card: aimed.card, p0: h.tip.slice(), d0: h.dir.slice(), off: [0, 0, 0], reach: aimed.t, gone: false, last: null }; room.hold[h.id] = q;
+  if (q.card){ const o = h.id === 'left' ? 'right' : 'left'; if (room.hold[o] && room.hold[o].card === q.card) room.hold[o] = null; q.card.state = 'grab'; q.card.t = 0; xr.buzz(h.id, 0.5, 24); xr.say(q.card.text, 6); }
+  else if (q.mode === 'bell'){ q.at = aimed.p.slice(); q.reach = clamp(dot(sub(aimed.p, h.origin), h.dir), 0, 6 * room.m); put(q.off, J.x - h.origin[0] - h.dir[0] * q.reach, J.y - h.origin[1] - h.dir[1] * q.reach, J.z - h.origin[2] - h.dir[2] * q.reach); q.yaw = Math.atan2(h.dir[0], h.dir[2]); xr.buzz(h.id, 0.4, 20); }
+  else room.lure = h;
+};
+const handUp = (h) => {
+  const q = room.hold[h.id]; room.hold[h.id] = null; if (room.lure === h) room.lure = null; if (!q) return; const m = room.m, held = room.t - q.t0; lastTouch = T;
+  if (q.mode === 'card'){
+    const c = q.card; if (c.state !== 'grab') return; if (offered(c) < 0.09 * m){ roomReel(c); return; }
+    // let go of, it hangs where it was, or drifts a little the way it was thrown, but stays within reach
+    c.state = 'float'; c.t = 2; const g = c.g; for (let k = 0; k < 3; k++) g[k] = c.p[k] + clamp(h.vel[k] * 0.3, -0.5 * m, 0.5 * m); put(c.v, h.vel[0] * 0.5, h.vel[1] * 0.5, h.vel[2] * 0.5);
+    const x = g[0] - room.E[0], z = g[2] - room.E[2], r = Math.hypot(x, z) || 1, k = clamp(r, 0.4 * m, 1.3 * m) / r; g[0] = room.E[0] + x * k; g[2] = room.E[2] + z * k; g[1] = clamp(g[1], room.floor + 0.5 * m, room.E[1] + 0.25 * m);
+  } else if (q.mode === 'bell' && !q.gone){
+    if (held > 0.45){ roomSpit(Math.min(1.5, held / 1.2)); xr.buzz(h.id, 0.8, 70); } else { unbent(q.at, a1); a1[1] -= 0.25; poke(a1, 1.0); if (swim.t > 0.8) stroke(0.7); xr.buzz(h.id, 0.5, 30); }
+  } else if (q.mode === 'bell'){ J.vx = clamp(h.vel[0] * 0.5, -0.7 * m, 0.7 * m); J.vy = clamp(h.vel[1] * 0.5, -0.7 * m, 0.7 * m); J.vz = clamp(h.vel[2] * 0.5, -0.7 * m, 0.7 * m); put(room.home, J.x + J.vx * 0.5, J.y + J.vy * 0.5, J.z + J.vz * 0.5); }
+};
+/** How far a ticket is from the strings or the mouth. */
+function offered(c){
+  bent(0, -0.3, 0, a1); let best = Math.max(0, gap3(a1, c.p) - 0.5); for (let k = 0; k < STRS; k++){ const ch = chains[k]; for (let i = 2; i < ch.n; i += 2){ const j = i * 3, d = Math.hypot(ch.p[j] - c.p[0], ch.p[j + 1] - c.p[1], ch.p[j + 2] - c.p[2]); if (d < best) best = d; } } return best;
+}
+function stepHands(dt){
+  const m = room.m, B = BODY; let squeezed = 0, near = 9, nearest = null; room.dents[0].want = room.dents[1].want = 0;
+  for (let n = 0; n < 2; n++){
+    const h = xr.hands[n]; let s = room.side[h.id]; if (!s) s = room.side[h.id] = { on: false, in: false, tip: [0, 0, 0], base: [0, 0, 0], v: [0, 0, 0], last: -9, ray: null, fast: 0, core: false, l: [0, 0, 0] }; const aim = room.aims[n]; aim.kind = aim.card = null; s.on = false; if (!h.on){ s.in = s.core = false; s.ray = null; continue; }
+    const q = room.hold[h.id], fast = s.fast = Math.hypot(h.vel[0], h.vel[1], h.vel[2]) / m; h.reach = null; const dH = Math.hypot(h.tip[0] - J.x, h.tip[1] - J.y, h.tip[2] - J.z); if (dH < near && !h.onDock){ near = dH; nearest = h; }
+    if (!q){ if (!h.gripping && !h.onDock){ aimAt(h, aim); if (aim.kind !== 'water') h.reach = aim.t; } }
+    else if (q.mode === 'card'){
+      const c = q.card, soon = 1 - Math.exp(-dt / (room.t - q.t0 < 0.4 ? 0.09 : 0.03)); for (let k = 0; k < 3; k++){ const to = h.tip[k] + h.dir[k] * 0.05 * m + (k === 1 ? 0.09 * m : 0); c.v[k] = h.vel[k]; c.p[k] += (to - c.p[k]) * soon; }
+      crossTo(a1, UPW, c.z); c.roll = ease(c.roll, clamp(-dot(h.vel, a1) / m * 0.25, -0.35, 0.35), dt, 0.12); const off = offered(c); c.reach = off / m; if (off < 0.16 * m) for (let k = 0; k < TENT; k += 3) chains[k].reach = Math.max(chains[k].reach, 1 - off / (0.16 * m));
+    } else if (q.mode === 'bell'){       // kept still it is a squeeze, moved it goes along
+      put(a1, h.origin[0] + h.dir[0] * q.reach + q.off[0], h.origin[1] + h.dir[1] * q.reach + q.off[1], h.origin[2] + h.dir[2] * q.reach + q.off[2]); h.reach = q.reach > 0.12 * m ? q.reach : null;
+      if (!q.gone && (gap3(h.tip, q.p0) > 0.045 * m || Math.hypot(a1[0] - J.x, a1[1] - J.y, a1[2] - J.z) > 0.6 + 0.05 * m)){ q.gone = true; xr.buzz(h.id, 0.4, 25); }
+      if (q.gone){ room.carry = q; if (!q.goal) q.goal = [0, 0, 0]; put(q.goal, a1[0], a1[1], a1[2]); const y = Math.atan2(h.dir[0], h.dir[2]); body.vyaw += wrapA(y - q.yaw) * 0.12; q.yaw = y; }
+      else { const v = Math.min(1, (room.t - q.t0) / 1.2); squeezed = Math.max(squeezed, v); if (v > 0.25 && Math.random() < dt * 8){ poke([Math.random() - 0.5, Math.random() * 0.6, Math.random() - 0.5], 0.25 + v * 0.45, true); xr.buzz(h.id, 0.15 + v * 0.45, 20); } }
+    } else {                              // a light at the end of the ray: it swims after it, and the ray strums what it crosses
+      h.reach = 0.42 * m; strumRay(h, s);
+    }
+    if (q) lastTouch = T; if (!q || q.mode !== 'water') s.ray = null;
+    if (h.gripping || h.onDock || (q && q.mode === 'card')){ s.in = s.core = false; continue; }        // a finger on the dock works the dock, not the bell
+    s.on = true; put(s.tip, h.tip[0], h.tip[1], h.tip[2]); { const k = fast > 2.5 ? 2.5 / fast : 1; put(s.v, h.vel[0] * k, h.vel[1] * k, h.vel[2] * k); s.fast = fast * k; } put(a1, h.origin[0] - h.tip[0], h.origin[1] - h.tip[1], h.origin[2] - h.tip[2]); const l = Math.hypot(a1[0], a1[1], a1[2]) || 1, len = Math.min(l, 0.1 * m) / l; put(s.base, h.tip[0] + a1[0] * len, h.tip[1] + a1[1] * len, h.tip[2] + a1[2] * len);
+    // the skin gives way to a finger. Pushed right through it closes behind the finger, and the mirrors are there to be touched
+    const p = unbent(h.tip, s.l), deep = 1 - depthOf(p) + 0.03, is = deep > 0 && p[1] > -0.2, D = room.dents[n];
+    if (is){
+      const k = 1 / Math.max(0.2, Math.hypot(p[0] / 1.15, p[1] / 0.85, p[2] / 1.15)); a1[0] = p[0] * k; a1[1] = p[1] * k; a1[2] = p[2] * k; const e = Math.abs(D.d) < 0.02 ? 1 : 1 - Math.exp(-dt / 0.05); for (let i = 0; i < 3; i++) D.p[i] += (a1[i] - D.p[i]) * e; D.want = deep < 0.34 ? deep * 1.05 : 0; lastTouch = T;
+      if (!s.in){ s.in = true; s.last = room.t; a1[1] -= 0.25; poke(a1, 0.6 + Math.min(fast, 1.5) * 0.4); if (swim.t > 0.9 && fast > 0.15) stroke(0.5); xr.buzz(h.id, 0.3 + Math.min(fast * 0.4, 0.5), 28); }
+      else if (fast > 0.05 && deep < 0.4){       // stroked: small rings under the finger, it turns a little with the hand, and likes it
+        room.petted = Math.min(1, room.petted + dt * (0.5 + fast)); put(a3, B[0] * h.vel[0] + B[3] * h.vel[1] + B[6] * h.vel[2], 0, B[2] * h.vel[0] + B[5] * h.vel[1] + B[8] * h.vel[2]); body.vyaw += (a3[0] * p[2] - a3[2] * p[0]) * dt * 0.012; if (room.t - s.last > 0.16){ s.last = room.t; a1[1] -= 0.25; poke(a1, 0.35 + Math.min(fast, 1.2) * 0.35, true); xr.buzz(h.id, 0.1 + Math.min(fast * 0.2, 0.25), 14); } }
+      if (deep < 0.5){ const w = Math.min(1, deep * 4) * dt * 1.2; inToy(B, p, a3); unit(a3); J.vx -= a3[0] * w; J.vy -= a3[1] * w * 0.6; J.vz -= a3[2] * w; }
+    } else s.in = false;
+    const core = Math.hypot(p[0], p[1] - 0.42, p[2]) < 0.34 * heartS; if (core && !s.core){ room.heartAt = room.t; excite = 1.5; happy = Math.max(happy, 1.6); body.vsq += 2.5; rollDir *= -1; for (let k = 0; k < 4; k++) wave(chains[TENT + k], 0, 1.2); poke([0, 1, 0.01], 0.9); poke([0, -1, 0], 0.7); xr.buzz(h.id, 0.9, 80); xr.say('You touched its forever heart', 3); } s.core = core;
+  }
+  body.hold = squeezed; if (room.petted > 0.5) happy = Math.max(happy, 0.5); room.petted = Math.max(0, room.petted - dt * 0.35);
+  room.near = near / m; room.nearest = near < 0.42 * m ? nearest : null;
+}
+/** A ray that is swept across the strings plays them, from as far as it reaches. */
+function strumRay(h, s){
+  const o = h.origin, d = h.dir, m = room.m; if (!s.ray) s.ray = [d[0], d[1], d[2]]; const swept = Math.hypot(d[0] - s.ray[0], d[1] - s.ray[1], d[2] - s.ray[2]); if (swept < 0.002) return; let hits = 0;
+  for (let k = 0; k < STRS; k++){ const ch = chains[k]; if (T - ch.lastWave < 0.3) continue; for (let i = 3; i < ch.n; i += 2){ const j = i * 3, x = ch.p[j] - o[0], y = ch.p[j + 1] - o[1], z = ch.p[j + 2] - o[2], t = x * d[0] + y * d[1] + z * d[2]; if (t < 0.05 * m) continue; const off = Math.hypot(x - d[0] * t, y - d[1] * t, z - d[2] * t); if (off > 0.02 * m + swept * t) continue; pluck(ch, i, (d[0] - s.ray[0]) * t, (d[1] - s.ray[1]) * t, (d[2] - s.ray[2]) * t, 0.8); hits++; break; } }
+  put(s.ray, d[0], d[1], d[2]); if (hits){ xr.buzz(h.id, 0.25, 14); lastTickle = T; }
+}
+function pluck(ch, i, x, y, z, amp){ const l = Math.hypot(x, y, z), k = l > 0.12 ? 0.12 / l : 1, j = i * 3; ch.q[j] -= x * k * 0.35; ch.q[j + 1] -= y * k * 0.35; ch.q[j + 2] -= z * k * 0.35; wave(ch, i, amp); ch.lastWave = T; excite = Math.min(1.5, excite + 0.1); }
+
+// ---------- strings in water ----------
+/** Whoever carries the sea by its grip carries the bell with it, but not the strings: they stay behind in the water and come after. */
+function trail(){
+  const w = xr.world, now = w.toRoom([0, 0, 0], a1), yaw = w.yaw, was = room.seaAt; if (!was){ room.seaAt = [now[0], now[1], now[2]]; room.seaYaw = yaw; return; }
+  const dx = was[0] - now[0], dy = was[1] - now[1], dz = was[2] - now[2], turn = wrapA(room.seaYaw - yaw), far = Math.hypot(dx, dy, dz); put(was, now[0], now[1], now[2]); room.seaYaw = yaw; if (xr.hands[0].gripping && xr.hands[1].gripping)return;       // two grips stretch it: the strings grow with the bell
+  if (!(xr.hands[0].gripping || xr.hands[1].gripping) || far > 0.3 || Math.abs(turn) > 0.5 || (far < 1e-5 && Math.abs(turn) < 1e-5)) return;
+  const k = room.m, c = Math.cos(yaw), n = Math.sin(yaw), x = (c * dx - n * dz) * k, y = dy * k, z = (n * dx + c * dz) * k, ct = Math.cos(turn), st = Math.sin(turn), move = (A, j) => { const u = A[j], v = A[j + 2]; A[j] = ct * u + st * v + x; A[j + 1] += y; A[j + 2] = ct * v - st * u + z; };
+  for (const ch of chains) for (let i = 1; i < ch.n; i++){ move(ch.p, i * 3); move(ch.q, i * 3); } body.vjig[0] += clamp(x, -0.3, 0.3) * 5; body.vjig[1] += clamp(z, -0.3, 0.3) * 5;
+}
+function roomStrings(dt){
+  const h = dt / 2, cur = K.current * (reduceMotion ? 0.5 : 1), damp = Math.pow(0.965, h * 120), m = room.m, E = room.E, B = BODY, jet = swim.t < 0.3 ? swim.str * 1.6 : 0, sink = clamp(J.vy, -2, 0) * 4.2;       // a bell that sinks takes the water under it along, and the strings in it: or they would stand up like hair
+  for (let s = 0; s < 2; s++) for (let k = 0; k < STRS; k++){
+    const ch = chains[k], P_ = ch.p, Q = ch.q, n = ch.n, arm = k >= TENT, seg = ch.seg * K.tentacleLen, r0 = arm ? 0.16 : 1.04, co = Math.cos(ch.th), si = Math.sin(ch.th); bent(r0 * co, arm ? 0.02 : -0.1 - 0.035 * Math.cos(8 * ch.th), r0 * si, a1); P_[0] = a1[0]; P_[1] = a1[1]; P_[2] = a1[2];
+    const ox = B[0] * co + B[2] * si, oz = B[6] * co + B[8] * si, reachy = seg * n + 0.25 * m;
+    for (let i = 1; i < n; i++){
+      const j = i * 3, u = i / n, f1 = Math.exp(-i * 0.35), push = jet * Math.exp(-i * 0.12);
+      let ax = cur * 0.35 * Math.sin(T * 0.6 + i * 0.22 + k * 1.7) + ox * (0.16 + f1 * 0.8) - B[1] * push, az = cur * 0.25 * Math.cos(T * 0.45 + i * 0.3 + k) + oz * (0.16 + f1 * 0.8) - B[7] * push, ay = (arm ? -1.1 : -0.8 - 0.25 * chance(k, 4)) - B[4] * push + sink;
+      const over = P_[j + 1] - P_[1] - 0.04; if (over > 0){ const k = Math.min(over, 0.6) * 9; ay -= k; ax += ox * k * 0.7; az += oz * k * 0.7; }       // after a few jets the bell can sink faster than its strings: those that stand over it fall off to the side
+      for (let g = 0; g < 2; g++){       // a hand moves the water round it. A hand that waits is looked at by the strings: some of them come and lie round it
+        const S = g ? room.side.right : room.side.left; if (!S || !S.on) continue; const x = P_[j] - S.tip[0], y = P_[j + 1] - S.tip[1], z = P_[j + 2] - S.tip[2], d = Math.hypot(x, y, z) / m; if (d > 0.2) continue; const w = 1 - d / 0.2;
+        if (S.fast > 0.12){ const e = w * w * 5; ax += S.v[0] * e; ay += S.v[1] * e; az += S.v[2] * e; } else if (i > n * 0.35 && chance(k, 9) < 0.55){ const l = d * m + 1e-4, to = (0.022 - d) * 42 * w, sg = k & 1 ? 1 : -1; ax += x / l * to + z / l * sg * w * 1.6; ay += y / l * to + 0.7 * w; az += z / l * to - x / l * sg * w * 1.6; }
+      }
+      const vx = (P_[j] - Q[j]) * damp, vy = (P_[j + 1] - Q[j + 1]) * damp, vz = (P_[j + 2] - Q[j + 2]) * damp; Q[j] = P_[j]; Q[j + 1] = P_[j + 1]; Q[j + 2] = P_[j + 2]; const v = Math.hypot(vx, vy, vz), lim = v > 0.09 ? 0.09 / v : 1; P_[j] += vx * lim + ax * h * h; P_[j + 1] += vy * lim + ay * h * h; P_[j + 2] += vz * lim + az * h * h;
+    }
+    for (let it = 0; it < 3; it++) for (let i = 1; i < n; i++){
+      const a = (i - 1) * 3, b = a + 3, dx = P_[b] - P_[a], dy = P_[b + 1] - P_[a + 1], dz = P_[b + 2] - P_[a + 2], len = Math.hypot(dx, dy, dz) || 1e-6, corr = (len - seg) / len;
+      if (i === 1){ P_[b] -= dx * corr; P_[b + 1] -= dy * corr; P_[b + 2] -= dz * corr; } else { const c2 = corr * 0.5; P_[a] += dx * c2; P_[a + 1] += dy * c2; P_[a + 2] += dz * c2; P_[b] -= dx * c2; P_[b + 1] -= dy * c2; P_[b + 2] -= dz * c2; }
+    }
+    // nothing goes through a finger, the floor or a face
+    for (let g = 0; g < 2; g++){
+      const S = g ? room.side.right : room.side.left; if (!S || !S.on || Math.hypot(P_[0] - S.tip[0], P_[1] - S.tip[1], P_[2] - S.tip[2]) > reachy) continue; const bx = S.base[0] - S.tip[0], by = S.base[1] - S.tip[1], bz = S.base[2] - S.tip[2], bb = bx * bx + by * by + bz * bz || 1, need = 0.013 * m;
+      for (let i = 2; i < n; i++){ const j = i * 3; let x = P_[j] - S.tip[0], y = P_[j + 1] - S.tip[1], z = P_[j + 2] - S.tip[2]; const t = clamp((x * bx + y * by + z * bz) / bb, 0, 1); x -= bx * t; y -= by * t; z -= bz * t; const d = Math.hypot(x, y, z); if (d >= need || d < 1e-6) continue;
+        const c = (need - d) / d; P_[j] += x * c; P_[j + 1] += y * c; P_[j + 2] += z * c; if (S.fast > 0.06 && T - ch.lastWave > 0.3){ ch.lastWave = T; wave(ch, i, 0.75 + Math.min(S.fast, 1) * 0.4); excite = Math.min(1.5, excite + 0.1); lastTickle = lastTouch = T; xr.buzz(g ? 'right' : 'left', 0.2 + Math.min(S.fast * 0.25, 0.4), 16); } }
+    }
+    for (let i = 2; i < n; i++){ const j = i * 3; if (P_[j + 1] < room.floor + 0.03) P_[j + 1] = room.floor + 0.03; const x = P_[j] - E[0], y = P_[j + 1] - E[1], z = P_[j + 2] - E[2], d2 = x * x + y * y + z * z, need = 0.35 * m; if (d2 < need * need && d2 > 1e-6){ const d = Math.sqrt(d2), to = ((P_[j] - Q[j]) * x + (P_[j + 1] - Q[j + 1]) * y + (P_[j + 2] - Q[j + 2]) * z) / d2, c = Math.min(0.05, Math.max(0, 0.2 * m - d)) / d - Math.min(0, to); P_[j] += x * c; P_[j + 1] += y * c; P_[j + 2] += z * c; } }       // toward the eyes a string goes only as far as 0.35 m; nearer it is only when the eyes come to it
+  }
+  // into the texture: where each link is, and how bright the wave that runs over it
+  const D = RG.data;
+  for (let k = 0; k < STRS; k++){
+    const ch = chains[k], n = ch.n, ev = ch.ev; for (let e = ev.length - 1; e >= 0; e--) if (T - ev[e].t0 > 3.5) ev.splice(e, 1); const P_ = ch.p;
+    for (let i = 0; i < LINKS; i++){
+      const a = Math.min(i, n - 1), j = a * 3, o = (k * LINKS + i) * 4; let b = ch.reach * 0.5 * a / n; for (let e = 0; e < ev.length; e++){ const age = T - ev[e].t0; if (age < 0) continue; const x = Math.abs(a - ev[e].i0) - age * 15 * K.waveSpeed; if (x > -4 && x < 4) b += ev[e].amp * Math.exp(-age * 1.1 - x * x / 3); }
+      ch.bright[a] = b = Math.min(1.6, b); D[o] = P_[j]; D[o + 1] = P_[j + 1]; D[o + 2] = P_[j + 2]; D[o + 3] = b;
+    }
+    ch.reach *= Math.exp(-dt * 6);
+  }
+  for (let k = 0; k < ARMS; k++){       // which way an arm is broad: carried along it, and turned a little at every link
+    const ch = chains[TENT + k], P_ = ch.p; let sx = -B[0] * Math.sin(ch.th) + B[2] * Math.cos(ch.th), sy = -B[3] * Math.sin(ch.th) + B[5] * Math.cos(ch.th), sz = -B[6] * Math.sin(ch.th) + B[8] * Math.cos(ch.th);
+    for (let i = 0; i < ARM_N; i++){ const j = Math.max(1, i) * 3; let x = P_[j] - P_[j - 3], y = P_[j + 1] - P_[j - 2], z = P_[j + 2] - P_[j - 1]; const l = Math.hypot(x, y, z) || 1e-6; x /= l; y /= l; z /= l; const d = sx * x + sy * y + sz * z; sx -= x * d; sy -= y * d; sz -= z * d; const l2 = Math.hypot(sx, sy, sz) || 1; sx /= l2; sy /= l2; sz /= l2; const o = ((STRS + k) * LINKS + i) * 4; D[o] = sx; D[o + 1] = sy; D[o + 2] = sz; const cx = y * sz - z * sy, cy = z * sx - x * sz, cz = x * sy - y * sx; sx = sx * 0.97 + cx * 0.24; sy = sy * 0.97 + cy * 0.24; sz = sz * 0.97 + cz * 0.24; }
+  }
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, RG.strings); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, LINKS, STRS + ARMS, gl.RGBA, gl.FLOAT, D);
+}
+
+// ---------- one step of the room ----------
+function step(now){
+  const dt = clamp((now - prev) / 1000, 0.001, 0.05), m = room.m = 1 / xr.world.scale, E = put(room.E, xr.head.pos[0], xr.head.pos[1], xr.head.pos[2]), D = xr.head.dir, calm = reduceMotion ? 0.5 : 1; prev = now; room.beat++; room.t += dt; T += reduceMotion ? dt * 0.5 : dt;
+  xr.world.toToy(put(a1, 0, 0, 0), a2); room.floor = a2[1]; if (Math.abs(D[1]) < 0.9){ const az = Math.atan2(D[0], -D[2]); room.az = room.fresh ? az : room.az + wrapA(az - room.az) * (1 - Math.exp(-dt / 0.35)); }
+  if (room.fresh){ room.fresh = false; for (const c of room.cards){ c.g = freeSlot(); c.p = c.g.slice(); } put(room.look, E[0], E[1], E[2]); }
+  if (room.back){ room.back = false; put(room.home, 0, 0.32, 0); const x = -J.x, y = 0.32 - J.y, z = -J.z; J.x = J.z = 0; J.y = 0.32; J.vx = J.vy = J.vz = 0; for (const c of chains) for (const A of [c.p, c.q]) for (let i = 0; i < c.n * 3; i += 3){ A[i] += x; A[i + 1] += y; A[i + 2] += z; } }
+  trail(); room.carry = null; stepHands(dt);
+  if (body.hold > 0.2) room.talk = Math.max(room.talk, 0.3); room.talk = Math.max(0, room.talk - dt * 0.4);
+
+  // swimming: it draws together, glides, and opens again. The rim comes a little after the crown
+  swim.t += dt; const far = room.lure ? Math.hypot(room.home[0] - J.x, room.home[1] - J.y, room.home[2] - J.z) : 0; if (rate() > 0){ swim.ph += dt * rate() * (1 + Math.min(1, far * 0.5)) / 2.4; if (swim.ph >= 1){ swim.ph = 0; stroke((0.8 + Math.random() * 0.3) * calm); } }
+  const cT = Math.max(strokeEnv(swim.t) * Math.min(1, swim.str), body.hold * 0.95); swim.c += (cT - swim.c) * (1 - Math.exp(-dt * 18)); for (let k = 0; k < 2; k++){ room.vrim += (150 * (swim.c - room.rim) - 13 * room.vrim) * dt / 2; room.rim = clamp(room.rim + room.vrim * dt / 2, -0.4, 1.4); }
+  const held = room.lure && room.hold[room.lure.id], L = held && room.t - held.t0 > 0.25 ? room.lure : null, G = room.home, c = room.carry;
+  if (L) put(G, L.tip[0] + L.dir[0] * 0.34 * m, Math.max(L.tip[1] + L.dir[1] * 0.34 * m - 0.3, E[1] - 0.95 * m), L.tip[2] + L.dir[2] * 0.34 * m);       // it hangs itself under the light in the hand, but never down at one's feet
+  else if (!c){ const back = 1 - Math.exp(-dt * 0.09); G[0] -= G[0] * back; G[1] += (0.32 - G[1]) * back; G[2] -= G[2] * back; }
+  if (c){ const q = 1 - Math.exp(-dt / 0.06); J.vx = (c.goal[0] - J.x) * q / dt; J.vy = (c.goal[1] - J.y) * q / dt; J.vz = (c.goal[2] - J.z) * q / dt; J.x += J.vx * dt; J.y += J.vy * dt; J.z += J.vz * dt; put(G, J.x, J.y, J.z); body.vjig[0] -= clamp(J.vx, -4, 4) * dt * 3; body.vjig[1] -= clamp(J.vz, -4, 4) * dt * 3; }
+  else {
+    const pull = L ? 3.2 : 0.7, drag = Math.exp(-dt * (L ? 1.9 : 1.3)), up = swim.t < 0.32 ? 1.6 * swim.str * dt * calm : 0; J.vx += ((G[0] + 0.35 * calm * Math.sin(T * 0.23) - J.x) * pull + K.current * 0.05 * Math.sin(T * 0.23)) * dt + BODY[1] * up; J.vy += ((G[1] - J.y) * pull - 0.22) * dt + BODY[4] * up; J.vz += (G[2] + 0.3 * calm * Math.cos(T * 0.19) - J.z) * pull * dt + BODY[7] * up; J.vx *= drag; J.vy *= drag; J.vz *= drag;
+    const v = Math.hypot(J.vx, J.vy, J.vz), most = (m > 2 ? 0.7 : 0.25) * m; if (v > most){ J.vx *= most / v; J.vy *= most / v; J.vz *= most / v; } J.x += J.vx * dt; J.y += J.vy * dt; J.z += J.vz * dt; J.y = Math.max(J.y, room.floor + 0.6);
+    // it never comes nearer to a face than 0.35 m by itself. Whoever leans in may be nearer: then it waits, and backs off without haste. Made as large as a house one may stand in it
+    const x = J.x - E[0], z = J.z - E[2], y = J.y + 0.2 - E[1], d = Math.hypot(x, y, z) || 1, keep = 0.35 * m + 1.2; if (d < keep && m > 2 && !xr.hands[0].gripping && !xr.hands[1].gripping){
+      const to = (J.vx * x + J.vy * y + J.vz * z) / d; if (to < 0){ const k = to / d; J.x -= x * k * dt; J.y -= y * k * dt; J.z -= z * k * dt; J.vx -= x * k; J.vy -= y * k; J.vz -= z * k; }
+      const w = Math.min(keep - d, (d < 0.2 * m + 1.2 ? 0.5 : 0.05) * m * dt) / (Math.hypot(x, z) || 1); J.x += x * w; J.z += z * w; G[0] += x * w; G[2] += z * w; }
+  }
+  springs(dt);
+  // it leans the way it goes, and a little toward whoever looks at it
+  { const x = E[0] - J.x, z = E[2] - J.z, l = Math.hypot(x, z) || 1, U = room.up; put(a1, clamp(J.vx * 0.16, -0.5, 0.5) + x / l * 0.13 + 0.05 * calm * Math.sin(T * 0.6), 1, clamp(J.vz * 0.16, -0.5, 0.5) + z / l * 0.13 + 0.05 * calm * Math.cos(T * 0.47)); unit(a1); const q = 1 - Math.exp(-dt / 0.45); for (let k = 0; k < 3; k++) U[k] += (a1[k] - U[k]) * q; unit(U); }
+  room.turn += body.vyaw * dt * 60 + dt * 0.10 * calm * rollDir; body.vyaw = clamp(body.vyaw * Math.exp(-dt * 3.2), -0.12, 0.12);
+  { const U = room.up, cs = Math.cos(room.turn), sn = Math.sin(room.turn), B = BODY; put(a1, cs, 0, -sn); const d = dot(a1, U); put(a1, a1[0] - U[0] * d, -U[1] * d, a1[2] - U[2] * d); unit(a1); crossTo(a2, a1, U); B[0] = a1[0]; B[3] = a1[1]; B[6] = a1[2]; B[1] = U[0]; B[4] = U[1]; B[7] = U[2]; B[2] = a2[0]; B[5] = a2[1]; B[8] = a2[2]; }
+
+  // whom it looks at: you, or the hand that comes near, or what it might get to eat
+  let see = E; if (room.nearest && Math.sin(T * 0.7) > -0.5) see = room.nearest.tip; for (const k of ['left', 'right']) if (room.hold[k] && room.hold[k].card) see = room.hold[k].card.p; { const q = 1 - Math.exp(-dt * 8); for (let k = 0; k < 3; k++) room.look[k] += (see[k] - room.look[k]) * q; look[1] = clamp((E[1] - J.y) * 0.1, -1, 1); }
+  if (T > blinkWave + 0.8 && Math.random() < dt * 0.25) blinkWave = T; room.eye = ease(room.eye, mood === 'DREAMING' ? 0.4 : 1, dt, 0.2);
+  { const N = room.nearest, a = room.az, t = N ? N.tip : null; put(lightT, t ? t[0] : E[0] - Math.cos(a) * 0.45 * m, t ? t[1] + 0.15 * m : E[1] + 0.8 * m, t ? t[2] : E[2] - Math.sin(a) * 0.45 * m); }       // a hand that comes near brings the light with it
+  if (nearCount() && mood !== 'DREAMING') lastTouch = Math.max(lastTouch, T - 6);
+  feelings(dt); if (reduceMotion) excite = Math.min(excite, 0.7);
+
+  for (const d of room.dents) for (let k = 0; k < 2; k++){ d.v += (190 * (d.want - d.d) - 13 * d.v) * dt / 2; d.d = clamp(d.d + d.v * dt / 2, -0.2, 0.36); }
+  for (const b of room.bubs){ if (b.t > 6) continue; b.t += dt; b.v[1] += 0.03 * m * dt; b.v[0] += Math.sin(T * 4 + b.ph) * 0.05 * m * dt; b.v[0] *= 1 - dt; b.v[2] *= 1 - dt; for (let k = 0; k < 3; k++) b.p[k] += b.v[k] * dt; }
+  roomStrings(dt); stepCards(dt); setMood(); if (room.t > room.nextAt && (room.raw || room.stock.length < 2 || room.stock[0].of !== species) && !room.hold.left && !room.hold.right && (room.near > 0.3 || room.t > room.nextAt + 4)) printNext();
+}
+const nearCount = () => !!room.nearest;
+
+// ---------- the room for one eye ----------
+const colourOf = {}, linOf = (h) => [1, 3, 5].map((i) => { const c = parseInt(h.substr(i, 2), 16) / 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); });
+function colours(){ const S = SPECIES[species]; return colourOf[species] || (colourOf[species] = { A: linOf(S.A), B: linOf(S.B), C: linOf(S.C), bg0: linOf(S.bg0), bg1: linOf(S.bg1) }); }
+/** What an eye changes is set for each eye, all the rest once a frame. */
+function use(P, view){
+  const u = P.u; gl.useProgram(P.p); if (u.uVP) gl.uniformMatrix4fv(u.uVP, false, view.vp); gl.uniform3fv(u.uEye, view.eye); if (u.uR) gl.uniform3fv(u.uR, view.R); if (u.uU) gl.uniform3fv(u.uU, view.U); if (u.uF) gl.uniform3fv(u.uF, view.F); if (P.beat === room.beat) return u; P.beat = room.beat;
+  const c = colours(), B = BODY, g = RG, f1 = (n, v) => { if (u[n]) gl.uniform1f(u[n], v); }, f3 = (n, v) => { if (u[n]) gl.uniform3fv(u[n], v); }, i1 = (n, v) => { if (u[n]) gl.uniform1i(u[n], v); }, lv = xr.level;
+  f1('uT', T % 3600); f1('uGlow', glow); f1('uM', room.m); f1('uAir', xr.passthrough ? 1 : 0); f1('uFloor', room.floor); f3('uColA', c.A); f3('uColB', c.B); f3('uColC', c.C); f3('uBg0', c.bg0); f3('uBg1', c.bg1); f3('uLight', light); f3('uC', put(a1, J.x, J.y, J.z)); i1('uRich', lv);
+  if (u.uB){ for (let r = 0; r < 3; r++) for (let q = 0; q < 3; q++) g.b9[q * 3 + r] = B[r * 3 + q]; gl.uniformMatrix3fv(u.uB, false, g.b9); }
+  if (u.uSq){ gl.uniform3fv(u.uSq, SQ); gl.uniform2fv(u.uJig, JIG); gl.uniform2f(u.uPin, swim.c, room.rim); i1('uX', 1); }
+  if (P === g.solidP){
+    f3('uLook', room.look); if (u.uH){ for (let r = 0; r < 3; r++) for (let q = 0; q < 3; q++) g.h9[q * 3 + r] = HEART[q * 3 + r]; gl.uniformMatrix3fv(u.uH, false, g.h9); } f1('uHeartS', heartS + 0.12 * Math.exp(-(room.t - room.heartAt) * 3)); f1('uRoll', roll); f1('uTalk', room.talk); gl.uniform4f(u.uEyes, room.eye, clamp(happy, 0, 1), T - blinkWave, 0.27 + 0.08 * Math.min(1, room.nearest ? 1 : 0) + 0.06 * Math.min(1, excite));
+    i1('uTicket', 0); f1('uTicketOn', ticketOn); f1('uHue', hue % TAU); f1('uSpiral', K.spiral); f1('uExcite', Math.min(1, excite)); i1('uDeep', lv > 1 ? 9 : lv > 0 ? 5 : 3);
+  } else if (P === g.sheerP){
+    for (let i = 0; i < 8; i++){ const p = pokes[i], age = T - p.t0, on = age >= 0 && age < 5; g.wave[i * 4] = p.d[0]; g.wave[i * 4 + 1] = p.d[1]; g.wave[i * 4 + 2] = p.d[2]; g.wave[i * 4 + 3] = age * K.waveSpeed; g.amp[i * 2] = on ? p.amp * Math.exp(-age * 1.1) : 0; g.amp[i * 2 + 1] = on ? p.amp * Math.exp(-age * 1.45) : 0; } gl.uniform4fv(u.uWave, g.wave); gl.uniform2fv(u.uAmp, g.amp);
+    for (let i = 0; i < DENTS; i++){ const d = room.dents[i]; g.dent[i * 4] = d.p[0]; g.dent[i * 4 + 1] = d.p[1]; g.dent[i * 4 + 2] = d.p[2]; g.dent[i * 4 + 3] = d.d; } gl.uniform4fv(u.uDent, g.dent); for (let i = 0; i < BUBS; i++){ const b = room.bubs[i]; g.bub[i * 4] = b.p[0]; g.bub[i * 4 + 1] = b.p[1]; g.bub[i * 4 + 2] = b.p[2]; g.bub[i * 4 + 3] = b.t < 6 ? b.r * ss(0, 0.25, b.t) * (1 - ss(4.5, 6, b.t)) : 0; } gl.uniform4fv(u.uBub, g.bub);
+    if (xr.passthrough) gl.uniform4f(u.uBox, J.x, J.y - 0.5, J.z, 1.3 * room.m); else gl.uniform4f(u.uBox, room.E[0], room.E[1] - 0.3 * room.m, room.E[2], 3.6 * room.m); f1('uIdle', K.wobble); f1('uLetters', Math.max(1, room.letters.length)); f1('uFoil', K.foil); f1('uMurk', K.murk); f1('uGlyph', K.glyph * (1 + body.hold)); f1('uExcite', Math.min(1, excite)); i1('uText', 0);
+  } else if (P === g.cardP) i1('uTicket', 0);
+  return u;
+}
+const bindTex = (n, t) => { gl.activeTexture(gl.TEXTURE0 + n); gl.bindTexture(gl.TEXTURE_2D, t); };
+function draw(view){
+  const g = RG, lv = xr.level, fine = lv > 1 ? 1 : 0, run = (s, from, n) => { gl.bindVertexArray(s.vao); gl.drawElements(gl.TRIANGLES, n === undefined ? s.n : n, gl.UNSIGNED_SHORT, (from || 0) * 2); };
+  gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.colorMask(true, true, true, true); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); bindTex(1, g.strings);
+  use(g.solidP, view); bindTex(0, g.heart); run(g.solid[fine]);
+  if (!g.warm){ g.warm = true; const u = use(g.cardP, view), z = [0, 0, 0]; for (const k of ['uP', 'uX3', 'uY3', 'uZ3']) gl.uniform3fv(u[k], z); run(g.card); }       // a ticket of no size: the first real one shall not have to wait for its shader
+  if (room.cards.length){ const u = use(g.cardP, view), m = room.m; for (const c of room.cards){ const w = CARD_W * m * c.s, h = CARD_H * m * c.s; gl.uniform3fv(u.uP, c.p); gl.uniform3f(u.uX3, c.x[0] * w, c.x[1] * w, c.x[2] * w); gl.uniform3f(u.uY3, c.y[0] * h, c.y[1] * h, c.y[2] * h); gl.uniform3fv(u.uZ3, c.z); gl.uniform1f(u.uBend, 0.07 + 0.04 * Math.sin(T * 1.1 + c.ph)); gl.uniform1f(u.uHot, c.hot); bindTex(0, c.tex); run(g.card); } }
+  gl.depthMask(false);
+  if (!view.passthrough){ const u = use(g.seaP, view); gl.uniform4f(u.uTan, view.tan[0], view.tan[1], view.tan[2], view.tan[3]); gl.bindVertexArray(g.tri.vao); gl.drawArrays(gl.TRIANGLES, 0, 3); }
+  gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); if (view.passthrough){ use(g.poolP, view); gl.bindVertexArray(g.square.vao); gl.drawArrays(gl.TRIANGLES, 0, 6); }
+  const s = g.sheer[fine]; use(g.sheerP, view); bindTex(0, g.text); gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); gl.frontFace(gl.CCW); if (lv > 0) run(s); else run(s, s.mid, s.n - s.mid);       // the last resort: only the wall that faces one
+  gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND); gl.depthMask(true); gl.bindVertexArray(null);
+}
+
+// ---------- the dock, and coming and going ----------
+const nextSpecies = () => { const all = Object.keys(SPECIES); species = all[(all.indexOf(species) + 1) % all.length]; renderSpecies(); poke([0, 1, 0.3], 1.2); poke([0, -1, 0], 0.8); xr.say(species, 2.5); };
+const SHORT = { foil: 'Foil', glyph: 'Letters', waveSpeed: 'Ripples', spiral: 'Spiral', murk: 'Murk', pulseRate: 'Pulse', current: 'Current', tentacleLen: 'Strings', wobble: 'Wobble' }, AS_BORN = { ...K };
+/** The page's sliders, five steps each: least, less, as it was born, more, most. */
+const stepsOf = ([key, , min, max]) => [min, (min + AS_BORN[key]) / 2, AS_BORN[key], (max + AS_BORN[key]) / 2, max];
+function setKnob(key, v){ K[key] = v; const i = $('s-' + key), o = $('o-' + key); if (i){ i.value = v; o.textContent = (+v).toFixed(2); } }
+const onHand = () => xr.hands.some((h) => h.on && h.kind === 'hand');
+const HOME = { center: [0, -0.5, 0], radius: 2, size: SIZE * 4, height: 1.38, ahead: 0.88, yaw: 0 };
+if (window.GooXR) xr = GooXR.create({
+  gl, canvas: cv, tick: step, draw, ar: true, minScale: 0.3, maxScale: 9,
+  home: () => { room.back = true; return HOME; },       // Recentre calls the jelly back as well, wherever it has swum
+  title: () => 'Jelly Sea Oracle · ' + mood.toLowerCase(),
+  hint: () => { if (room.page) return 'Its body: every press is one step further'; const q = room.hold.left && room.hold.left.card ? room.hold.left : room.hold.right && room.hold.right.card ? room.hold.right : null; if (q) return q.card.reach < 0.09 ? 'Let go: the strings take it' : 'Give it to the strings, or let go and it hangs in the water'; return onHand() ? 'Pinch the bell and hold: it answers. Pinch the water: it follows' : 'Trigger on the bell and hold: it answers. In the water: it follows'; },
+  menu: () => room.page ? [{ id: 'back', label: 'Back', press: () => { room.page = 0; } }, ...SLIDERS.map((s) => ({ id: s[0], label: SHORT[s[0]] + ' ' + (+K[s[0]]).toFixed(1), on: Math.abs(K[s[0]] - AS_BORN[s[0]]) > 0.001, press: () => { const all = stepsOf(s), i = all.findIndex((v) => v > K[s[0]] + 0.001); setKnob(s[0], all[i < 0 ? 0 : i]); poke([0, 1, 0.2], 0.6); } })), { id: 'born', label: 'As born', press: () => { for (const s of SLIDERS) setKnob(s[0], AS_BORN[s[0]]); poke([0, 1, 0.2], 1); } }]
+    : [{ id: 'ask', label: 'Prophecy', press: () => spit(1.1) }, { id: 'poke', label: 'Poke', press: () => { poke([Math.random() - 0.5, Math.random() * 0.6, 0.8], 1); if (swim.t > 0.8) stroke(0.7); } }, { id: 'strum', label: 'Strum', press: strumAll }, { id: 'feed', label: 'Feed', press: roomFeed }, { id: 'kind', label: species, press: nextSpecies }, { id: 'body', label: 'Body', press: () => { room.page = 1; } }],
+  trigger: { down: handDown, up: handUp }, buttons: { a: () => spit(1.1), x: strumAll },
+  onStart: () => {
+    if (ptr && ptr.tk) ptr.tk.state = 'sink'; ptr = null; body.hold = 0; body.vyaw = 0; roomGear(); room.letters = []; letterSheet(true); if (eaten) crisp(RG.heart, eaten);
+    room.kept = { chains: chains.slice(), x: J.x, y: J.y, yaw: body.yaw }; if (!room.own.length){ for (let k = 0; k < TENT; k++){ const c = makeChain('t', k / TENT * TAU + 0.17); c.seg = 0.1 * (0.8 + 0.42 * chance(k, 5)); room.own.push(c); } for (let k = 0; k < ARMS; k++) room.own.push(makeChain('arm', k / ARMS * TAU + Math.PI / 4)); }
+    chains.length = 0; chains.push(...room.own); put(room.home, 0, 0.32, 0); J.x = 0; J.y = 0.32; J.z = 0; J.vx = J.vy = J.vz = 0; room.turn = body.yaw; put(room.up, 0, 1, 0); BODY = ry(room.turn); room.rim = room.vrim = 0; for (const c of chains){ c.ev.length = 0; c.reach = 0; c.lastWave = -9; } initChains();
+    room.fresh = true; room.seaAt = null; room.page = 0; room.lure = room.nearest = null; room.near = 9; room.hold.left = room.hold.right = room.side.left = room.side.right = null; for (const b of room.bubs) b.t = 9; for (const d of room.dents) d.d = d.v = d.want = 0; prev = performance.now(); lastTouch = T;
+    const mine = tickets.filter((t) => t.state !== 'reel' && t.state !== 'eaten'); tickets = []; newest = null; for (const t of mine) newCard(t, [0, 0, 0], [0, 0, 0]); room.nextAt = 0; room.raw = null; while (!room.stock.length || room.stock[0].of !== species) printNext(); poke([0, 1, 0.4], 1.0); xr.say('It looks at you. Stroke its bell, or hold it and ask', 5);
+  },
+  onEnd: () => {
+    if (gl.isContextLost()){ RG = null; room.stock.length = 0; room.raw = null; }
+    // back to the page: it hangs where it hung, and the tickets come along
+    const k = room.kept; chains.length = 0; chains.push(...k.chains); J.x = k.x; J.y = k.y; J.z = 0; J.vx = J.vy = J.vz = 0; body.yaw = k.yaw; body.vyaw = body.hold = 0; BODY = ry(body.yaw); for (const c of chains) c.ev.length = 0; look = [0, 0]; light = [2, 3, 4]; lightT = [2, 3, 4]; resize(); camBasis(); initChains(); buildAtlas(); if (eaten) upload(ticketTex, eaten); prev = performance.now(); lastTouch = T;
+    const w = Math.min(W * 0.2, 120), all = room.cards.filter((c) => c.state !== 'reel' && c.state !== 'eaten'); all.forEach((c, i) => tickets.push({ c: c.c, sh: tint(c.c, 'rgba(0,0,0,0.35)'), text: c.text, serial: c.serial, x: W * (i + 1) / (all.length + 1), y: H * 0.45, w, h: w * 1.5, s: 0.4, a: 0, vx: 0, vy: 0, va: 0, state: 'sink', ph: c.ph })); newest = tickets[tickets.length - 1] || null; while (room.cards.length) dropCard(room.cards[0]);
+    setTimeout(() => { if (fx.previousElementSibling !== cv) tank.insertBefore(cv, fx); }, 0);       // an emulated headset borrows the canvas and lays it back on top of the painted one
+  }
+});
+
 resize(); camBasis(); renderSpecies(); buildAtlas();
 if (document.fonts && document.fonts.load) document.fonts.load('700 44px "JetBrains Mono"').then(() => { buildAtlas(); textCache.clear(); }).catch(() => {});
 setTimeout(() => poke([0, 1, 0.4], 1.0), 500);
-if (location.search.includes('test')) window.__jelly = { poke: (a) => poke(norm([0.2, 0.5, 0.8]), a || 1), spit, strumAll, feedNewest, setMode, setScale: (s) => { scale = s; resize(); }, species: (n) => { species = n; }, state: () => ({ mood, fed, spat, tickets: tickets.map((t) => t.state), J: { ...J } }) };
+if (location.search.includes('test')) window.__jelly = { get xr(){ return xr; }, room, K, chains, J, body, swim, poke: (a) => poke(norm([0.2, 0.5, 0.8]), a || 1), spit, strumAll, feedNewest, setMode, setScale: (s) => { scale = s; resize(); }, species: (n) => { species = n; }, state: () => ({ mood, fed, spat, tickets: tickets.map((t) => t.state), J: { ...J } }) };
 requestAnimationFrame(frame);
 })();
 </script>

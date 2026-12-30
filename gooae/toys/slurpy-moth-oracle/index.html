@@ -1,5 +1,6 @@
 <!doctype html><html><head><meta charset=utf8><link rel="stylesheet" href="/gooae/shell/gooae-shell.css">
 <script src="/gooae/shell/gooae-shell.js" data-toy="slurpy-moth-oracle" data-dev="#devBtn" data-bar=".devbar" data-panel="header, .bench, .anatomy, .tank .say" data-frame="device"></script>
+<script src="/gooae/shell/gooae-xr.js"></script>
 <meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <title>Slurpy Moth Oracle</title>
 <meta name="claude:viewport-fit-sides" content="cover">
@@ -577,24 +578,26 @@ function outline(x, w, h, style, u){
 const SUBJ = ['SLURPY MOTH','THE LAMP','A SOFT WING','THE FULL MOON','YOUR LITTLE WONDER','THE NIGHT GARDEN','A STRANGE TREASURE','YOUR NEXT SHAPE','A STICKY STAR','THE CRESCENT','THE MELT','AN OLD FRIEND'];
 const VERB = ['IS LISTENING','FINDS YOU FIRST','KNOWS YOUR NAME','WILL DRIP UPWARD','HUMS IN 5555','IS ALREADY HERE','LOVES THE DETOUR','RETURNS AS LIGHT','KEEPS ONE SECRET','WANTS YOU SOFT','COUNTS TO 999','MELTS AT MIDNIGHT'];
 function fitText(x, text, cx, cy, maxW, px, color){ const tb = bitmapText(text, 8); drawText(x, text, cx, cy, Math.min(px, maxW / tb.width), color, { rows: 8 }); }
-function printOracle(seed){
+function printOracle(seed){ const run = pressing(seed); let r = run.next(); while (!r.done) r = run.next(); return r.value; }
+/** The same print in steps: in a headset it is done ahead, one step a frame. */
+function* pressing(seed){
   const rng = rngOf(seed), S = SPECIES[species];
   const w = 360, h = Math.round(w * 1.5), u = w / 100, m = 7 * u, px = Math.max(2, Math.round(u * 0.95));
   const c = mk(w, h), x = c.getContext('2d');
   x.fillStyle = S.paper; x.fillRect(0, 0, w, h);
   x.fillStyle = S.inks[1]; x.globalAlpha = 0.06; x.fillRect(m, m, w - 2 * m, h - 2 * m); x.globalAlpha = 1;
   fitText(x, 'WONDER · SLURPY MOTH', w / 2, m + 6 * u, w - 2 * m, px * 0.9, S.dark);
-  const cols = S.inks.slice().sort(() => rng() - 0.5);
-  glowInto(x, totemMask(rng, 13, 15, 0.8), w * 0.2, h * 0.12, w * 0.6, h * 0.38, [cols[1], cols[0], cols[2], cols[3]], rng, 'multiply');
+  const cols = S.inks.slice().sort(() => rng() - 0.5); yield;
+  glowInto(x, totemMask(rng, 13, 15, 0.8), w * 0.2, h * 0.12, w * 0.6, h * 0.38, [cols[1], cols[0], cols[2], cols[3]], rng, 'multiply'); yield;
   const a = SUBJ[Math.floor(rng() * SUBJ.length)], b = VERB[Math.floor(rng() * VERB.length)];
   fitText(x, a, w / 2, h * 0.585, w - 2 * m - 6 * u, px, S.dark);
-  fitText(x, b, w / 2, h * 0.645, w - 2 * m - 6 * u, px, S.dark);
+  fitText(x, b, w / 2, h * 0.645, w - 2 * m - 6 * u, px, S.dark); yield;
   const lucky = [333, 5555, 999, 55, 777, 4444].sort(() => rng() - 0.5).slice(0, 3).join(' · ');
   fitText(x, lucky, w / 2, h * 0.72, w - 2 * m, px * 0.85, S.inks[0]);
   barcode(x, m + 2 * u, h - m - 15 * u, w - 2 * m - 4 * u, 8 * u, rng, S.dark);
   const d = (n) => Array.from({ length: n }, () => Math.floor(rng() * 10)).join('');
   const serial = `MTH-${d(4)}-5555`;
-  fitText(x, serial, w / 2, h - m - 3 * u, w - 2 * m, px * 0.8, S.dark);
+  fitText(x, serial, w / 2, h - m - 3 * u, w - 2 * m, px * 0.8, S.dark); yield;
   x.save(); x.globalCompositeOperation = 'multiply'; x.globalAlpha = P.grain * 0.6; x.fillStyle = x.createPattern(grainTile, 'repeat'); x.fillRect(0, 0, w, h); x.restore();
   x.save(); x.globalCompositeOperation = 'destination-in'; outline(x, w, h, 'stamp', u); x.fill(); x.restore();
   x.save(); outline(x, w, h, 'stamp', u); x.strokeStyle = 'rgba(40,30,70,0.14)'; x.lineWidth = 1.5; x.stroke(); x.restore();
@@ -602,7 +605,7 @@ function printOracle(seed){
 }
 
 // ================= GL =================
-const gl = cv.getContext('webgl2', { antialias: false, alpha: false, preserveDrawingBuffer: location.search.includes('test') });
+const gl = cv.getContext('webgl2', { antialias: false, alpha: false, preserveDrawingBuffer: location.search.includes('test'), xrCompatible: !!navigator.xr });
 if (!gl){ tank.insertAdjacentHTML('beforeend', '<div class="err">The moth needs WebGL2. Try a current Chrome, Safari or Firefox.</div>'); return; }
 function sh(type, src){ const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; }
 const prog = gl.createProgram();
@@ -619,7 +622,7 @@ const upload = (t, canvas) => { gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(
 
 // ---------- glyph alphabet: grows with what it slurps ----------
 let alphabet = new Set(Array.from('·:+*×∞✧◇◆○◎MOTH5'));
-let glyphN = 1, glyphList = [];
+let glyphN = 1, glyphList = [], atlasStrip = null;
 function buildAtlas(){
   const chars = Array.from(alphabet).filter((ch) => ch.trim());
   const cw = 40, ch = 56, c = mk(cw * chars.length, ch), x = c.getContext('2d', { willReadFrequently: true });
@@ -629,7 +632,7 @@ function buildAtlas(){
   const order = chars.map((g, i) => { let s = 0; for (let yy = 0; yy < ch; yy++) for (let xx = i * cw; xx < (i + 1) * cw; xx++) s += d[(yy * c.width + xx) * 4 + 3]; return { i, s }; }).filter((g) => g.s > 0).sort((p, q) => p.s - q.s);
   const out = mk(cw * order.length, ch), ox = out.getContext('2d');
   order.forEach((g, k) => ox.drawImage(c, g.i * cw, 0, cw, ch, k * cw, 0, cw, ch));
-  glyphN = order.length; glyphList = order.map((g) => chars[g.i]); upload(atlasTex, out);
+  glyphN = order.length; glyphList = order.map((g) => chars[g.i]); upload(atlasTex, atlasStrip = out);
 }
 
 // ================= math, camera + projection =================
@@ -759,6 +762,7 @@ function stepDust(dt){ for (const d of dust){ d.life += dt; d.vx *= 1 - 1.8 * dt
 // ================= wonders (tickets) in the night air =================
 let tickets = [], newest = null;
 function floorY(){ return project([0, FLOOR, 0.6])[1]; }
+function logged(o){ const li = document.createElement('li'); li.innerHTML = `${o.text}<span>${o.serial} · ${o.lucky}</span>`; $('log').prepend(li); $('logEmpty').hidden = true; N.last = o.text; }
 function spit(power = 1){
   const seed = Math.floor(Math.random() * 1e9), o = printOracle(seed), m = project(toWorld([0, -0.6, 0.2]));
   const w = Math.min(W * 0.2, 120);
@@ -769,7 +773,7 @@ function spit(power = 1){
   flap.kick = 1.2; M.vy += 0.8 * power;
   poke([0, 0], 0, 1.3); dustBurst(m[0], m[1] - mothScale() * 0.4, 40 + 30 * power, 1.4);
   excite = 1.5;
-  const li = document.createElement('li'); li.innerHTML = `${o.text}<span>${o.serial} · ${o.lucky}</span>`; $('log').prepend(li); $('logEmpty').hidden = true;
+  logged(o);
   hunger = Math.min(1, hunger + 0.2);
 }
 function mouthScreen(){ return project(toWorld([0, 0.66, 0.16])); }
@@ -853,7 +857,7 @@ function playSlurp(){
     const src = actx.createBufferSource(); src.buffer = buf;
     const bp = actx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 6; bp.frequency.setValueAtTime(300, t0); bp.frequency.exponentialRampToValueAtTime(1800, t0 + len * 0.8);
     const g = actx.createGain(); g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.22, t0 + 0.05); g.gain.exponentialRampToValueAtTime(0.0001, t0 + len);
-    src.connect(bp).connect(g).connect(actx.destination); src.start(t0);
+    src.connect(bp).connect(g).connect(voice.in || actx.destination); src.start(t0);
   } catch (e) {}
 }
 
@@ -1025,8 +1029,23 @@ function setMood(){
   const m = body.hold > 0.2 ? 'SQUEEZED' : happy > 0 ? 'ECSTATIC' : (tickets.some((t) => t.state === 'slurp') || (ticketOn > 0 && ticketOn < 1)) ? 'SLURPING' : lamp.k > 0.3 ? 'DAZZLED' : (collecting || carried) ? 'MISCHIEVOUS' : hunger > 0.75 ? 'HUNGRY' : T - lastTouch > 14 ? 'SLEEPY' : 'CURIOUS';
   if (m !== mood){ mood = m; $('mood').textContent = 'MOOD: ' + m; }
 }
+/** What goes on inside it, on the page and in a headset alike. */
+function mind(dt){
+  excite = Math.min(1.5, Math.max(0, excite - dt * 0.35) + body.hold * dt * 1.5 + lamp.k * dt * 0.3);
+  happy = Math.max(0, happy - dt);
+  const digesting = ticketOn > 0 && ticketOn < 1 ? 1 : 0;
+  hue += dt * (0.2 + excite * 1.6 + digesting * 3 + (happy > 0 ? 1.5 : 0));
+  roll += dt * rollDir * (0.12 + excite * 0.9);
+  const flyPrev = Math.floor(fly); fly += dt * (0.09 + excite * 0.5 + digesting * 0.4);
+  if (Math.floor(fly) !== flyPrev) roll += K.spiral * 0.07;
+  glow += (((mood === 'SLEEPY') ? 0.2 : 0.5) + excite * 0.4 + (happy > 0 ? 0.6 : 0) + digesting * 0.5 - glow) * Math.min(1, dt * 4);
+  if (!reduceMotion && T > nextIdlePoke){ nextIdlePoke = T + 4 + Math.random() * 4; poke([0.3 + Math.random() * 0.9, Math.random() * 0.9 - 0.5], Math.random() < 0.5 ? 1 : -1, 0.35 * K.wobble); }
+  if (ticketOn > 0) ticketOn = Math.min(1, ticketOn + dt / 1.5);
+  hunger = Math.min(1, hunger + dt * 0.01);
+}
 let prev = performance.now();
 function frame(now){
+  if (xr.active){ requestAnimationFrame(frame); return; }       // somebody is inside: the headset keeps the time and draws
   const dt = Math.min((now - prev) / 1000, 0.05); prev = now;
   frameAvg = frameAvg * 0.95 + dt * 1000 * 0.05;
   T += reduceMotion ? dt * 0.3 : dt;
@@ -1078,19 +1097,9 @@ function frame(now){
   if (lamp.k > 0.3) lookT = [clamp((lamp.x - project(center())[0]) / (mothScale() * 3), -1, 1), clamp(-(lamp.y - project(center())[1]) / (mothScale() * 3), -1, 1)];
   else if (T - lastPointer > 2 && T > nextSaccade){ nextSaccade = T + 0.8 + Math.random() * 2.4; lookT = Math.random() < 0.3 ? [0, 0] : [(Math.random() - 0.5) * 1.4, (Math.random() - 0.5) * 0.9]; if (Math.random() < 0.3) rollDir *= -1; }
   look = look.map((v, i) => v + (lookT[i] - v) * Math.min(1, dt * 8));
-  excite = Math.min(1.5, Math.max(0, excite - dt * 0.35) + body.hold * dt * 1.5 + lamp.k * dt * 0.3);
-  happy = Math.max(0, happy - dt);
-  const digesting = ticketOn > 0 && ticketOn < 1 ? 1 : 0;
-  hue += dt * (0.2 + excite * 1.6 + digesting * 3 + (happy > 0 ? 1.5 : 0));
-  roll += dt * rollDir * (0.12 + excite * 0.9);
-  const flyPrev = Math.floor(fly); fly += dt * (0.09 + excite * 0.5 + digesting * 0.4);
-  if (Math.floor(fly) !== flyPrev) roll += K.spiral * 0.07;
-  glow += (((mood === 'SLEEPY') ? 0.2 : 0.5) + excite * 0.4 + (happy > 0 ? 0.6 : 0) + digesting * 0.5 - glow) * Math.min(1, dt * 4);
-  if (!reduceMotion && T > nextIdlePoke){ nextIdlePoke = T + 4 + Math.random() * 4; poke([0.3 + Math.random() * 0.9, Math.random() * 0.9 - 0.5], Math.random() < 0.5 ? 1 : -1, 0.35 * K.wobble); }
+  mind(dt);
   if (!tickets.some((t) => t.state === 'slurp' || t.state === 'grab') && !collecting) { tongue.extT = 0; }
   light = lamp.k > 0.02 ? lamp.w : [-3, 4, 3];
-  if (ticketOn > 0) ticketOn = Math.min(1, ticketOn + dt / 1.5);
-  hunger = Math.min(1, hunger + dt * 0.01);
   stepTongue(dt); stepAntennae(dt); stepStrands(dt); stepDust(dt); stepTickets(dt); setMood();
 
   if (frameAvg > 45 && scale > 0.35){ scale *= 0.85; frameAvg = 30; resize(); }
@@ -1139,10 +1148,644 @@ for (const [key, label, min, max, step] of SLIDERS){
   s.oninput = () => { K[key] = +s.value; o.textContent = (+K[key]).toFixed(2); };
 }
 
+// ================= in the headset =================
+/* On the page the moth is looked for along every ray, up to 110 steps for a pixel. No headset has the time for that, twice, 72 times a second.
+   So in there it gets a body of triangles, cut out of the very same formulas: the same velvet, the same wings with the same letters on them,
+   the same eyes. What it feels (mood, hunger, pokes, the alphabet, the wonders) is the page's own state, so nothing is lost on the way in or out.
+   One unit is one unit of the page. gooae-xr.js opens the session and carries the world; nothing below runs, or is even built, without it. */
+const NK = 5, NP = 26, NT = 9, MOTES = 130, GROUND = -1.95, CARD_W = 0.77;
+const mix = (a, b, k) => a + (b - a) * k, ss = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }, ez = (dt, tau) => 1 - Math.exp(-dt / tau), wrapA = (a) => a - TAU * Math.round(a / TAU);
+const put = (o, x, y, z) => { o[0] = x; o[1] = y; o[2] = z; return o; }, gap3 = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+const f32 = (n) => new Float32Array(n), t1 = [0, 0, 0], t2 = [0, 0, 0], t3 = [0, 0, 0], t4 = [0, 0, 0];
+
+// ---------- 💦 shaders ----------
+/** What the chip is told once a frame. Every program takes from here what it knows the name of. */
+const Q = {
+  uT: f32(1), uM: f32(12), uHd: f32(9), uFl: f32(4), uWg: f32(4), uPk: f32(NK * 4), uPa: f32(NK), uMo: f32(4), uLamp: f32(4), uKn: f32(4), uAb: f32(4), uAn: f32(8), uAe: f32(8), uPr: f32(NP * 4), uPb: f32(4), uSt: f32(NT * 12), uLg: f32(4), uTo: f32(4), uTv: f32(4),
+  uA: f32(3), uB: f32(3), uC: f32(3), uD: f32(3), uBg: f32(3), uEy: f32(4), uE2: f32(4), uGN: f32(1), uLo: f32(1), uRm: f32(16), uRs: f32(1), uMid: f32(3), uGlow: f32(1), uSt3: f32(3)
+};
+const XV = `#version 300 es
+precision highp float;precision highp int;
+uniform mat4 uVP;uniform vec3 uEye;uniform float uT;uniform vec4 uM[3],uFl,uWg,uPk[${NK}],uMo,uLamp,uKn;uniform float uPa[${NK}];
+vec3 world(vec3 p){return vec3(dot(uM[0],vec4(p,1.)),dot(uM[1],vec4(p,1.)),dot(uM[2],vec4(p,1.)));}
+vec3 turn(vec3 n){return vec3(dot(uM[0].xyz,n),dot(uM[1].xyz,n),dot(uM[2].xyz,n));}
+vec3 back(vec3 p){vec3 d=p-vec3(uM[0].w,uM[1].w,uM[2].w);return uM[0].xyz*d.x+uM[1].xyz*d.y+uM[2].xyz*d.z;}
+/** a point of a wing: a cupped membrane, bent the more the further out, with the pokes running over it */
+vec3 wing(vec2 u,float s,float hd,out float wave){float x=max(u.x,0.),k=clamp(x/1.6,0.,1.),c=u.y-mix(.06+.46*x,-.10-.60*x,hd);wave=0.;
+ float z=.05*x*x+.16*c*c*(1.+.5*hd)-.06*hd*x+uWg.x*x*x*.18+uWg.y*x*c*.45+.012*sin(x*6.+uT*2.+hd)*uWg.z-hd*(.012+.03*smoothstep(0.,.4,x));
+ if(hd>.5){float t=smoothstep(-.70,-1.15,u.y);z-=t*(.08+.07*sin(uT*1.9+s*.6)*uWg.z)+t*uWg.x*.22;}
+ for(int i=0;i<${NK};i++){vec4 P=uPk[i];float w=(P.z==0.||P.z==s?1.:0.)*uPa[i],d=length(u-P.xy)-P.w*uWg.w;z+=w*exp(-P.w*1.3)*.07*exp(-d*d/.02);wave+=w*exp(-P.w*1.8)*smoothstep(-.9,-.04,d)*(1.-smoothstep(-.04,.08,d));}
+ vec2 A=hd>.5?uFl.zw:uFl.xy;float a=mix(A.x,A.y,k*k),q=cos(a),r=sin(a);return vec3(s*(.1+q*u.x+r*z),.4+u.y,-r*u.x+q*z);}`;
+const XF = `#version 300 es
+precision highp float;precision highp int;
+uniform vec3 uA,uB,uC,uD,uBg;uniform vec4 uMo,uLamp,uKn;uniform float uT,uLo;out vec4 o;
+const vec3 L=vec3(-.390,.781,.488);
+vec3 film(float opd){vec3 c=.5+.5*cos(6.2831853*opd/vec3(650.,532.,450.));c*=.3+.7*c;c.g=min(c.g,max(c.b,c.r*.55));return c;}       // green without blue would be olive: it turns to rose gold
+/** what stands round it to be mirrored: the dark, a moon, a strip of each colour */
+vec3 studio(vec3 r,float soft){vec3 c=mix(uD*2.+uA*.03,uA*.17,smoothstep(-.7,.9,r.y));
+ float a=dot(r,vec3(-.42,.72,.55)),b=dot(r,vec3(.80,.18,.57)),d=dot(r,vec3(-.72,-.35,.60));
+ return c+vec3(1.,.90,.96)*1.7*smoothstep(.90-soft,.985,a)+uB*.95*smoothstep(.82-soft,.97,b)+uC*.75*smoothstep(.84-soft,.97,d);}
+float h21(vec2 p){p=fract(p*vec2(.1234,.4562)+.137);p+=dot(p,p.yx+19.19);return fract(p.x*p.y*7.13);}
+vec3 hueRot(vec3 c,float a){const vec3 k=vec3(.57735);float q=cos(a);return c*q+cross(k,c)*sin(a)+k*dot(k,c)*(1.-q);}
+vec4 tone(vec3 c){return vec4(pow(1.-exp(-max(c,0.)*1.15),vec3(.4545)),1.);}
+`;
+
+const BODY_V = `${XV}
+layout(location=0) in vec3 aPos;layout(location=1) in vec3 aN;layout(location=2) in vec4 aK;layout(location=3) in vec4 aL;
+uniform mat3 uHd;uniform vec4 uAb,uAn[2],uAe[2],uPr[${NP}],uPb,uSt[${NT * 3}],uLg,uTo,uTv;
+flat out int K;out vec3 vN,vE,vO,vT,vP;out vec4 vQ;
+const vec3 NECK=vec3(0.,.62,-.02);
+vec3 nod(vec3 p,float w){return p+(NECK+uHd*(p-NECK)-p)*w;}
+void bend(inout vec3 p,inout vec3 n){float w=smoothstep(.54,.74,p.y);if(w>0.){p=nod(p,w);n=mix(n,uHd*n,w);}float d=max(.15-p.y,0.);p.xz+=uAb.xy*d*d;n.y+=2.*d*dot(uAb.xy,n.xz);float b=smoothstep(.25,-.35,p.y)*smoothstep(-1.1,-.6,p.y);p.xz*=1.+.045*uAb.z*b-.10*uAb.w;p.y+=uAb.y*d*d*d*.42;}
+void tube(vec3 a,vec3 b,vec3 c,vec3 d,float f,out vec3 p,out vec3 t){float g=f*f;p=.5*(2.*b+(c-a)*f+(2.*a-5.*b+4.*c-d)*g+(3.*b-a-3.*c+d)*g*f);t=.5*((c-a)+2.*(2.*a-5.*b+4.*c-d)*f+3.*(3.*b-a-3.*c+d)*g);}
+vec3 comb(float t,int i,float s,out vec3 T){vec3 a=vec3(.055*s,.94,.12),b=vec3(.15*s,1.30,.30)+uAn[i].xyz*.4,c=vec3(.50*s,1.55,.22)+uAn[i].xyz;T=normalize(2.*(1.-t)*(b-a)+2.*t*(c-b));return (1.-t)*(1.-t)*a+2.*(1.-t)*t*b+t*t*c;}
+float spark(int i,float t){vec4 e=uAe[i];float x=t*16.-e.x*17.,y=t*16.-e.z*17.;return e.y*exp(-x*x/5.)*exp(-e.x*1.2)+e.w*exp(-y*y/5.)*exp(-e.z*1.2)+uAn[i].w;}
+void main(){K=int(aK.x+.5);vec3 p=aPos,n=aN,el=back(uEye);vO=aPos;vQ=vec4(0.);vT=vec3(0.,1.,0.);
+ if(K==0)bend(p,n);
+ else if(K==1){ // one hair: a sliver that always shows its broad side, and bows to the hand
+  vec3 l=aL.xyz;float len=length(l),r=aK.z;bend(p,n);l=mix(l,uHd*l,smoothstep(.54,.74,aPos.y));float w=smoothstep(.34,.02,length(p-uTo.xyz))*uTo.w;vec3 c=uTv.xyz-n*dot(uTv.xyz,n);
+  l=normalize(l+(c*1.9-n*.55)*w*len*4.+len*.22*vec3(sin(uT*2.1+p.y*9.+r*4.),0.,cos(uT*1.7+p.y*7.+r*5.)))*len*(.40+.60*uKn.z);
+  vec3 v=el-p;float b=aK.y;vec3 T=normalize(l);p+=b==0.?l:normalize(cross(l,v)+1e-6)*b*aK.w*max(1.,length(v)*.080);vT=turn(T);vQ=vec4(b==0.?1.:0.,r,len,w);n=normalize(n+T*.45);}
+ else if(K==2){float s=aK.y;p=nod(vec3(.150*s,.86,.10)+aPos*vec3(.150,.158,.150),1.);n=normalize(uHd*(aPos/vec3(.150,.158,.150)));vO=vec3(aPos.x*s,aPos.yz);vQ=vec4(s,0.,0.,0.);vT=turn(uHd*vec3(1.,0.,0.));}
+ else if(K==3||K==4){ // feathered combs: a stem, and on both sides of it curved barbs that stand in a trough
+  float s=aK.y,t=aK.z;int i=s>0.?0:1;vec3 T,B=comb(t,i,s,T),F=normalize(vec3(-.25*s,.15,1.));F=normalize(F-T*dot(F,T));vec3 W=cross(T,F);float br=spark(i,t);
+  if(K==3){float a=aK.w;n=W*cos(a)+F*sin(a);p=B+n*mix(.017,.005,t);vQ=vec4(t,0.,br,s);}
+  else{float u=aL.x,a=aL.y,k=aL.z,len=(.035+.145*pow(sin(3.14159*min(1.,pow(t,.72))),.8))*(1.+.18*min(br,1.5)),sw=.10*sin(uT*3.+t*16.);vec3 dir=normalize(W*k+T*(.42+sw)+F*.38),D=normalize(dir+T*.9*u-F*.5*u),X=normalize(cross(D,F)),Y=cross(D,X);
+   float r=mix(.0062,.0030,u)+.0056*smoothstep(.80,.90,u)*(1.-smoothstep(.95,1.,u));r*=max(1.,length(el-B)*.055);n=X*cos(a)+Y*sin(a);p=B+dir*len*u+(T*.45-F*.25)*len*u*u+n*r;vQ=vec4(t,u,br,s);}
+  p=nod(p,1.);n=uHd*n;}
+ else if(K==5){ // the curled proboscis
+  float f=aK.y*float(${NP - 1});int i=int(min(floor(f),float(${NP - 2})));f-=float(i);vec4 B=uPr[i],C=uPr[i+1];vec3 A=i>0?uPr[i-1].xyz:2.*B.xyz-C.xyz,D=i<${NP - 2}?uPr[i+2].xyz:2.*C.xyz-B.xyz,T;tube(A,B.xyz,C.xyz,D,f,p,T);T=normalize(T+1e-6);
+  vec3 X=uHd[0];X=normalize(X-T*dot(X,T)+1e-5);vec3 Y=cross(T,X);float a=aK.z,u=aK.y,r=mix(B.w,C.w,f)*(1.+.10*sin(u*150.))*sqrt(max(0.,1.-pow(smoothstep(.975,1.,u),2.)));n=X*cos(a)+Y*sin(a);p+=n*r;vQ=vec4(u,sin(a),uPb.y*exp(-pow((u-uPb.x)*9.,2.)),0.);}
+ else if(K==6){ // legs: tucked while it flies, spread where it holds on to a finger
+  float u=aK.z,a=aK.w,row=floor(aK.y*.5),s=mod(aK.y,2.)*2.-1.,k=uLg.x;vec3 h=vec3(.09*s,.56-.15*row,.13),kn=mix(vec3(.20*s,h.y+.02,.34),vec3((.30+.04*row)*s,h.y+.10-.12*row,.40),k),f=mix(vec3(.07*s,h.y-.20-.04*row,.29),vec3(.05*s,.20-.09*row,.40),k);float kp=sin(uT*3.1+row*2.1+s)*uLg.y;f.y+=kp*.03;f.z-=max(kp,0.)*.03;
+  p=(1.-u)*(1.-u)*h+2.*(1.-u)*u*kn+u*u*f;vec3 T=normalize(2.*(1.-u)*(kn-h)+2.*u*(f-kn)),X=normalize(cross(T,vec3(0.,1.,.3))),Y=cross(T,X);n=X*cos(a)+Y*sin(a);p+=n*(mix(.025,.009,u)*(1.+.25*sin(u*42.))+.007*smoothstep(.90,.97,u))*(1.-smoothstep(.985,1.,u));vQ=vec4(u,row,0.,0.);}
+ else if(K==7){ // threads of goo: already in the world
+  float f=aK.z*float(${NT - 1});int b=int(aK.y+.5)*${NT},i=int(min(floor(f),float(${NT - 2})));f-=float(i);vec4 B=uSt[b+i],C=uSt[b+i+1];vec3 A=i>0?uSt[b+i-1].xyz:2.*B.xyz-C.xyz,D=i<${NT - 2}?uSt[b+i+2].xyz:2.*C.xyz-B.xyz,T;tube(A,B.xyz,C.xyz,D,f,p,T);T=normalize(T+vec3(0.,-1e-5,0.));
+  vec3 X=normalize(cross(T,abs(T.x)<.8?vec3(1.,0.,0.):vec3(0.,0.,1.))),Y=cross(X,T);float u=aK.z,a=aK.w,r=mix(B.w,C.w,f)*sqrt(max(0.,1.-pow(smoothstep(.93,1.,u),2.)));n=X*cos(a)+Y*sin(a)+T*smoothstep(.93,1.,u);p+=n*r;vQ=vec4(u,aK.y,uTv.w,0.);}
+ else{ // what belongs to a wing but is solid: its rolled rim, and the fringe of hair on it
+  float s=sign(aK.y),hd=abs(aK.y)-1.,w,z;vec3 P=wing(aPos.xy,s,hd,w),X=wing(aPos.xy+aN.xy*.02,s,hd,z)-P;vec2 q=vec2(-aN.y,aN.x);vec3 Y=wing(aPos.xy+q*.02,s,hd,z)-P;X=normalize(X);Y=normalize(Y-X*dot(X,Y));vec3 Z=cross(X,Y);vO=vec3(aPos.xy,0.);
+  if(K==8){float a=aN.z;n=Y*cos(a)+Z*sin(a);p=P+n*aPos.z*max(1.,length(el-P)*.045);vQ=vec4(aK.z,aK.w,w,s);}
+  else{vec3 l=wing(aPos.xy+aL.xy,s,hd,z)-P+Z*(aL.z-.5)*.03;float c=aPos.z;vec3 v=el-P;p=P+(c==0.?l:normalize(cross(l,v)+1e-6)*c*aL.w*max(1.,length(v)*.040));n=normalize(Z*sign(dot(Z,v))+.4*normalize(l));vT=turn(normalize(l));vQ=vec4(c==0.?1.:0.,aK.z,w,aL.z);}}
+ if(K!=7){p=world(p);n=turn(n);}vN=n;vE=uEye-p;vP=p;gl_Position=uVP*vec4(p,1.);}`;
+const BODY_F = `${XF}
+uniform vec4 uEy,uE2,uPb;uniform sampler2D uTicket;
+flat in int K;in vec3 vN,vE,vO,vT,vP;in vec4 vQ;
+/** which colour the velvet has where: candy stripes on the abdomen, a foil collar, a dark mantle with a heart of the second colour, a bright face */
+vec3 coat(vec3 q,vec3 fl){float y=q.y,s=.5+.5*sin(y*22.+1.2+.25*sin(atan(q.x,q.z)*6.));vec3 c=mix(uA*.20,uA*.62,smoothstep(.1,.5,y));c=mix(c,uB*.75,smoothstep(.40,0.,abs(q.x)*2.2+abs(y-.32)*1.2)*.65);
+ vec3 a=mix(uA*.13,uA*.70,s);a=mix(a,uB*.95,smoothstep(.76,.93,s)*.9);a=mix(a,mix(uC,uA,.2)*.8,smoothstep(.09,.02,s)*.92);c=mix(c,a,smoothstep(.16,.08,y));
+ c=mix(c,uB*.55+fl*.35,smoothstep(.50,.56,y)*smoothstep(.72,.66,y)*.85);c=mix(c,mix(uA*.75,uB*.9,.5+.5*sin(q.x*14.)),smoothstep(.68,.76,y));return mix(c,mix(uB,uC,smoothstep(-.96,-1.08,y))*.8,smoothstep(-.86,-.98,y));}
+void main(){vec3 n=normalize(vN),v=normalize(vE),C;float nd=dot(n,v);if(nd<0.&&(K==9||K==1)){n=normalize(n-v*nd*1.3);nd=max(dot(n,v),0.);}
+ float nv=clamp(nd,0.,1.),f=1.-nv,wrap=smoothstep(-.55,1.,dot(n,L));vec3 to=uLamp.xyz-vP;float dl=dot(to,to),la=uLamp.w/(1.+dl*.55),ll=max(dot(n,to*inversesqrt(dl+1e-4))*.7+.3,0.)*la;
+ vec3 fl=film(700.+520.*nv+180.*n.y+uT*14.),lampC=mix(uC,vec3(1.),.55);
+ if(K<2){ // velvet: dark in the depth, its light sits on the tips and on the rim
+  float t=K==1?vQ.x:0.,r=K==1?vQ.y:.5;vec3 c=coat(vO,fl);float g=uPb.w*exp(-pow((vO.y-uPb.z)*5.,2.));c=mix(c,uC,clamp(g,0.,.8))*(.65+.7*r);float deep=K==1?mix(.16,1.,t):.20;
+  C=c*deep*(.10+.95*wrap);vec3 T=normalize(vT),H=normalize(L+v);float th=dot(T,H);if(K==1)C+=mix(c,uB,.35)*pow(max(1.-th*th,0.),14.)*(.10+.75*t)*smoothstep(-.4,.5,dot(n,L));
+  C+=mix(c,mix(uB,uA,.4),.6)*pow(f,1.5)*(.22+.95*deep)*(.45+.6*wrap);C+=(c+uC*.03)*lampC*ll*1.9*(.25+.75*t);
+  float w=.5+.5*sin(vO.y*7.+uT*5.);C+=(fl*.6+uB*.5)*uMo.y*(.05+.35*w*w*w*w)*(.25+.75*t)+(fl*.5+uC*.4)*vQ.w*t*step(.5,float(K))*.7;C+=mix(uC,uB,.3)*g*(.25+.6*t);C+=c*uMo.x*.10+fl*f*f*.18*uKn.x*(.3+t);}
+ else if(K==2){ // every facet is a window, and behind it a tunnel of mirrors that goes on. The last wonder it slurped hangs on the end mirrors
+  vec3 q=normalize(vO);vec2 e=vec2(atan(q.x,q.z),asin(clamp(q.y,-1.,1.)))*11.;const vec2 S=vec2(1.,1.7320508);vec4 h=floor(vec4(e,e-vec2(.5,1.))/S.xyxy)+.5,g=vec4(e-h.xy*S,e-(h.zw+.5)*S);vec2 x=dot(g.xy,g.xy)<dot(g.zw,g.zw)?g.xy:g.zw,ax=abs(x);
+  float px=fwidth(e.y)+1e-4,ed=max(dot(ax,S*.5),ax.x),near=smoothstep(.55,.16,px),edge=smoothstep(.41-px,.47,ed)*mix(.45,1.,near);
+  vec3 X=normalize(vT-n*dot(vT,n)),Y=cross(n,X);x.x*=vQ.x;vec3 nn=normalize(n+(X*x.x+Y*x.y)*.60*near);vec2 in2=-vec2(dot(v,X),dot(v,Y)),dd=in2+uEy.xy*.30+x*.24*near;float pup=exp(-dot(dd,dd)/.016);
+  float ro=uEy.z*vQ.x,z0=.5/max(max(abs(dd.x),abs(dd.y)),.02);ro+=uE2.y*.16*log2(z0+1.);dd=mat2(cos(ro),sin(ro),-sin(ro),cos(ro))*dd;vec2 ad=abs(dd);float c=max(max(ad.x,ad.y),.012),z=.5/c,k=z*1.5+uEy.w,id=floor(k),fr=abs(k-id-.5),wall=min(ad.x,ad.y)/c,aa=fwidth(k);
+  float far=exp(-z*.13),ring=smoothstep(.17+aa,.03,fr)*smoothstep(2.2,.4,aa),rail=smoothstep(.80,.98,wall),bead=pow(.5+.5*cos(wall*12.566),6.)*smoothstep(.40,.10,fr)*.4;vec3 one=mod(id,2.)<.5?uA:uB,in_=one*(ring*1.5+bead)+mix(uB,uC,.5+.5*sin(k*2.+uT*2.6))*rail*.9;in_*=far;
+  if(uE2.x>.001&&uLo<.5){for(int j=0;j<2;j++){float pz=(1.-fract(uEy.w)+float(j)+.25)/1.5;vec2 tq=vec2(dd.x,dd.y)*pz/(.5*vec2(1.,1.5)*.72)*.5+.5;if(tq.x>0.&&tq.y>0.&&tq.x<1.&&tq.y<1.){vec4 tx=textureLod(uTicket,vec2(tq.x,1.-tq.y),2.);float ink=1.-smoothstep(.62,.9,dot(tx.rgb,vec3(.3333)));in_+=(tx.rgb*tx.rgb*(.25+1.3*ink))*uE2.x*exp(-pz*.5)*.75;}}}
+  C=uA*.06+hueRot(in_,uE2.z)*(.75+.75*uE2.w);C*=1.-.92*pup;C=mix(C,uA*.13+fl*fl*.10,edge*.88);C*=smoothstep(-.05,.45,nv)*.35+.65;
+  vec3 rr=reflect(-v,nn);C+=studio(rr,.02)*(.13+.9*f*f*f)*mix(vec3(1.),fl*1.6,.4)+vec3(1.,.92,.97)*smoothstep(.985,.997,dot(reflect(-v,n),vec3(-.42,.72,.55)))*1.6;C+=fl*uB*f*f*f*.8+lampC*la*(.12*ring+1.1*pow(max(dot(rr,normalize(to)),0.),24.));C+=mix(uC,vec3(1.),.4)*step(.90,h21(floor(e)+floor(uT*.7+h21(floor(e))*9.)))*near*smoothstep(.2,.7,nv)*.22;}
+ else if(K==3||K==4){float b=min(vQ.z,1.6),u=vQ.y;vec3 c=K==4?mix(uB*.75,mix(uB,vec3(1.),.12),u):mix(uB*.45,uB*.8,smoothstep(0.,.5,vQ.x));C=c*(.24+.70*wrap)+uB*f*.18;float tip=K==4?smoothstep(.70,.88,u):0.;C=mix(C,uC*(.35+.6*wrap)+studio(reflect(-v,n),.05)*.35,tip*.9);C+=mix(uB,vec3(1.),.35)*b*(K==4?.35+.9*u:.55)+c*lampC*ll*1.4;}
+ else if(K==5){vec3 c=mix(uA*.9,uC,smoothstep(0.,.25,vQ.x));c=mix(c,uB,.75*smoothstep(.30,.60,vQ.x)*smoothstep(.97,.72,vQ.x));c=mix(c,mix(uC,vec3(1.),.35),smoothstep(.95,.99,vQ.x));C=c*(.16+.62*wrap)*mix(.40,1.,smoothstep(.10,.75,nv))+studio(reflect(-v,n),.03)*.42+fl*f*f*.35+mix(uC,vec3(1.),.3)*vQ.z*1.1+c*smoothstep(.95,1.,vQ.x)*.5+c*lampC*ll;}
+ else if(K==6){float u=vQ.x,b=smoothstep(.25,.6,sin(u*21.+vQ.y));vec3 c=mix(uA*.25,uB*.8,b);c=mix(c,uC,smoothstep(.88,.94,u));C=c*(.14+.7*wrap)+mix(c,uA,.4)*pow(f,1.6)*.6+c*lampC*ll*1.4;}
+ else if(K==7){float u=vQ.x;vec3 c=mix(mix(uA,uB,.35*vQ.y),uC,smoothstep(0.,.55,u));C=c*(.22+.62*wrap)+studio(reflect(-v,n),.02)*.55+fl*f*f*.35+c*vQ.z*.8+uA*f*.25+c*lampC*ll;}
+ else if(K==8){vec3 c=mix(uB*.8,uC*.8,.5+.5*sin(vQ.x*6.283+1.));C=c*(.14+.55*wrap)+studio(reflect(-v,n),.06)*(c*.8+.12)*.8+fl*(f*f*.4+vQ.z*.5)+c*lampC*ll*1.4;}
+ else{float t=vQ.x,k=abs(fract(vQ.y)-.5)*2.;vec3 c=mix(uA*.9,uB,smoothstep(.45,.85,k));C=c*mix(.22,.95,t)*(.30+.65*wrap)+c*f*f*.35+(fl*.5+uB*.3)*vQ.z*.7*t+c*lampC*ll*1.5;}
+ C*=1.-.25*uMo.z;o=tone(C);}`;
+
+const WING_V = `${XV}
+layout(location=0) in vec3 aPos;layout(location=2) in vec4 aK;out vec2 u;out vec3 vN,vE,vP;out vec4 vQ;flat out vec2 vS;
+void main(){float s=aK.x,hd=aK.y,w,z;u=aPos.xy;vec3 p=wing(u,s,hd,w),a=wing(u+vec2(.022,0.),s,hd,z)-p,b=wing(u+vec2(0.,.022),s,hd,z)-p;vN=turn(cross(a,b)*s)*2000.;p=world(p);vE=uEye-p;vP=p;vQ=vec4(aPos.z,aK.z,aK.w,w);vS=vec2(s,hd);gl_Position=uVP*vec4(p,1.);}`;
+const WING_F = `${XF}
+uniform sampler2D uAtlas;uniform float uGN;in vec2 u;in vec3 vN,vE,vP;in vec4 vQ;flat in vec2 vS;
+const float CELL=.044;
+/** the eyespot of the page, with a real hole for a pupil. In the fractal form its halo is a wreath of eyespots, and so are theirs */
+vec3 eyespot(vec2 q,vec2 par,float px,vec3 fl,vec3 ground){float r=length(q),a=atan(q.y,q.x),aa=px*1.2+.004;vec3 c=mix(uB,mix(uB,uA,.75),smoothstep(.66,.98,r));
+ if(uKn.w>.01){float N=6.2831853/6.,b=a-uT*.08;b-=N*floor(b/N+.5);vec2 s=(r*vec2(cos(b),sin(b))-vec2(.79,0.))/.20;float t=length(s),sa=aa/.20;vec3 w=mix(uB*1.1,uB*.7+vec3(.1),smoothstep(.95,.7,t));w=mix(w,uC*1.1,smoothstep(.70+sa,.70-sa,t));w=mix(w,uD*1.5,smoothstep(.36+sa,.36-sa,t));
+  if(uKn.w>1.01){float M=6.2831853/4.,d=atan(s.y,s.x)+uT*.15;d-=M*floor(d/M+.5);float k=length(t*vec2(cos(d),sin(d))-vec2(.72,0.));w=mix(w,mix(uD*2.,vec3(1.,.9,.95),smoothstep(.16+sa,.05,k)),smoothstep(.27+sa,.27-sa,k)*(uKn.w-1.));}c=mix(c,uD*3.+uA*.10,min(uKn.w,1.)*.8);c=mix(c,w,smoothstep(1.+sa,1.-sa,t)*min(uKn.w,1.));}
+ c=mix(c,uD*2.,smoothstep(.035+aa,0.,abs(r-.62)));c=mix(c,mix(uB,vec3(1.),.45),smoothstep(.024+aa,0.,abs(r-.975))*.8);
+ const float P=.30;float fb=.5+.5*sin(a*26.+2.*sin(r*26.));vec3 i=mix(uC*1.15,uC*.35+uA*.55,smoothstep(P,.56,r))*(.55+.60*fb)+fl*.12;i=mix(i,mix(uC,vec3(1.),.75),smoothstep(.026+aa,0.,abs(r-P-.02)));c=mix(c,i,smoothstep(.585+aa,.585-aa,r));
+ vec2 d=q-par*.26*max(1.-r*r/(P*P),0.);float m=length(d)/P,g=-log2(max(m,.03))*.95-uT*.07,k=fract(g);vec3 hole=uD*.6+(mod(floor(g),2.)<.5?uA:uB)*smoothstep(.10,.34,k)*smoothstep(.72,.46,k)*.9*smoothstep(1.02,.62,m)*smoothstep(.08,.20,m);c=mix(c,hole,smoothstep(P+aa,P-aa,r));
+ c+=vec3(1.,.94,.98)*smoothstep(.080+aa,.040,length(q-vec2(-.115,.125)-par*.12))*1.3;return mix(ground,c,smoothstep(1.+aa,1.-aa,r));}
+void main(){vec3 n=normalize(vN),v=normalize(vE);float nd=dot(n,v),face=nd<0.?-1.:1.;n*=face;float nv=abs(nd),f=1.-nv,hd=vS.y,E=vQ.x,R=vQ.y,nu=vQ.z,tr=vQ.w;
+ vec3 e1=dFdx(vP),e2=dFdy(vP);vec2 d1=dFdx(u),d2=dFdy(u);float det=d1.x*d2.y-d2.x*d1.y,px=max(length(d1),length(d2));det=abs(det)<1e-12?1e-12:det;vec3 Tx=normalize((e1*d2.y-e2*d1.y)/det+1e-9),Ty=normalize((e2*d1.x-e1*d2.x)/det+1e-9);
+ // every scale is a letter: rows of cells, like the page's, and each has one colour and its own small tilt
+ vec2 g=u/CELL;float of=.5*mod(floor(g.y),2.);g.x+=of;vec2 cell=floor(g),x=g-cell;float lod=smoothstep(.022,.008,px);vec2 cu=(cell+.5-vec2(of,0.))*CELL,pu=mix(u,cu,.80*lod);float id=h21(cell+3.),id2=h21(cell+31.7);
+ float Ld=length(pu),an=atan(pu.y,pu.x+.05),Em=E+dot(cu-u,hd>.5?vec2(-.72,.69):vec2(-.88,-.48))*.6*lod;
+ vec3 p=mix(uA*.16,uA*.90,smoothstep(0.,1.3,Ld));p=mix(p,uB*.75,smoothstep(.45,1.55,Ld+.14*sin(an*9.))*.55);p=mix(p,uC*.42,smoothstep(.30,.05,abs(Ld-.42-.04*sin(an*15.)))*.55);
+ float zz=.025*sin(an*40.);p=mix(p,uC*1.05,smoothstep(.030,.012,abs(Em-.15+zz)));p=mix(p,uB*1.1,smoothstep(.020,.006,abs(Em-.205+zz))*.9);p=mix(p,uD*1.2+uA*.05,smoothstep(.108,.085,Em)*.9);
+ float lf=abs(fract(nu)-.5)*.21*R;p=mix(p,mix(uB,vec3(1.,.8,.9),.22),smoothstep(.030,.022,length(vec2(lf,(E-.052)*1.2))));         // a pearl in every scallop of the dark margin
+ // veins
+ float half2=.105*R,v1=abs(fract(nu+.5)-.5)*2.*half2,v2=abs(fract(nu*.5+.5)-.5)*4.*half2,vd=mix(v2,min(v2,v1),smoothstep(.48,.60,R)),wd=mix(.0105,.0050,R),aa=px*.9;
+ vec3 sp=hd>.5?vec3(.60,-.44,.205):vec3(1.,.48,.262);vec2 es=(u-sp.xy)/sp.z;float er=length(es),on=smoothstep(1.03,.97,er),vein=smoothstep(wd+aa,wd-aa*.5,vd)*smoothstep(.04,.16,R)*smoothstep(.010,.03,E)*(1.-on*.95)*min(1.,wd/(aa+1e-5)+.25);
+ // foil
+ vec3 V=v,ns=normalize(n+lod*(Tx*((id-.5)*.55+(x.x-.5)*.25)+Ty*((id2-.5)*.55+(x.y-.5)*.25))*(1.-.6*on));float cosT=sqrt(max(1.-(1.-nv*nv)/2.1025,0.)),thick=320.+200.*sin(u.x*4.+uT*.2)*sin(u.y*5.-u.x*2.)+600.*tr;
+ vec3 fl=film(2.9*thick*cosT+uKn.x*650.*dot(V+L,Tx+Ty*.35)+(id-.5)*150.*lod+90.*face);
+ float halo=smoothstep(1.30,1.02,er)*(1.-on);p=mix(p,uD*1.5+uA*.05,halo*.75);vec2 par=vec2(dot(v,Tx),dot(v,Ty));if(er<1.05)p=eyespot(es,par,px/sp.z,fl,p);
+ // the letter: the brighter the wing, the fuller the glyph. They churn where a wave runs
+ float lum=dot(p,vec3(.3,.5,.2)),churn=floor(uT*(.6+12.*min(tr,1.))+id*7.),hs=h21(cell+churn*.37),ix=floor(clamp(.12+lum*1.2+tr*.4+(hs-.5)*.22,0.,.999)*uGN),fx=(vS.x*face<0.)?1.-x.x:x.x;
+ float gA=textureGrad(uAtlas,vec2((ix+.08+fx*.84)/uGN,.94-x.y*.88),vec2(d1.x*.84/(CELL*uGN),d1.y*.88/CELL),vec2(d2.x*.84/(CELL*uGN),d2.y*.88/CELL)).a;gA=mix(.34,gA,lod);float ink=gA*uKn.y*(1.-.55*on);
+ vec3 toL=uLamp.xyz-vP;float dl=dot(toL,toL),at=uLamp.w/(1.+dl*.45);vec3 ld=toL*inversesqrt(dl+1e-4),lampC=mix(uC,vec3(1.),.6);
+ float front=smoothstep(-.45,1.,dot(ns,L)),side=dot(n,ld);vec3 tile=p*(.34+.25*on+1.25*ink);
+ vec3 C=tile*(.16+.95*front);C+=p*max(-dot(n,L),0.)*.45*(1.-.7*vein);                                                    // the moon shines through from behind
+ vec3 rr=reflect(-v,ns);C+=fl*(.05+.75*f*f)*uKn.x*(.45+.9*ink);C+=studio(rr,.10)*(p*.8+fl*.55)*(.10+.95*ink)*(.55+.6*uKn.x)*(1.-.4*on);
+ C+=(fl*.8+uC*.4)*gA*min(tr,1.3)*1.2+p*tr*.35;
+ C+=tile*lampC*at*max(side,0.)*1.5+p*mix(uB,vec3(1.),.35)*at*max(-side,0.)*2.2*(1.-.7*vein)+fl*at*pow(max(dot(rr,ld),0.),16.)*1.3*uKn.x;
+ vec3 vc=mix(uC,uB,smoothstep(.12,.62,R));C=mix(C,vc*(.22+.75*front)+vc*at*.7,vein*.85);C*=mix(1.,.65,smoothstep(.030,.004,E)*(1.-vein));C+=vc*vein*uMo.y*(.5+.5*sin(R*9.-uT*4.))*.5+p*uMo.x*.10+p*ink*uMo.w*.9;
+ C*=1.-.25*uMo.z;o=tone(C);}`;
+
+// the garden: a round piece of its night, floating under it. Soil with glitter in it, and roses made of roses made of roses
+const GARDEN_V = `#version 300 es
+precision highp float;precision highp int;
+layout(location=0) in vec3 aPos;layout(location=1) in vec3 aN;layout(location=2) in vec4 aK;uniform mat4 uVP;uniform vec3 uEye;uniform float uT;uniform vec4 uWg;flat out int K;out vec3 vN,vE,vP;out vec4 vQ;
+void main(){K=int(aK.x+.5);vec3 p=aPos;float h=max(p.y-(${GROUND.toFixed(2)}),0.);if(K>0){float w=h*h*.055*(.5+.5*uWg.z);p.x+=sin(uT*.8+aK.w*5.)*w;p.z+=cos(uT*.63+aK.w*7.)*w;}vN=aN;vE=uEye-p;vP=p;vQ=aK;gl_Position=uVP*vec4(p,1.);}`;
+const GARDEN_F = `${XF}
+uniform vec3 uMid;uniform float uGlow;flat in int K;in vec3 vN,vE,vP;in vec4 vQ;
+void main(){vec3 n=normalize(vN),v=normalize(vE),C;if(dot(n,v)<0.&&K>0)n=-n;float nv=clamp(dot(n,v),0.,1.),f=1.-nv,wrap=smoothstep(-.4,1.,dot(n,L));vec3 to=uLamp.xyz-vP;float dl=dot(to,to),la=uLamp.w/(1.+dl*.5),ll=max(dot(n,to*inversesqrt(dl+1e-4))*.7+.3,0.)*la;vec3 lampC=mix(uC,vec3(1.),.5);vec2 dm=vP.xz-uMid.xz;float near=exp(-dot(dm,dm)*.55);
+ if(K==0){float r=vQ.y;vec2 q=vP.xz*13.,c=floor(q),e=q-c-.5;float px=fwidth(q.x)+fwidth(q.y),lod=smoothstep(1.4,.35,px),h=h21(c+7.),tw=.5+.5*sin(uT*2.4+h*90.);
+  float wav=sin(vP.x*3.1+sin(vP.z*2.3)*1.4)*sin(vP.z*3.7+1.);C=uD*2.4+uA*(.030+.030*wav)*(.4+wrap);C+=mix(uB,uC,step(.5,h21(c+2.)))*step(.80,h)*smoothstep(.34,.05,length(e-vec2(h21(c)-.5,h21(c+5.)-.5)*.5))*lod*(.25+1.3*tw*tw)*smoothstep(-.02,.2,n.y);
+  float an=atan(vP.z,vP.x);for(int l=0;l<3;l++){float Rl=.42*pow(1.68,float(l)),rose=Rl*(.80+.20*cos((5.+3.*float(l))*an+uT*.05*float(l+1)));C+=mix(uB,uA,float(l)*.4)*exp(-pow((r-rose)/.030,2.))*.30*step(0.,n.y);}
+  C+=(uA*.55+uB*.25)*(.05+.13*uGlow)*near*max(n.y,0.)*(.7+.6*h21(floor(vP.xz*46.))*smoothstep(.030,.012,fwidth(vP.x)+fwidth(vP.z)))+mix(lampC*uC,uA,.25)*ll*1.1/(1.+dl*dl*.45);vec3 rr=reflect(-v,n);float rim=smoothstep(1.49,1.65,r);vec3 fl=film(760.+500.*nv+uT*12.+an*120.);vec3 goo=mix(uA,uB,.5+.5*sin(an*3.+uT*.3))*(.10+.45*wrap)+studio(rr,.03)*.6+fl*f*f*.5;C=mix(C,goo,rim);C=mix(C,uA*.10+uB*.35*f*f*f+studio(rr,.1)*.12,smoothstep(.05,-.25,n.y)*(1.-rim*.6));}
+ else if(K==1){float r=vQ.y,l=floor(vQ.z+.02),q=clamp((vQ.z-l)/.45,0.,1.);vec3 c=mix(uA,uB,.12+.30*l);c=mix(c,uC,l>1.5?.92:0.);float edge=smoothstep(.74,.98,r),rib=smoothstep(.975,1.,q)*smoothstep(.05,.3,r),fold=smoothstep(.45,.0,q),vein=pow(.5+.5*cos(r*34.-(1.-q)*7.),6.)*q;C=c*(.05+.24*wrap)*(1.-.35*r)*(1.-.75*fold*r)+c*edge*(.40+.55*q)*(.72+.28*sin(uT*.9+vQ.w*6.+l))+mix(c,uB,.5)*(rib*.40+vein*.13)+c*f*f*.30+c*lampC*ll*.9+mix(uC,vec3(1.),.4)*smoothstep(.16,.02,r)*step(1.5,l)*.9;}
+ else{vec3 c=uA*.5;C=c*(.10+.35*wrap)+uB*f*f*.35+c*lampC*ll;}
+ o=tone(C);}`;
+
+const SKY_V = '#version 300 es\nprecision highp float;const vec2 A[3]=vec2[3](vec2(-1.,-1.),vec2(3.,-1.),vec2(-1.,3.));uniform vec4 uTan;uniform vec3 uCR,uCU,uCF;out vec3 vD;void main(){vec2 p=A[gl_VertexID],q=p*.5+.5;vD=uCF+uCR*mix(uTan.x,uTan.y,q.x)+uCU*mix(uTan.z,uTan.w,q.y);gl_Position=vec4(p,1.,1.);}';
+const SKY_F = `${XF}
+uniform vec3 uEye,uMid,uSt3;uniform float uRs,uGlow;in vec3 vD;
+void main(){vec3 d=normalize(vD);vec3 c=mix(uD*1.7,uBg*1.15,smoothstep(-.1,.75,d.y));float n=sin(d.x*3.1+sin(d.z*3.7+uT*.03)*1.4+1.)*sin(d.y*4.3+d.z*2.1+sin(d.x*2.)),m=sin(d.x*5.+d.y*3.+sin(d.z*4.)*1.2);c+=(uA*.7+uB*.3)*.055*smoothstep(.0,1.,n)*(.6+.4*m)+mix(uA,uB,.4)*.030*exp(-abs(d.y)*9.);
+ if(d.y<0.){float t=(uEye.y-uSt3.y)/max(-d.y,.004);vec2 q=(uEye.xz+d.xz*t-uSt3.xz)/uRs;float r=length(q),fade=exp(-r*.28);vec3 g=uD*1.5+uA*.075*(.5+uGlow)*exp(-r*r*.9);float px=fwidth(r)+.012,an=atan(q.y,q.x);
+  if(uLo<.5)for(int l=0;l<3;l++){float R=.8*pow(1.75,float(l)),ro=R*(.74+.26*cos((5.+3.*float(l))*an+uT*.03));g+=mix(uA,uB,.4)*.085*exp(-pow((r-ro)/(px*1.6),2.))*fade;}
+  c=mix(c,g,smoothstep(0.,.07,-d.y)*fade);}
+ o=tone(c);o.rgb+=(h21(gl_FragCoord.xy)-.5)/255.;}`;
+/* stars, glints in the ground, three moons and far roses: one list of small sheets that stand in the room, not in the world one can carry */
+const SHEET_V2 = `#version 300 es
+precision highp float;
+layout(location=0) in vec4 aC;layout(location=1) in vec4 aQ;uniform mat4 uVP,uRm;uniform vec3 uEye;uniform float uT,uRs;out vec2 vQ;flat out vec4 vK;out float vA;
+void main(){vec2 q=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;vec3 c=(uRm*vec4(aC.xyz,1.)).xyz,z=normalize(uEye-c);if(aQ.x>2.5){z=normalize((uRm*vec4(-aC.x,0.,-aC.z,0.)).xyz);}vec3 x=normalize(cross(vec3(0.,1.,0.),z)),y=cross(z,x);vec2 k=aQ.x>2.5?vec2(1.,2.):vec2(1.);
+ float s=aC.w*uRs;if(aQ.x<1.5)s=max(s,length(uEye-c)*.0011);vQ=q;vK=aQ;vA=aQ.x<1.5?.45+.55*sin(uT*(1.5+aQ.z)+aQ.z*80.):1.;gl_Position=uVP*vec4(c+(x*q.x*k.x+y*q.y*k.y)*s,1.);}`;
+const SHEET_F2 = `${XF}
+uniform sampler2D uRose;in vec2 vQ;flat in vec4 vK;in float vA;
+void main(){float r=length(vQ);vec3 c=vec3(0.);
+ if(vK.x<1.5)c=mix(vec3(.95,.9,1.),mix(uB,uC,vK.z),vK.y)*exp(-r*r*6.)*(1.-smoothstep(.8,1.,r))*vA*(vK.x>.5?.8:1.);
+ else if(vK.x<2.5){vec2 q=vQ*1.9;r=length(q);float px=fwidth(q.x),d=smoothstep(1.+px,1.-px,r),cut=vK.y==0.?0.:smoothstep(1.02+px*2.,.92,length(q-vec2(vK.y*.62,.10)));float sea=.5+.5*sin(q.x*4.+sin(q.y*5.)*1.3)*sin(q.y*3.+q.x*2.);c=mix(vec3(1.,.93,.94),uB,.14)*d*(1.-cut)*(.62+.34*sea)*(.80+.25*sqrt(max(0.,1.-r*r)));c+=uB*(vK.y==0.?.20:.10)*exp(-max(r-.9,0.)*3.6)*(1.-smoothstep(1.4,1.9,r))*(1.-d);}
+ else{float a=uT*.02*(vK.z>.5?1.:-1.);vec4 t=texture(uRose,vQ*.5+.5);c=mix(uA,uB,vK.y)*(t.r*.30+t.g*.045)+uA*t.b*.10;c*=vK.w;}
+ o=vec4(tone(c).rgb,0.);}`;
+/* letters shaken from the wings, drops of goo, the lamp */
+const MOTE_V = `#version 300 es
+precision highp float;layout(location=0) in vec4 aC;layout(location=1) in vec4 aCol;layout(location=2) in float aCh;uniform mat4 uVP;uniform vec3 uEye;out vec2 vQ,vT;out vec4 vC;flat out float vK;
+void main(){vec2 q=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;vec3 z=normalize(uEye-aC.xyz),x=normalize(cross(vec3(0.,1.,0.),z)),y=cross(z,x);if(aCh>65.5){x=vec3(1.,0.,0.);y=vec3(0.,0.,-1.);}vQ=q;vK=aCh;vC=aCol;float c=mod(aCh,8.),r=floor(aCh/8.);vT=(vec2(c,r)+vec2(q.x,-q.y)*.44+.5)/8.;gl_Position=uVP*vec4(aC.xyz+(x*q.x+y*q.y)*aC.w,1.);vC.a*=smoothstep(.10,.30,gl_Position.w);}`;
+const MOTE_F = `${XF}
+uniform sampler2D uSheet;in vec2 vQ,vT;in vec4 vC;flat in float vK;
+void main(){float r=length(vQ);
+ if(vK<.5||vK>65.5){float g=max(1.-r,0.);o=vec4(vC.rgb*g*g*vC.a,0.);}
+ else if(vK<64.){float a=texture(uSheet,vT).a;o=vec4(vC.rgb*a*vC.a,a*vC.a*.25);}
+ else if(vK<64.5){if(r>1.)discard;vec3 n=vec3(vQ,sqrt(1.-r*r));o=vec4(tone(vC.rgb*(.25+.7*max(dot(n,normalize(vec3(-.4,.7,.6))),0.))+smoothstep(.93,.97,dot(n,normalize(vec3(-.35,.55,.75))))+vC.rgb*pow(1.-n.z,2.)).rgb,1.);}
+ else{float g=max(1.-r,0.),c=smoothstep(.15,.08,r),ray=pow(max(1.-abs(vQ.x*vQ.y)*22.,0.),3.)*g*g*g*.35;o=vec4((vec3(1.)*(c+exp(-r*r*60.)*.6)+vC.rgb*(g*g*g*.65+ray))*vC.a,0.);}}`;
+const CARD_V = `#version 300 es
+precision highp float;layout(location=0) in vec2 aPos;uniform mat4 uVP;uniform vec3 uEye,uP,uX,uY,uZ;uniform float uBend;out vec2 vT;out vec3 vN,vE,vP;
+void main(){float b=aPos.x*aPos.x*4.-.33,c=aPos.y+.5;vec3 p=uP+uX*aPos.x+uY*aPos.y+uZ*(b*uBend+c*c*uBend*.6);vN=uZ-normalize(uX)*aPos.x*uBend*7.;vT=vec2(aPos.x+.5,.5-aPos.y);vE=uEye-p;vP=p;gl_Position=uVP*vec4(p,1.);}`;
+const CARD_F = `${XF}
+uniform sampler2D uTicket;uniform vec2 uHot;in vec2 vT;in vec3 vN,vE,vP;
+void main(){vec3 n=normalize(vN),v=normalize(vE);float s=dot(n,v)<0.?-1.:1.;n*=s;vec4 t=texture(uTicket,vT);if(t.a<.02)discard;vec3 c=t.rgb/max(t.a,.02);if(s<0.){vec2 q=(vT-.5)*vec2(8.,12.);float w=.5+.5*sin(q.x*3.)*sin(q.y*3.);c=mix(vec3(.93,.88,1.),sqrt(mix(uA,uB,w)),.55);}
+ vec3 to=uLamp.xyz-vP;float dl=dot(to,to),la=uLamp.w/(1.+dl*.6),nv=max(dot(n,v),0.);c*=.80+.16*max(dot(n,L),0.)+.10*nv;c+=c*mix(uC,vec3(1.),.6)*la*.25;c+=film(600.+700.*nv+vT.y*500.)*pow(1.-nv,2.)*.35;c=mix(c,vec3(1.),uHot.x*.10);float a=smoothstep(.25,.75,t.a)*uHot.y;o=vec4(min(c,1.)*a,a);}`;
+
+// ---------- 💎 shapes: cut out of the page's own formulas ----------
+const flesh = (x, y, z) => { const e = (a, b, c, d, f, g) => { const k0 = Math.hypot(a / d, b / f, c / g), k1 = Math.hypot(a / (d * d), b / (f * f), c / (g * g)); return k0 * (k0 - 1) / Math.max(k1, 1e-5); }, ab = e(x, y + 0.38, z, 0.17, 0.62, 0.16) - 0.020 * (1 - Math.abs(Math.sin((y + 0.38) * 11))), th = e(x, y - 0.42, z, 0.2, 0.27, 0.19), he = Math.hypot(x, y - 0.8, z - 0.03) - 0.17; return smin(smin(he, th, 0.07), ab, 0.08); };
+const foreD = (x, y) => { const f = r2(-0.5, x - 0.78, y - 0.36); return Math.max(sdE2(f[0], f[1], 0.88, 0.40), -x - 0.02); };
+const hindD = (x, y) => { const h = r2(0.55, x - 0.5, y + 0.36), t = r2(-0.3, x - 0.58, y + 0.92); return Math.max(smin(sdE2(h[0], h[1], 0.58, 0.44) + 0.014 * Math.sin(Math.atan2(h[1], h[0]) * 14), sdE2(t[0], t[1], 0.10, 0.24), 0.1), -x - 0.02); };
+/** The outline of a wing, from its root over the top to the tip and back: where, which way it runs, how much of a scalloped margin it is, which vein ends there. */
+function rimOf(sdf, hx, hy, lobe){
+  const N = 720, o = [], a0 = Math.atan2(-hy, -hx); let len = 0, w = 0;
+  for (let i = 0; i <= N; i++){ const a = a0 - i / N * TAU, c = Math.cos(a), s = Math.sin(a); let lo = 0, hi = 2; for (let k = 0; k < 22; k++){ const m = (lo + hi) / 2; if (sdf(hx + c * m, hy + s * m) < 0) lo = m; else hi = m; } const x = hx + c * lo, y = hy + s * lo, p = o[i - 1]; if (p) len += Math.hypot(x - p.x, y - p.y); o.push({ x, y, s: len, zone: ss(0.22, 0.62, Math.hypot(x, y)), nu: len / lobe, tx: 0, ty: 0 }); }
+  // w: how the points of the mesh are shared out. More of them where the margin is scalloped, and where it bends
+  const whole = Math.round(len / lobe) / (len / lobe);
+  for (let i = 0; i <= N; i++){ const a = o[Math.max(0, i - 2)], b = o[Math.min(N, i + 2)], l = Math.hypot(b.x - a.x, b.y - a.y) || 1, q = o[i]; q.tx = (b.x - a.x) / l; q.ty = (b.y - a.y) / l; q.nu *= whole; }
+  let was = o[0]; for (const q of o){ const k = (Math.pow(Math.abs(Math.sin(Math.PI * q.nu)), 0.75) - 0.5) * 0.022 * q.zone; q.X = q.x - q.ty * k; q.Y = q.y + q.tx * k; w += 1 + 1.5 * q.zone + 110 * Math.abs(was.tx * q.ty - was.ty * q.tx); was = q; q.w = w; } o.total = w; return o;
+}
+const alongEdge = (o, f) => { const w = f * o.total; let a = 0, b = o.length - 1; while (a < b){ const m = (a + b) >> 1; if (o[m].w < w) a = m + 1; else b = m; } return o[a]; };
+/** Everything solid on the moth in one list of triangles, and its wings in another. `h`: how fine. */
+function mothMesh(h, edges){
+  const v = [], ix = [], P = [0, 0, 0], N = [0, 0, 0], count = () => v.length / 14;
+  const vert = (p, n, k, m) => { v.push(p[0], p[1], p[2], n[0], n[1], n[2], k[0], k[1], k[2], k[3]); if (m) v.push(m[0], m[1], m[2], m[3]); else v.push(0, 0, 0, 0); };
+  const sheet = (rows, cols, fn) => { const s = count(); for (let i = 0; i <= rows; i++) for (let c = 0; c <= cols; c++) fn(i / rows, c / cols); for (let i = 0; i < rows; i++) for (let c = 0; c < cols; c++){ const a = s + i * (cols + 1) + c, b = a + cols + 1; ix.push(a, b, a + 1, a + 1, b, b + 1); } };
+  const girth = (y, a) => { let lo = 0, hi = 0.32; const c = Math.sin(a), s = Math.cos(a), z0 = 0.03 * ss(0.5, 0.8, y); if (flesh(0, y, z0) > 0) return 0; for (let i = 0; i < 13; i++){ const m = (lo + hi) / 2; if (flesh(c * m, y, z0 + s * m) < 0) lo = m; else hi = m; } return lo; };
+  const skinAt = (y, a, o) => { const r = girth(y, a); return put(o, Math.sin(a) * r, y, 0.03 * ss(0.5, 0.8, y) + Math.cos(a) * r); };
+  const grad = (p, o) => { const e = 0.004, x = p[0], y = p[1], z = p[2]; put(o, flesh(x + e, y, z) - flesh(x - e, y, z), flesh(x, y + e, z) - flesh(x, y - e, z), flesh(x, y, z + e) - flesh(x, y, z - e)); const l = Math.hypot(o[0], o[1], o[2]) || 1; return put(o, o[0] / l, o[1] / l, o[2] / l); };
+  sheet(h.body[0], h.body[1], (u, c) => { const y = mix(0.9685, -1.010, (1 - Math.cos(u * Math.PI)) / 2 * 0.35 + u * 0.65); skinAt(y, -c * TAU, P); if (u === 0 || u === 1) put(N, 0, u ? -1 : 1, 0); else grad(P, N); vert(P, N, [0, u, c, 0]); });
+  // velvet, strewn evenly, so that no spot is bald and none is matted
+  const S = [0]; for (let i = 0; i < 200; i++){ const y = mix(0.965, -1.006, (i + 0.5) / 200); S.push(S[i] + girth(y, 1.2) + 0.02 + (y < -0.94 ? 0.10 : 0) + 0.10 * ss(0.44, 0.56, y) * (1 - ss(0.62, 0.74, y))); }
+  for (let i = 0; i < h.fur; i++){
+    const f = ((i + 0.5) * 0.7548776662) % 1 * S[200], a = ((i + 0.5) * 0.5698402910) % 1 * TAU, a_ = (i * 0.61803) % 1, b_ = (i * 0.41421) % 1, c_ = (i * 0.73205) % 1; let j = 0, k = 200; while (j < k - 1){ const m = (j + k) >> 1; if (S[m] <= f) j = m; else k = m; }
+    const y = mix(0.965, -1.006, (j + (f - S[j]) / (S[j + 1] - S[j])) / 200); skinAt(y, a, P); if (Math.hypot(Math.abs(P[0]) - 0.150, P[1] - 0.86, P[2] - 0.10) < 0.144) continue; grad(P, N);
+    const head = ss(0.68, 0.76, y), mane = ss(0.42, 0.56, y) * (1 - ss(0.64, 0.72, y)), tho = ss(0.10, 0.22, y) * (1 - head), tail = ss(-0.86, -0.98, y), seg = Math.pow(Math.abs(Math.sin((y + 0.38) * 11)), 2);
+    let len = mix(mix(0.052 + 0.030 * (1 - seg), 0.105, tho), 0.060, head) + 0.055 * mane + 0.13 * tail; len *= (0.72 + 0.56 * a_) * (1 - 0.45 * head * ss(0.05, 0.14, P[2]) * ss(0.12, 0.02, Math.abs(P[0])));
+    const out = mix(mix(0.55, 0.80, tho), 0.42, head) + 0.45 * mane - 0.2 * tail, down = mix(mix(1.0, 0.75, tho), -0.85, head) - 0.25 * mane + 0.6 * tail, l = [N[0] * out + (b_ - 0.5) * 0.55, N[1] * out - down + (c_ - 0.5) * 0.4, N[2] * out + (a_ - 0.5) * 0.55], q = len / (Math.hypot(l[0], l[1], l[2]) || 1), wd = h.hair * (0.75 + 0.5 * c_) * (1 + 0.35 * tail), s = count(), m = [l[0] * q, l[1] * q, l[2] * q, len];
+    for (let e = 0; e < 3; e++) P[e] -= N[e] * 0.006; for (const c of [-1, 1, 0]) vert(P, N, [1, c, a_, wd], m); ix.push(s, s + 1, s + 2);
+  }
+  for (const s of [1, -1]) sheet(h.eye[0], h.eye[1], (u, c) => { const t = u * Math.PI, a = -c * TAU, r = Math.sin(t); put(P, r * Math.cos(a), Math.cos(t), r * Math.sin(a)); vert(P, P, [2, s, 0, 0]); });
+  const O0 = [0, 0, 0], O1 = [0, 0, 1];
+  for (const s of [1, -1]){ sheet(h.stem[0], h.stem[1], (u, c) => vert(O0, O1, [3, s, u, c * TAU])); for (let i = 0; i < h.barbs; i++) for (const k of [1, -1]) sheet(h.barb[0], h.barb[1], (e, c) => { const u = h.barb[0] > 2 ? (e > 0.9 ? 1 : e > 0.5 ? 0.88 : e > 0.1 ? 0.45 : 0) : e > 0.9 ? 1 : e > 0.3 ? 0.88 : 0; vert(O0, O1, [4, s, mix(0.14, 0.992, (i + (k > 0 ? 0 : 0.5)) / h.barbs), 0], [u, c * TAU * k, k, i]); }); }
+  sheet(h.tongue[0], h.tongue[1], (u, c) => vert(O0, O1, [5, u, c * TAU, 0])); for (let i = 0; i < 6; i++) sheet(h.leg[0], h.leg[1], (u, c) => vert(O0, O1, [6, i, u, c * TAU])); for (let i = 0; i < 3; i++) sheet(h.thread[0], h.thread[1], (u, c) => vert(O0, O1, [7, i, u, c * TAU]));
+  for (let hd = 0; hd < 2; hd++) for (const s of [1, -1]){
+    const o = edges[hd], code = s * (1 + hd); sheet(h.wing, h.rim, (u, c) => { const q = alongEdge(o, u); vert([q.X, q.Y, mix(0.0062, 0.0185, (1 - ss(0, 1.5, q.s)) * (hd ? 0.5 : 1))], [q.tx, q.ty, c * TAU * s], [8, code, q.nu, q.zone]); });
+    for (let i = 0; i < h.fringe; i++){ const q = alongEdge(o, 0.03 + 0.94 * (i + 0.5) / h.fringe), w = q.zone; if (w < 0.12) continue; const r = (i * 0.61803) % 1 * 0.6 + 0.2 + 0.4 * (Math.sin(i * 78.2) * 0.5), ox = -q.ty, oy = q.tx, len = (0.036 + 0.014 * r) * w * (0.80 + 0.35 * Math.abs(Math.cos(Math.PI * q.nu))), n = count(); for (const c of [-1, 1, 0]) vert([q.X - ox * 0.004, q.Y - oy * 0.004, c], [q.tx, q.ty, 0], [9, code, q.nu, q.zone], [ox * len + q.tx * (0.6 + r * 0.8) * 0.018, oy * len + q.ty * (0.6 + r * 0.8) * 0.018, r, h.tuft]); ix.push(n, n + 1, n + 2); }
+  }
+  return [new Float32Array(v), new Uint32Array(ix)];
+}
+function wingMesh(cols, rows, edges){      // spokes from the root to the rim. Those of the tail go down its middle first
+  const v = [], ix = [];
+  for (let hd = 0; hd < 2; hd++){
+    const o = edges[hd], one = [];
+    for (let i = 0; i <= rows; i++) for (let c = 0; c <= cols; c++){
+      const q = alongEdge(o, c / cols), r = Math.pow(i / rows, 0.88), k = hd ? ss(-0.62, -0.86, q.Y) : 0, cx = mix(q.X * 0.5, 0.52, k), cy = mix(q.Y * 0.5, -0.56, k), x = 2 * (1 - r) * r * cx + r * r * q.X, y = 2 * (1 - r) * r * cy + r * r * q.Y, root = (a, b) => 0.35 * (1 - ss(0.12, 0.4, Math.hypot(a, b))); let d = 9;
+      if (i < rows) for (let j = 0; j < o.length; j += 5){ const e = o[j], z = Math.hypot(e.X - x, e.Y - y) + root(e.X, e.Y); if (z < d) d = z; } else d = root(x, y);
+      one.push([x, y, d, r, q.nu]);
+    }
+    for (const s of [1, -1]){ const n = v.length / 7; for (const p of one) v.push(p[0], p[1], p[2], s, hd, p[3], p[4]); for (let i = 0; i < rows; i++) for (let c = 0; c < cols; c++){ const a = n + i * (cols + 1) + c, b = a + cols + 1; if (i) ix.push(a, b, a + 1); ix.push(b, b + 1, a + 1); } }
+  }
+  return [new Float32Array(v), new Uint32Array(ix)];
+}
+/** Soil, stems, roses. The soil comes first, so a headset in trouble can stop after it. */
+function gardenMesh(){
+  const v = [], ix = [], n = () => v.length / 10, vert = (p, q, k) => v.push(p[0], p[1], p[2], q[0], q[1], q[2], k[0], k[1], k[2], k[3]);
+  const lathe = [[0, 0.02], [0.45, 0.015], [0.9, 0], [1.35, -0.02], [1.75, -0.03], [2.02, 0], [2.14, 0.035], [2.23, -0.01], [2.22, -0.10], [2.06, -0.20], [1.5, -0.40], [0.8, -0.56], [0, -0.62]], A = 72;
+  const wob = (a, r) => 1 + 0.035 * Math.sin(a * 3 + 1) * (r / 2.2) + 0.02 * Math.sin(a * 7) * (r / 2.2), at = (i, c) => { const a = c / A * TAU, q = lathe[i], r = q[0] * 0.74 * wob(a, q[0]), hill = i < 5 ? 0.045 * Math.sin(r * Math.cos(a) * 2.7 + 1) * Math.sin(r * Math.sin(a) * 3.1) * ss(0, 0.5, 1.5 - r) : 0; return [Math.cos(a) * r, GROUND + q[1] + hill - (i > 8 ? 0.10 * Math.pow(Math.abs(Math.sin(a * 5 + i)), 6) : 0), Math.sin(a) * r]; };
+  for (let i = 0; i < lathe.length; i++) for (let c = 0; c <= A; c++){ const p = at(i, c), a = at(Math.max(0, i - 1), c), b = at(Math.min(lathe.length - 1, i + 1), c), g = c / A * TAU, dr = Math.hypot(b[0], b[2]) - Math.hypot(a[0], a[2]), dy = b[1] - a[1], l = Math.hypot(dr, dy) || 1; vert(p, [-Math.cos(g) * dy / l, dr / l, -Math.sin(g) * dy / l], [0, Math.hypot(p[0], p[2]), 0, 0]); }
+  for (let i = 0; i < lathe.length - 1; i++) for (let c = 0; c < A; c++){ const a = i * (A + 1) + c, b = a + A + 1; if (i) ix.push(a, b, a + 1); if (i < lathe.length - 2) ix.push(a + 1, b, b + 1); else ix.push(a, b, a + 1); }
+  const soil = ix.length, rnd = rngOf(5555);
+  for (const [az, r, tall, R] of [[-2.62, 1.86, 1.05, 0.40], [-2.05, 1.94, 0.62, 0.30], [-1.15, 1.90, 0.72, 0.34], [-0.52, 1.86, 1.15, 0.42], [-1.62, 1.80, 0.36, 0.24], [0.12, 1.92, 0.44, 0.24], [3.02, 1.94, 0.50, 0.26]]){
+    const x = Math.cos(az) * r * 0.74, z = Math.sin(az) * r * 0.74, ph = rnd(), top = [x * 0.93, GROUND + tall, z * 0.93], lx = Math.cos(az), lz = Math.sin(az);
+    { const s = n(); for (let i = 0; i <= 6; i++){ const f = i / 6, cx = mix(x, top[0], f) + lx * 0.10 * Math.sin(f * 3.1), cz = mix(z, top[2], f) + lz * 0.10 * Math.sin(f * 3.1), cy = GROUND + tall * f; for (let c = 0; c <= 4; c++){ const a = c / 4 * TAU, w = 0.020 - 0.010 * f; vert([cx + Math.cos(a) * w, cy, cz + Math.sin(a) * w], [Math.cos(a), 0, Math.sin(a)], [2, f, 0, ph]); } } for (let i = 0; i < 6; i++) for (let c = 0; c < 4; c++){ const a = s + i * 5 + c, b = a + 5; ix.push(a, b, a + 1, a + 1, b, b + 1); } }
+    // the face of the flower looks inward and up, to the moth
+    const nx = -lx * 0.62, ny = 0.62, nz = -lz * 0.62, l = Math.hypot(nx, ny, nz), Z = [nx / l, ny / l, nz / l], X = norm(cross([0, 1, 0], Z)), Y = cross(Z, X);
+    [[5, 90, 3], [8, 64, 2], [11, 66, 2]].forEach(([pet, seg, rows], k) => {
+      const Rl = R * Math.pow(0.5, k), s = n(), tw = rnd() * TAU, P3 = (f, a) => { const rr = f * Rl * (0.62 + 0.38 * Math.cos(pet * a)), h = rr * rr / Rl * (0.55 + 0.35 * k) + k * R * 0.055 + 0.02 * Rl * Math.cos(pet * a * 2) * f; return [0, 1, 2].map((i) => top[i] + X[i] * Math.cos(a + tw) * rr + Y[i] * Math.sin(a + tw) * rr + Z[i] * h); };
+      for (let i = 0; i <= rows; i++) for (let c = 0; c <= seg; c++){ const f = Math.pow(i / rows, 0.75), a = c / seg * TAU, p = P3(f, a), da = sub(P3(Math.max(f, 0.05), a + 0.03), P3(Math.max(f, 0.05), a - 0.03)), df = sub(P3(f + 0.05, a), P3(Math.max(0, f - 0.05), a)), q = norm(cross(df, da)); vert(p, q, [1, f, k + 0.225 * (1 + Math.cos(pet * a)), ph]); }        // the fraction says how near to the middle of a petal
+      for (let i = 0; i < rows; i++) for (let c = 0; c < seg; c++){ const a = s + i * (seg + 1) + c, b = a + seg + 1; if (i) ix.push(a, b, a + 1); ix.push(a + 1, b, b + 1); }
+    });
+  }
+  return [new Float32Array(v), new Uint32Array(ix), soil];
+}
+const FINE = { body: [36, 18], fur: 5100, hair: 0.0072, eye: [16, 20], stem: [20, 4], barbs: 22, barb: [3, 3], tongue: [66, 5], leg: [8, 4], thread: [14, 5], wing: 68, rows: 11, rim: 3, fringe: 400, tuft: 0.0070 };
+const PLAIN = { body: [24, 13], fur: 2500, hair: 0.0105, eye: [11, 14], stem: [12, 3], barbs: 15, barb: [2, 3], tongue: [40, 4], leg: [6, 3], thread: [10, 4], wing: 34, rows: 9, rim: 3, fringe: 150, tuft: 0.0130 };
+
+let kit = null;
+/** Programs, shapes and textures, made the first time somebody goes in. */
+function roomGear(){
+  if (kit) return kit; const g = kit = { list: [] }, shader = (t, s) => { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); return x; };
+  const SRC = { body: [BODY_V, BODY_F], wing: [WING_V, WING_F], garden: [GARDEN_V, GARDEN_F], sky: [SKY_V, SKY_F], sheet: [SHEET_V2, SHEET_F2], mote: [MOTE_V, MOTE_F], card: [CARD_V, CARD_F] };
+  for (const k in SRC){ const p = gl.createProgram(), s = [shader(gl.VERTEX_SHADER, SRC[k][0]), shader(gl.FRAGMENT_SHADER, SRC[k][1])]; s.forEach((x) => gl.attachShader(p, x)); gl.linkProgram(p); g[k] = { p, s, k }; g.list.push(g[k]); }     // all of them are given to the compiler before the first one is waited for
+  const KIND = { [gl.FLOAT]: 'uniform1fv', [gl.FLOAT_VEC2]: 'uniform2fv', [gl.FLOAT_VEC3]: 'uniform3fv', [gl.FLOAT_VEC4]: 'uniform4fv', [gl.FLOAT_MAT3]: 'uniformMatrix3fv', [gl.FLOAT_MAT4]: 'uniformMatrix4fv' };
+  for (const q of g.list){
+    if (!gl.getProgramParameter(q.p, gl.LINK_STATUS)) throw new Error('moth ' + q.k + ': ' + (gl.getProgramInfoLog(q.p) || '') + q.s.map((s) => gl.getShaderInfoLog(s) || '').join()); q.s.forEach((s) => gl.deleteShader(s)); q.u = {}; q.sends = []; gl.useProgram(q.p);
+    for (let i = 0, n = gl.getProgramParameter(q.p, gl.ACTIVE_UNIFORMS); i < n; i++){ const a = gl.getActiveUniform(q.p, i), name = a.name.replace('[0]', ''), l = q.u[name] = gl.getUniformLocation(q.p, a.name); if (Q[name]) q.sends.push({ l, v: Q[name], f: gl[KIND[a.type]], m: a.type === gl.FLOAT_MAT3 || a.type === gl.FLOAT_MAT4 }); }
+    ['uAtlas', 'uTicket', 'uRose', 'uSheet'].forEach((n) => { if (q.u[n]) gl.uniform1i(q.u[n], 0); });
+  }
+  const shape = (attrs, stride, data, index) => {
+    const vao = gl.createVertexArray(); gl.bindVertexArray(vao); const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, data, index === null ? gl.DYNAMIC_DRAW : gl.STATIC_DRAW); let o = 0;
+    for (const [at, n] of attrs){ gl.enableVertexAttribArray(at); gl.vertexAttribPointer(at, n, gl.FLOAT, false, stride * 4, o * 4); if (!index) gl.vertexAttribDivisor(at, 1); o += n; }
+    if (index){ gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, index, gl.STATIC_DRAW); } gl.bindVertexArray(null); return { vao, buf, n: index ? index.length : 0 };
+  };
+  const edges = [rimOf(foreD, 0.78, 0.36, 0.17), rimOf(hindD, 0.52, -0.72, 0.17)];
+  g.moth = [PLAIN, FINE].map((h) => ({ body: shape([[0, 3], [1, 3], [2, 4], [3, 4]], 14, ...mothMesh(h, edges)), wing: shape([[0, 3], [2, 4]], 7, ...wingMesh(h.wing, h.rows, edges)) }));
+  const gm = gardenMesh(); g.ground = shape([[0, 3], [1, 3], [2, 4]], 10, gm[0], gm[1]); g.soil = gm[2];
+  { const v = [], ix = []; for (let i = 0; i <= 8; i++) for (let c = 0; c <= 4; c++) v.push(c / 4 - 0.5, i / 8 - 0.5); for (let i = 0; i < 8; i++) for (let c = 0; c < 4; c++){ const a = i * 5 + c; ix.push(a, a + 5, a + 1, a + 1, a + 5, a + 6); } g.page = shape([[0, 2]], 2, new Float32Array(v), new Uint32Array(ix)); }
+  // stars, glints, moons, far roses. Metres, from where the visitor stood when they came in, and -z is ahead
+  const s = [], rnd = rngOf(999); for (let i = 0; i < 330; i++){ const a = rnd() * TAU, y = 0.05 + 0.93 * Math.pow(rnd(), 1.2), h = Math.sqrt(1 - y * y), b = Math.pow(rnd(), 5); s.push(Math.cos(a) * h * 40, y * 40, Math.sin(a) * h * 40, 0.05 + 0.13 * b, 0, rnd() < 0.3 ? 0.7 : 0.15, rnd(), 0); }
+  for (let i = 0; i < 150; i++){ const a = rnd() * TAU, r = 0.7 + 6.5 * Math.pow(rnd(), 0.8); s.push(Math.cos(a) * r, 0.01, Math.sin(a) * r, 0.006 + 0.007 * rnd(), 1, 0.8, rnd(), 0); }
+  for (const [a, e, k, R] of [[-0.30, 0.44, -1, 1.35], [0, 0.50, 0, 1.75], [0.30, 0.44, 1, 1.35]]) s.push(Math.sin(a) * Math.cos(e) * 36, Math.sin(e) * 36, -Math.cos(a) * Math.cos(e) * 36, R * 1.9, 2, k, 0, 0);
+  for (let i = 0; i < 13; i++){ const a = (i + 0.5 * rnd()) / 13 * TAU, r = 6.5 + 6 * rnd(), R = 0.40 + 0.50 * rnd() + r * 0.03; s.push(Math.cos(a) * r, R * 1.97, Math.sin(a) * r, R, 3, 0.15 + 0.6 * rnd(), rnd(), 0.55 + 0.45 * rnd()); }
+  g.sheets = shape([[0, 4], [1, 4]], 8, new Float32Array(s)); g.sheetN = s.length / 8;
+  g.moteA = f32((MOTES + 40) * 9); g.motes = shape([[0, 4], [1, 4], [2, 1]], 9, g.moteA, null); g.moteN = 0; g.bare = gl.createVertexArray();
+  g.aniso = gl.getExtension('EXT_texture_filter_anisotropic'); g.letters = gl.createTexture(); g.strip = gl.createTexture(); g.inside = gl.createTexture(); g.paper = Array.from({ length: 9 }, () => ({ t: gl.createTexture(), free: true }));
+  // the rose is drawn once, into a picture, and its smaller copies keep its thin lines from glittering
+  { const c = mk(256, 512), x = c.getContext('2d', { willReadFrequently: true }), d = x.createImageData(256, 512); for (let j = 0; j < 512; j++) for (let i = 0; i < 256; i++){ const px = (i / 255 * 2 - 1) * 1.04, py = 1.04 - j / 511 * 4.16, r = Math.hypot(px, py), a = Math.atan2(py, px); let e = 0, fill = 0; for (let l = 0; l < 3; l++){ const R = Math.pow(0.5, l), rose = R * (0.62 + 0.38 * Math.cos((5 + 3 * l) * a + l)), q = (r - rose) / (0.05 * R + 0.012); e += Math.exp(-q * q) * (1 - 0.25 * l); fill += r < rose ? 0.4 : 0; } const st = py < -0.3 ? Math.exp(-Math.pow((px + 0.11 * Math.sin(py * 1.5)) / 0.022, 2)) : 0, k = (j * 256 + i) * 4; d.data[k] = Math.min(255, e * 255); d.data[k + 1] = Math.min(255, fill * 255); d.data[k + 2] = st * 255; d.data[k + 3] = 255; } x.putImageData(d, 0, 0); g.rose = gl.createTexture(); crisp(g.rose, c, true); }
+  return g;
+}
+function crisp(t, canvas, upright){
+  gl.activeTexture(gl.TEXTURE0); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); if (upright) gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); upload(t, canvas); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  if (kit.aniso) gl.texParameteri(gl.TEXTURE_2D, kit.aniso.TEXTURE_MAX_ANISOTROPY_EXT, 4);
+}
+/** The alphabet, for the wings as one strip and for the dust as a sheet of 8 by 8. */
+function letterSheets(){
+  crisp(kit.strip, atlasStrip); gl.texParameterf(gl.TEXTURE_2D, gl.TEXTURE_MAX_LOD, 3);
+  const c = mk(512, 512), x = c.getContext('2d'); x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '700 50px "JetBrains Mono", ui-monospace, monospace'; N.letters = Math.min(63, glyphList.length); for (let i = 0; i < N.letters; i++) x.fillText(glyphList[i], (i + 1) % 8 * 64 + 32, Math.floor((i + 1) / 8) * 64 + 34); crisp(kit.letters, c); N.known = alphabet.size;
+}
+
+// ---------- 🌀 what it is right now, in there ----------
+const N = {
+  clk: 0, dt: 0.014, m: 5.6, calm: 1, fresh: true, E: [0, 0, 0], P: [0, 0, 0], V: [0, 0, 0], goal: [0, 0, 0], yaw: 0, pitch: 0.1, roll: 0, turnT: 0, still: false, garden: true, knob: null, letters: 1, known: 0, late: 0, side: 1,
+  yaw0: 0, h0: [0, 0, 0], fl: 0, wide: 0, bend: 0, twist: 0, amp: 0.3, hz: 1, bob: 0, hx: 0, hy: 0, abx: 0, aby: 0, abv: 0, abw: 0, was: [0, 0, 0], ext: 0, extT: 0, want: [0, 0, 1], mouth: [0, 0, 0], tip: [0, 0, 0], ate: 99, stroked: 0, petted: 0, legs: 0, seenPoke: 0, title: 'curious', titleT: 0,
+  perch: null, perchT: 0, gave: -9, sucking: null, grabbed: null, orbit: 0, collT: 0, swallowed: null, last: '', soundOff: false, near: 0, hold: 0,
+  feel: [0, 1].map(() => ({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0 })),
+  paw: { left: null, right: null }, idle: { left: 0, right: 0 }, felt: { left: null, right: null }, aim: { kind: null, tk: null, t: 0, u: [0, 0], side: 1 },
+  dust: Array.from({ length: MOTES }, () => ({ p: [0, 0, 0], v: [0, 0, 0], life: 1, max: 0, ch: 0, col: null, s: 0.03 })), dustI: 0, wet: Array.from({ length: 14 }, () => ({ p: [0, 0, 0], v: [0, 0, 0], r: 0.03, life: 9, down: false })), wetI: 0,
+  ropes: [0, 1, 2].map((i) => ({ i, p: new Float64Array(NT * 3), q: new Float64Array(NT * 3), seg: 0.03 + 0.02 * i, b: 0, set: false })), cols: null
+};
+const RB = new Float64Array([1, 0, 0, 0, 1, 0, 0, 0, 1]), HD = Q.uHd;                   // the body's turning, row by row, as BODY is on the page; the head's, column by column
+const outOf = (l, o) => { const x = l[0], y = l[1], z = l[2]; return put(o, N.P[0] + RB[0] * x + RB[1] * y + RB[2] * z, N.P[1] + N.bob + RB[3] * x + RB[4] * y + RB[5] * z, N.P[2] + RB[6] * x + RB[7] * y + RB[8] * z); };
+const intoDir = (v, o) => { const x = v[0], y = v[1], z = v[2]; return put(o, RB[0] * x + RB[3] * y + RB[6] * z, RB[1] * x + RB[4] * y + RB[7] * z, RB[2] * x + RB[5] * y + RB[8] * z); };
+const into = (p, o) => { t4[0] = p[0] - N.P[0]; t4[1] = p[1] - N.P[1] - N.bob; t4[2] = p[2] - N.P[2]; return intoDir(t4, o); };
+const calmly = () => reduceMotion || !!(window.GooShell && GooShell.prefs && GooShell.prefs.reducedMotion);
+/** A point of a wing, without its waves, in the world. */
+function wingPoint(ux, uy, side, hd, o){
+  const F = Q.uFl, x = Math.max(ux, 0), k = clamp(x / 1.6, 0, 1), c = uy - (hd ? -0.10 - 0.60 * x : 0.06 + 0.46 * x), a = hd ? mix(F[2], F[3], k * k) : mix(F[0], F[1], k * k), q = Math.cos(a), r = Math.sin(a); let z = 0.05 * x * x + 0.16 * c * c * (1 + 0.5 * hd) - 0.06 * hd * x + N.bend * x * x * 0.18 + N.twist * x * c * 0.45 - hd * (0.012 + 0.03 * ss(0, 0.4, x)); if (hd){ const t = ss(-0.70, -1.15, uy); z -= t * (0.08 + 0.07 * Math.sin(T * 1.9 + side * 0.6) * K.wobble) + t * N.bend * 0.22; }
+  put(t4, side * (0.1 + q * ux + r * z), 0.4 + uy, -r * ux + q * z); return outOf(t4, o);
+}
+/** Where on a wing a point is (body axes). h: how far it is off the membrane. */
+const onW = { u: [0, 0], side: 1, h: 0, off: 9 };
+function wingUnder(l){
+  const side = l[0] < 0 ? -1 : 1, x = Math.abs(l[0]) - 0.1, y = l[1] - 0.4, z = l[2], F = Q.uFl; let ux = Math.hypot(Math.max(x, 0), z), h = 0; const hd = y < 0.05 - 0.05 * ux ? 1 : 0;
+  for (let i = 0; i < 2; i++){ const k = clamp(ux / 1.6, 0, 1), a = hd ? mix(F[2], F[3], k * k) : mix(F[0], F[1], k * k), q = Math.cos(a), r = Math.sin(a), c = y - (hd ? -0.10 - 0.60 * ux : 0.06 + 0.46 * ux); ux = q * x - r * z; h = r * x + q * z - 0.05 * ux * ux - 0.16 * c * c * (1 + 0.5 * hd) - N.bend * ux * ux * 0.18; }
+  onW.side = side; onW.u[0] = ux; onW.u[1] = y; onW.h = Math.abs(h); onW.off = ux < -0.02 ? 9 : wing2D(ux, y); return onW;
+}
+
+function burst(p, n, spread = 1){      // glyph dust
+  const cols = N.cols; if (xr.level < 1) n = Math.ceil(n * 0.5);
+  for (let k = 0; k < n; k++){ const d = N.dust[N.dustI]; N.dustI = (N.dustI + 1) % MOTES; const az = Math.random() * TAU, up = Math.random() * 2 - 1, h = Math.sqrt(1 - up * up), v = (0.35 + Math.random() * 1.3) * spread; put(d.p, p[0], p[1], p[2]); put(d.v, Math.cos(az) * h * v, up * v + 0.35, Math.sin(az) * h * v); d.life = 0; d.max = 1.2 + Math.random() * 1.4; d.ch = 1 + Math.floor(Math.random() * N.letters); d.col = cols[k % 4]; d.s = 0.032 + Math.random() * 0.030; }
+}
+function flicker(k, amp){ const e = Q.uAe, a = N.feel[k], o = k * 4; if (e[o] < 0.12 && e[o + 1] > 0){ e[o + 1] = Math.max(e[o + 1], amp); return; } e[o + 2] = e[o]; e[o + 3] = e[o + 1]; e[o] = 0; e[o + 1] = amp; a.vx += (Math.random() - 0.5) * 2.4 * amp; a.vy -= 1.1 * amp; a.vz += (Math.random() - 0.5) * 1.6 * amp; }
+
+// ---------- 🔔 sound: the page's slurp, and what a touch gives back. Soft, behind a limiter, and only once somebody has pressed something ----------
+const S5 = [0, 3, 5, 7, 10], voice = { in: null, purr: null, t: 0 };
+/** Opening the sound costs 40 ms once. That is done on the way in, by the press that opens the headset, and nothing is heard of it: no source runs yet. */
+function tuneUp(){ try { if (!actx){ actx = new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'running') actx.suspend(); } } catch (e) {} }
+function wake(){
+  if (N.soundOff) return; try { if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)(); else if (actx.state === 'suspended') actx.resume();
+    if (!voice.in){ const g = actx.createGain(), c = actx.createDynamicsCompressor(), top = actx.createGain(); g.gain.value = 0; g.gain.linearRampToValueAtTime(1, actx.currentTime + 0.25); c.threshold.value = -18; c.ratio.value = 20; c.attack.value = 0.003; c.release.value = 0.2; top.gain.value = 0.7; g.connect(c).connect(top).connect(actx.destination); voice.in = g; voice.top = top;
+      const o = actx.createOscillator(), am = actx.createOscillator(), ag = actx.createGain(), lp = actx.createBiquadFilter(), pg = actx.createGain(); o.type = 'sawtooth'; o.frequency.value = 62; am.frequency.value = 23; ag.gain.value = 0.5; lp.type = 'lowpass'; lp.frequency.value = 260; pg.gain.value = 0; const body = actx.createGain(); body.gain.value = 0.5; am.connect(ag).connect(body.gain); o.connect(lp).connect(body).connect(pg).connect(g); o.start(); am.start(); voice.purr = pg; voice.o = [o, am]; }
+  } catch (e) { /* no sound here, the moth does not mind */ }
+}
+function hush(){ if (!voice.in) return; const v = voice.in, o = voice.o; voice.in = voice.purr = null; try { v.gain.cancelScheduledValues(actx.currentTime); v.gain.setTargetAtTime(0, actx.currentTime, 0.015); setTimeout(() => { o.forEach((x) => x.stop()); v.disconnect(); }, 120); } catch (e) {} }
+/** A little glass note: the further out on the wing, the higher. */
+function glass(step, amp, late = 0){
+  if (!voice.in) return; const now = actx.currentTime; if (!late && now - voice.t < 0.045) return; if (!late) voice.t = now; const at = now + late, f = 220 * Math.pow(2, (S5[((step % 5) + 5) % 5] + 12 * Math.floor(step / 5)) / 12);
+  for (const [k, a, d] of [[1, 1, 0.9], [2.76, 0.28, 0.35]]){ const o = actx.createOscillator(), g = actx.createGain(); o.frequency.value = f * k; g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(0.085 * amp * a, at + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, at + d); o.connect(g).connect(voice.in); o.start(at); o.stop(at + d + 0.02); }
+}
+
+// ---------- 🎫 wonders one can hold ----------
+const spare = { run: null, o: null };          // the next wonder is printed ahead, one step a frame, so that giving it costs no frame
+const printer = () => { spare.o = null; spare.run = pressing(Math.floor(Math.random() * 1e9)); };
+function printed(){ if (!spare.run) printer(); while (!spare.o){ const r = spare.run.next(); if (r.done) spare.o = r.value; } const o = spare.o; printer(); return o; }
+function paperFor(t){
+  if (t.sheet) return; let s = kit.paper.find((x) => x.free); if (!s){ const old = tickets.find((x) => x.sheet && x !== t); s = old.sheet; letGoOf(old); } s.free = false; t.sheet = s; crisp(s.t, t.c);
+  Object.assign(t, { p: t.p || [0, 0, 0], v: [0, 0, 0], X: [1, 0, 0], Y: [0, 1, 0], Z: [0, 0, 1], spin: 0, hot: 0, far: 0, seat: -1, shown: 0, k: 0 });
+}
+function letGoOf(t){ if (t.sheet){ t.sheet.free = true; t.sheet = null; } const i = tickets.indexOf(t); if (i >= 0) tickets.splice(i, 1); if (newest === t) newest = tickets[tickets.length - 1] || null; if (collecting === t) collecting = null; for (const k of ['left', 'right']) if (N.paw[k] && N.paw[k].tk === t) N.paw[k] = null; }
+function gift(power = 1){
+  if (N.clk - N.gave < 0.45) return; N.gave = N.clk;       // a drummed button prints no faster than this
+  if (tickets.length > 6) letGoOf(tickets.find((t) => t.state === 'rest') || tickets[0]);
+  const o = printed(), t = { c: o.c, text: o.text, serial: o.serial, state: 'show', ph: Math.random() * 6, restT: 0, s: 0.12, a: (Math.random() - 0.5) * 1.4 }; outOf([0, -0.6, 0.2], t1); t.p = t1.slice(); paperFor(t); N.side = -N.side; t.side = N.side; tickets.push(t); newest = t; spat++;
+  flap.kick = 1.2; N.V[1] += 0.7 * power; poke([0, 0], 0, 1.3); burst(outOf([0, 0.1, 0.1], t1), Math.round(26 + 16 * power), 1.3); excite = 1.5; logged(o); hunger = Math.min(1, hunger + 0.2); lastTouch = T; xr.say(o.text, 6); [5, 7, 8, 12].forEach((k, i) => glass(k, 0.8, 0.01 + i * 0.09));
+}
+function give(){     // feed the newest: it comes and takes it by itself
+  const t = newest && newest.state !== 'slurp' && newest.state !== 'grab' ? newest : tickets.find((x) => x.state === 'rest' || x.state === 'show' || x.state === 'flutter'); if (!t){ gift(1); return; } collecting = t; N.collT = 0; hunger = Math.max(hunger, 0.6); lastTouch = T; N.still = false;
+}
+function suck(t){ if (!t || t.state === 'slurp') return; for (const k of ['left', 'right']) if (N.paw[k] && N.paw[k].tk === t){ N.paw[k] = null; xr.buzz(k, 0.7, 50); } t.state = 'slurp'; t.k = 0; N.ate = -1; if (!N.soundOff) playSlurp(); excite = 1.5; for (const ch of (t.text + t.serial)) if (ch.trim()) alphabet.add(ch); }
+function swallowIt(t){
+  N.swallowed = t.c; crisp(kit.inside, t.c); ticketOn = 0.0001; fed++; hunger = Math.max(0, hunger - 0.55); happy = 2.6; excite = 1.5; N.ate = 0; poke([0, 0], 1, 1.2); poke([0, 0], -1, 1.2); flap.kick = 1; for (const s of N.ropes) s.seg += 0.03; burst(N.mouth, 34, 1.1); letGoOf(t); N.late = 3; [10, 12, 14].forEach((k, i) => glass(k, 0.6, 0.02 + i * 0.07));
+}
+const SEATS = [0.42, -0.42, 1.0, -1.0, 1.5, -1.5, 2.0, -2.0];
+function stepPapers(dt){
+  const m = N.m, E = N.E;
+  for (let i = tickets.length - 1; i >= 0; i--){
+    const t = tickets[i]; if (!t) continue; t.hot = mix(t.hot, N.aim.tk === t ? 1 : 0, ez(dt, 0.06)); let face = 1;
+    if (t.state === 'slurp'){ t.k = Math.min(1, t.k + dt / 0.9); const f = (1 - t.k) * (NP - 1), j = Math.floor(f) * 4, U3 = Q.uPr, q = Math.min(1, dt * 14); outOf([U3[j], U3[j + 1], U3[j + 2]], t1); for (let k = 0; k < 3; k++) t.p[k] += (t1[k] - t.p[k]) * q; t.s = Math.max(0.03, Math.min(t.s, 0.60 * (1 - t.k))); t.spin += dt * 9; if (t.k >= 1){ swallowIt(t); continue; } }
+    else {
+      t.s = Math.min(1, t.s + dt * 1.9);
+      if (t.state === 'grab') t.spin = mix(wrapA(t.spin), 0, ez(dt, 0.12));
+      else if (t.state === 'show'){      // held out to be read: beside the moth, on this side of it, never near the eyes
+        put(t1, E[0] - N.P[0], 0, E[2] - N.P[2]); const d = Math.hypot(t1[0], t1[2]) || 1, x = t1[0] / d, z = t1[2] / d, on = Math.min(0.75, Math.max(0, d - 0.5 * m)); put(t2, N.P[0] + x * on + z * 0.92 * t.side, N.P[1] + 0.05 + 0.04 * Math.sin(T * 1.3 + t.ph), N.P[2] + z * on - x * 0.92 * t.side); if (N.still || collecting) t.shown += 0;
+        for (let k = 0; k < 3; k++){ t.v[k] += ((t2[k] - t.p[k]) * 14 - t.v[k] * 5.5) * dt; t.p[k] += t.v[k] * dt; } t.shown += t.hot > 0.4 ? 0 : dt; t.spin = mix(t.spin, 0.06 * Math.sin(T * 0.9 + t.ph), ez(dt, 0.25)); if (t.shown > 7) { t.state = 'flutter'; put(t.v, t.v[0], 0.4, t.v[2]); }
+      } else if (t.state === 'flutter'){
+        if (t.seat < 0){ let best = 0; for (let k = 0; k < SEATS.length; k++) if (!tickets.some((o) => o !== t && o.seat === k)){ best = k; break; } t.seat = best; t.az = Math.atan2(E[0], E[2]) + SEATS[best]; }
+        const sx = Math.sin(t.az) * 1.08, sz = Math.cos(t.az) * 1.08, floor = GROUND + CARD_W * 0.68; t.v[0] += ((sx - t.p[0]) * 2.2 - t.v[0] * 1.9 + Math.sin(T * 4 + t.ph) * 2.0) * dt; t.v[2] += ((sz - t.p[2]) * 2.2 - t.v[2] * 1.9 + Math.cos(T * 3.3 + t.ph) * 1.6) * dt; t.v[1] += (-2.5 - t.v[1] * 2.1) * dt; for (let k = 0; k < 3; k++) t.p[k] += t.v[k] * dt; t.spin += (-t.spin * 5 + Math.sin(T * 3.5 + t.ph) * 3) * dt;
+        if (t.p[1] < floor){ t.p[1] = floor; t.state = 'rest'; t.restT = T; put(t.v, 0, 0, 0); if (Math.hypot(t.p[0], t.p[2]) > 1.4){ t.p[0] = sx; t.p[2] = sz; } }
+      } else if (t.state === 'rest'){ const q = ez(dt, 0.25); t.p[0] += (Math.sin(t.az) * 1.08 - t.p[0]) * q; t.p[2] += (Math.cos(t.az) * 1.08 - t.p[2]) * q; t.p[1] += (GROUND + CARD_W * 0.62 - t.p[1]) * q; t.spin = mix(t.spin, 0.08 * Math.sin(t.ph * 3), q); face = 0; }
+    }
+    if (face) put(t1, E[0] - t.p[0], E[1] - t.p[1], E[2] - t.p[2]); else put(t1, Math.sin(t.az), 0.50, Math.cos(t.az));
+    const l = Math.hypot(t1[0], t1[1], t1[2]) || 1, q = ez(dt, t.state === 'grab' ? 0.07 : 0.28); for (let k = 0; k < 3; k++) t.Z[k] += (t1[k] / l - t.Z[k]) * q; const z = t.Z, zl = Math.hypot(z[0], z[1], z[2]) || 1; z[0] /= zl; z[1] /= zl; z[2] /= zl;
+    const h = Math.hypot(z[0], z[2]) || 1e-3, ax = z[2] / h, az = -z[0] / h, bx = z[1] * az, by = z[2] * ax - z[0] * az, bz = -z[1] * ax, c = Math.cos(t.spin), s = Math.sin(t.spin), w = CARD_W * t.s, g = w * 1.5; put(t.X, (ax * c + bx * s) * w, by * s * w, (az * c + bz * s) * w); put(t.Y, (bx * c - ax * s) * g, by * c * g, (bz * c - az * s) * g); t.far = gap3(t.p, E);
+  }
+}
+
+// ---------- 👋 hands ----------
+/** What a hand means: a wonder, the standing lamp, the moth, or the dark. Always the same object back. */
+function aimAt(h, out){
+  const m = N.m, o = h.origin, d = h.dir, a = out; a.kind = a.tk = null; a.t = 5 * m;
+  for (const t of tickets){
+    if (t.state === 'slurp' || t.state === 'grab' || !t.sheet) continue; if (gap3(h.tip, t.p) < 0.10 * m){ a.kind = 'ticket'; a.tk = t; a.t = 0.09 * m; return a; }
+    const z = t.Z, dn = d[0] * z[0] + d[1] * z[1] + d[2] * z[2]; if (Math.abs(dn) < 0.05) continue; const k = ((t.p[0] - o[0]) * z[0] + (t.p[1] - o[1]) * z[1] + (t.p[2] - o[2]) * z[2]) / dn; if (k < 0 || k > a.t) continue; const x = o[0] + d[0] * k - t.p[0], y = o[1] + d[1] * k - t.p[1], w = o[2] + d[2] * k - t.p[2], X = t.X, Y = t.Y; if (Math.abs(x * X[0] + y * X[1] + w * X[2]) < CARD_W * CARD_W * 0.55 && Math.abs(x * Y[0] + y * Y[1] + w * Y[2]) < CARD_W * CARD_W * 1.24){ a.kind = 'ticket'; a.tk = t; a.t = k; }
+  }
+  if (a.kind) return a; if (lamp.sticky && gap3(h.tip, lamp.w) < 0.10 * m){ a.kind = 'lamp'; return a; }
+  into(h.tip, t1); if (feels(t1, 0.05 * m)) { a.kind = 'moth'; a.t = 0.09 * m; a.body = onBody; a.side = onW.side; a.u[0] = onW.u[0]; a.u[1] = onW.u[1]; return a; }
+  if (h.kind === 'hand') return a;                 // a wand points at things. Fingers touch them, and further off their pinch is a lamp
+  into(o, t1); intoDir(d, t2); let was = 9; for (let i = 0; i < 26; i++){ const k = Math.min(0.3 + i * 0.045 * m, 9), l = put(t3, t1[0] + t2[0] * k, t1[1] + t2[1] * k, t1[2] + t2[2] * k); if (feels(l, 0.028 * m)){ a.kind = 'moth'; a.t = k; a.body = onBody; a.side = onW.side; a.u[0] = onW.u[0]; a.u[1] = onW.u[1]; return a; } }
+  return a;
+}
+let onBody = false;
+/** Whether a point (body axes) is at the moth, `r` around it. Fills onW and onBody. */
+function feels(l, r){
+  if (l[1] > 1.75 + r || l[1] < -1.25 - r || Math.abs(l[0]) > 1.8 + r || Math.abs(l[2]) > 1.7 + r) return false; onBody = Math.abs(l[0]) < 0.4 + r && flesh(l[0], l[1], l[2]) < 0.05 + r; wingUnder(l); if (onBody) return true; return onW.h < r + 0.02 && onW.off < Math.min(0.05, r);
+}
+const pawDown = (h) => {
+  wake(); lastTouch = T; if (N.perch === h.id){ N.perch = null; N.perchT = N.clk + 4; } aimAt(h, N.aim); const a = N.aim, q = N.paw[h.id] = { mode: a.kind || 'light', t0: N.clk, at: h.tip.slice(), body: a.body, side: a.side, u: a.u.slice(), tk: a.tk, near: a.t < 0.12 * N.m, moved: false, off: null, sipped: 0 };
+  if (q.mode === 'ticket'){ if (collecting === q.tk) collecting = null; q.tk.state = 'grab'; q.tk.seat = -1; q.tk.shown = 0; xr.buzz(h.id, 0.5, 24); N.last = q.tk.text; xr.say(' ', 0.01); }
+  else if (q.mode === 'moth'){ xr.buzz(h.id, 0.4, 20); q.off = [N.P[0] - h.tip[0], N.P[1] - h.tip[1], N.P[2] - h.tip[2]]; }
+  else { lamp.on = true; if (lamp.k < 0.05) put(lamp.w, h.tip[0], h.tip[1], h.tip[2]); collecting = null; }
+};
+const pawUp = (h) => {
+  const q = N.paw[h.id]; N.paw[h.id] = null; if (!q) return; const held = N.clk - q.t0, lost = h.trigger > 0.25; lastTouch = T;       // lost: nobody let go, the hand went out of sight, took hold of the world, or the headset's own menu came
+  if (q.mode === 'ticket'){
+    const t = q.tk; if (t.state !== 'grab') return; if (!lost && gap3(t.p, N.mouth) < 0.95 || (!lost && N.ext > 0.5 && gap3(t.p, N.tip) < 0.5)){ suck(t); return; } t.state = 'flutter'; for (let k = 0; k < 3; k++) t.v[k] = clamp(h.vel[k] * 0.6, -6, 6);
+  } else if (q.mode === 'moth'){
+    const other = xr.hands[h.id === 'left' ? 1 : 0]; if (lost || (h.kind === 'hand' && held < 0.35 && other.on && other.kind === 'hand' && other.trigger >= 0.5)) return;       // the second pinch of a grab with both hands: they take the world, nobody was poked
+    if (q.moved){ for (let k = 0; k < 3; k++) N.V[k] += clamp(h.vel[k] * 0.35, -3, 3); return; }
+    if (held > 0.45){ gift(Math.min(1.5, held / 1.2)); xr.buzz(h.id, 0.8, 60); } else { tap(q.body, q.u, q.side, 1.1); burst(h.tip, 12, 0.8); flap.kick = 0.6; }
+  } else if (!Object.values(N.paw).some((x) => x && (x.mode === 'light' || x.mode === 'lamp'))) lamp.on = lamp.sticky;
+};
+function tap(isBody, u, side, amp){ if (isBody) poke([0, 0], 0, amp); else poke([clamp(u[0], 0, 1.7), clamp(u[1], -1.2, 0.9)], side, amp); glass(isBody ? 2 : 5 + Math.round(clamp(u[0], 0, 1.6) * 5), 0.35 + 0.5 * Math.min(1, amp)); }
+function stepPaws(dt){
+  const m = N.m; let squeeze = 0, carry = false, stroke = 0, tk = 0; N.aim.kind = N.aim.tk = null; N.near = 0; const to = Q.uTo, tv = Q.uTv;
+  for (const h of xr.hands){
+    const id = h.id, q = N.paw[id]; h.reach = null; if (!h.on){ N.felt[id] = null; N.idle[id] = 0; if (N.perch === id) N.perch = null; continue; }
+    const fast = Math.hypot(h.vel[0], h.vel[1], h.vel[2]) / m;
+    if (q) lastTouch = T;
+    if (!q){ if (!h.gripping && !h.onDock && N.aim.kind !== 'ticket'){ aimAt(h, N.aim); if (N.aim.kind && (h.kind !== 'hand' || N.aim.kind === 'ticket')) h.reach = N.aim.t; } }
+    else if (q.mode === 'ticket'){       // beside bare fingers and before them, or they cover the words
+      const t = q.tk, soon = ez(dt, N.clk - q.t0 < 0.4 ? 0.09 : 0.03), bare = h.kind === 'hand', aside = bare ? (id === 'right' ? -0.40 : 0.40) : 0, fore = bare ? 0.24 : 0; for (let k = 0; k < 3; k++){ const x = h.tip[k] + h.dir[k] * (bare ? 0 : 0.03) * m + t.X[k] * aside + t.Z[k] * fore + (k === 1 ? CARD_W * 0.66 : 0); t.v[k] = h.vel[k]; t.p[k] += (x - t.p[k]) * soon; }
+      const d = gap3(t.p, N.mouth); if (d < 1.9){ N.extT = 1; put(N.want, t.p[0], t.p[1] - 0.1, t.p[2]); } q.sipped = d < 0.8 && hunger > 0.3 ? q.sipped + dt : 0; if (q.sipped > 1.1) suck(t);                 // held to its face for long enough, it helps itself
+    } else if (q.mode === 'moth'){
+      if (!q.moved && Math.hypot(h.tip[0] - q.at[0], h.tip[1] - q.at[1], h.tip[2] - q.at[2]) > 0.055 * m) q.moved = true;
+      if (q.moved){ carry = true; put(N.goal, h.tip[0] + q.off[0], h.tip[1] + q.off[1], h.tip[2] + q.off[2]); }
+      else { const v = Math.min(1, (N.clk - q.t0) / 1.2); squeeze = Math.max(squeeze, v); if (v > 0.25 && Math.random() < dt * 8){ poke([Math.random() * 1.2, Math.random() - 0.5], Math.random() < 0.5 ? 1 : -1, 0.3 + v * 0.4); xr.buzz(id, 0.15 + v * 0.4, 18); } }
+    } else { const s = ez(dt, 0.04); for (let k = 0; k < 3; k++) lamp.w[k] += (h.tip[k] + h.dir[k] * 0.02 * m - lamp.w[k]) * s; lamp.on = true; }
+    // the tip of a finger or a wand is a thing in the room, and the moth feels it
+    N.idle[id] = fast < 0.09 && !q && !h.gripping && !h.onDock ? N.idle[id] + dt : 0;
+    if (h.gripping || h.onDock || (q && q.mode !== 'light') || N.perch === id){ N.felt[id] = null; continue; }
+    into(h.tip, t1); const r = 0.013 * m, was = N.felt[id]; { const far = Math.hypot(t1[0] * 0.55, t1[1] * 0.7, t1[2]); N.near = Math.max(N.near, 1 - ss(0.7, 1.4, far)); }
+    if (!feels(t1, was ? r * 1.8 : r)){ if (was && N.clk - was.t > 0.14) N.felt[id] = null; feelComb(h, fast); continue; }
+    lastTouch = T; intoDir(h.vel, t2); const v = Math.hypot(t2[0], t2[1], t2[2]) || 1;
+    if (!was){ wake(); N.felt[id] = { t: N.clk, last: N.clk, d: 0 }; tap(onBody, onW.u, onW.side, 0.45 + Math.min(fast, 1.5) * 0.4); burst(h.tip, 6, 0.5); xr.buzz(id, 0.3 + Math.min(fast * 0.3, 0.4), 26); }
+    else { was.t = N.clk; was.d += fast * dt; if (fast > 0.05){ stroke = Math.max(stroke, Math.min(1, fast * 5)); if (N.clk - was.last > (onBody ? 0.24 : 0.17)){ was.last = N.clk; if (onBody) flicker(t1[0] < 0 ? 1 : 0, 0.6); else tap(false, onW.u, onW.side, 0.28 + Math.min(fast, 1) * 0.3); if (Math.random() < 0.5) burst(h.tip, 2, 0.35); xr.buzz(id, 0.10 + Math.min(fast * 0.2, 0.2), 14); } } }
+    if (onBody || onW.u[0] < 0.35){ const e = to[3] < 0.05 ? 1 : ez(dt, 0.05), f = ez(dt, 0.12), c = Math.min(1, fast * 3) / v; tk = 1; for (let k = 0; k < 3; k++){ to[k] += (t1[k] - to[k]) * e; tv[k] += (t2[k] * c - tv[k]) * f; } }
+  }
+  to[3] += (tk - to[3]) * ez(dt, 0.14); N.stroked += (stroke - N.stroked) * ez(dt, stroke > N.stroked ? 0.15 : 0.6); N.petted = stroke > 0.2 ? N.petted + dt : Math.max(0, N.petted - dt * 0.4); if (N.petted > 2.4){ N.petted = 0; happy = 2.2; burst(outOf([0, 0.6, 0.3], t1), 22, 0.9); flicker(0, 1.2); flicker(1, 1.2); [7, 10, 12].forEach((k, i) => glass(k, 0.6, 0.02 + i * 0.1)); }
+  body.hold = squeeze; carried = carry; if (voice.purr) voice.purr.gain.setTargetAtTime(0.11 * N.stroked, actx.currentTime, 0.08);
+}
+/** Fingers in the feathered combs: they light up from there and draw back. */
+function feelComb(h, fast){
+  for (let k = 0; k < 2; k++){ const s = k ? -1 : 1, a = N.feel[k], x = t1[0] - s * 0.34 - a.x * 0.7, y = t1[1] - 1.42 - a.y * 0.7, z = t1[2] - 0.25 - a.z * 0.7, d = Math.hypot(x, y, z); if (d > 0.24) continue; a.vx -= x / d * 5 * N.dt * 8; a.vy -= y / d * 3 * N.dt * 8; a.vz -= z / d * 5 * N.dt * 8; if (Q.uAe[k * 4] > 0.3){ flicker(k, 0.9); xr.buzz(h.id, 0.22, 16); glass(10 + k * 2, 0.4); lastTouch = T; } }
+}
+
+// ---------- 🕯️ where it wants to be ----------
+function flyThere(dt){
+  const m = N.m, E = N.E, P = N.P, V = N.V, G = N.goal, slow = N.calm; let k = 3, c = 2.6, busy = false; const bright = lamp.k > 0.3;
+  let lure = null; if (!bright && !collecting && !carried && !N.still && N.clk > N.perchT) for (const h of xr.hands){ const need = N.perch === h.id ? 0 : 1.5; if (m < 2.2 || !h.on || N.idle[h.id] < need && N.perch !== h.id) continue; const x = h.tip[0] - E[0], y = h.tip[1] - E[1], z = h.tip[2] - E[2], d = Math.hypot(x, y, z), D = xr.head.dir, ahead = (x * D[0] + y * D[1] + z * D[2]) / (d || 1); if (d < 0.38 * m || d > 1.0 * m || (N.perch !== h.id && (ahead < 0.72 || gap3(h.tip, P) > 0.9 * m)) || (N.perch === h.id && (Math.hypot(h.vel[0], h.vel[1], h.vel[2]) > 0.9 * m || h.gripping || h.onDock))){ if (N.perch === h.id){ N.perch = null; N.perchT = N.clk + 5; } continue; } lure = h; }
+  N.sits = false;
+  if (carried){ k = 60; c = 14; busy = true; }
+  else if (bright){      // round the light, on its far side: lit from the front there, and no wing passes the eyes
+    N.perch = null; N.orbit += dt * 2.2 * slow; let x = lamp.w[0] - E[0], y = lamp.w[1] - E[1], z = lamp.w[2] - E[2]; const d = Math.hypot(x, y, z) || 1; x /= d; y /= d; z /= d; const far = Math.max(d + 0.75, 0.50 * m + 0.6), h = Math.hypot(x, z) || 1, a = Math.cos(N.orbit) * 0.75, b = Math.sin(N.orbit * 2) * 0.22, e = far + Math.sin(N.orbit) * 0.22; put(G, E[0] + x * e - z / h * a, E[1] + y * e + b - 0.15, E[2] + z * e + x / h * a); k = 7; c = 3.4; busy = true;
+  } else if (collecting){
+    const t = collecting; N.collT += dt; if (t.state !== 'rest' && t.state !== 'flutter' && t.state !== 'show') collecting = null;
+    else { const x = t.p[0] - E[0], z = t.p[2] - E[2], d = Math.hypot(x, z) || 1, back = t.state === 'show' ? 0.95 : 0.62; put(G, t.p[0] + x / d * back, Math.max(GROUND + 1.0, t.p[1] + 0.05), t.p[2] + z / d * back); if (Math.hypot(t.p[0]) > 0 && gap3(t.p, N.mouth) < 1.9){ N.extT = 1; put(N.want, t.p[0], t.p[1] + 0.12, t.p[2]); if ((N.ext > 0.8 && gap3(N.tip, N.want) < 0.42) || N.collT > 7) suck(t); } k = 6; c = 3.6; busy = true; if (N.collT > 14) collecting = null; }
+  } else if (N.sucking){ put(G, P[0], P[1] + 0.02, P[2]); k = 5; }
+  else if (lure){ t1[0] = 0; t1[1] = 0.10; t1[2] = 0.40; const x = RB[0] * t1[0] + RB[1] * t1[1] + RB[2] * t1[2], y = RB[3] * t1[0] + RB[4] * t1[1] + RB[5] * t1[2], z = RB[6] * t1[0] + RB[7] * t1[1] + RB[8] * t1[2]; put(G, lure.tip[0] - x, lure.tip[1] - y, lure.tip[2] - z); const d = gap3(G, P); if (N.perch !== lure.id && d < 0.10){ N.perch = lure.id; N.perchT = 0; flicker(0, 0.8); flicker(1, 0.8); xr.buzz(lure.id, 0.45, 40); glass(7, 0.5); lastTouch = T; if (!N.told){ N.told = true; xr.say('It sits on your hand', 3); } } if (N.perch === lure.id){ k = 90; c = 18; N.sits = true; lastTouch = Math.max(lastTouch, T - 6); } else { k = 5; c = 3.6; busy = d > 0.6; } }
+  else { N.perch = null; const w = N.still ? 0 : slow * (1 - 0.8 * Math.max(N.near, N.stroked)); put(G, 0.30 * Math.sin(T * 0.21) * w, (0.10 * Math.sin(T * 0.37) - (mood === 'SLEEPY' ? 0.30 : 0)) * (N.still ? 0 : 1), 0.18 * Math.sin(T * 0.17) * w); if (N.near > 0.3 || N.still){ if (!N.rest) N.rest = P.slice(); if (N.near > 0.3 && !N.still) put(G, N.rest[0], N.rest[1], N.rest[2]); } else N.rest = null; if (!N.grabbed && !N.near && !N.still && hunger > 0.45){ const t = tickets.find((x) => x.state === 'rest' && T - x.restT > 5); if (t){ collecting = t; N.collT = 0; } } }
+  // nothing comes at the face: whatever it wants, it wants it from arm's length. Who leans in may come close, then it gives way softly
+  { const x = G[0] - E[0], y = G[1] - E[1], z = G[2] - E[2], d = Math.hypot(x, y, z) || 1, least = carried || N.perch ? 0.30 * m + 0.35 : 0.36 * m + 0.55; if (d < least && !N.still){ const q = least / d; put(G, E[0] + x * q, E[1] + y * q, E[2] + z * q); } }
+  for (let i = 0; i < 3; i++) t1[i] = (G[i] - P[i]) * k; const l = Math.hypot(t1[0], t1[1], t1[2]), most = carried || N.sits ? 200 : 9, q = l > most ? most / l : 1; for (let i = 0; i < 3; i++) V[i] += (t1[i] * q - V[i] * c) * dt;
+  { const x = P[0] - E[0], y = P[1] - E[1], z = P[2] - E[2], d = Math.hypot(x, y, z) || 1, D = 0.28 * m + 0.40; if (d < D){ const u = (V[0] * x + V[1] * y + V[2] * z) / d, a = (130 * (D - d) / m * 5 - (u < 0 ? 10 * u : 0)) / d * dt; V[0] += x * a; V[1] += y * a; V[2] += z * a; } }
+  for (let i = 0; i < 3; i++) P[i] += V[i] * dt; if (N.garden && P[1] < GROUND + 0.98 && Math.hypot(P[0], P[2]) < 1.8) P[1] += (GROUND + 0.98 - P[1]) * ez(dt, 0.1);
+  // which way it looks. It turns to you, but not while you walk round it to see its back
+  const L3 = bright ? lamp.w : E, off = wrapA(Math.atan2(L3[0] - P[0], L3[2] - P[2]) - N.yaw); if (bright || collecting) N.yaw += off * ez(dt, 0.35); else if (!N.still){ if (Math.abs(off) > 0.8) N.turnT += dt; else if (Math.abs(off) < 0.12) N.turnT = 0; if (N.turnT > 5 || Math.abs(off) < 0.5) N.yaw += clamp(off, -1, 1) * dt * 1.1 * slow; } N.yaw = wrapA(N.yaw);
+  const cy = Math.cos(N.yaw), sy = Math.sin(N.yaw), side = V[0] * cy - V[2] * sy, ahead = V[0] * sy + V[2] * cy; N.roll += (clamp(-side * 0.22, -0.4, 0.4) * slow + (N.still ? 0 : 0.04 * Math.sin(T * 0.7)) - N.roll) * ez(dt, 0.3); N.pitch += (0.08 + clamp(ahead, -1, 1) * 0.14 * slow - N.pitch) * ez(dt, 0.35);
+  const a = N.pitch, b = N.roll, ca = Math.cos(a), sa = Math.sin(a), cb = Math.cos(b), sb = Math.sin(b); RB[0] = cy * cb + sy * sa * sb; RB[1] = -cy * sb + sy * sa * cb; RB[2] = sy * ca; RB[3] = ca * sb; RB[4] = ca * cb; RB[5] = -sa; RB[6] = -sy * cb + cy * sa * sb; RB[7] = sy * sb + cy * sa * cb; RB[8] = cy * ca; return busy;
+}
+function pose(dt, busy){
+  // ---- wings ----
+  const sp = Math.hypot(N.V[0], N.V[1], N.V[2]), fast = busy || sp > 0.6, sleepy = mood === 'SLEEPY'; let hz = (N.sits ? 0.35 + 0.3 * N.stroked : sleepy ? 0.25 : fast ? 2.1 + Math.min(0.7, sp * 0.3) : 0.8) * K.flapRate * N.calm, amp = N.still ? 0.05 : N.sits ? 0.20 : sleepy ? 0.07 : fast ? 0.52 : 0.27, base = N.still ? 0.10 : N.sits ? 0.30 : sleepy ? 0.08 : fast ? 0.24 : 0.12; const tame = Math.max(N.near * 0.75, N.stroked); amp = (amp + flap.kick * 0.32) * (1 - 0.65 * tame); base = mix(base, 0.06, tame);
+  N.hz += (Math.min(hz, 3.2) - N.hz) * ez(dt, 0.35); N.amp += (amp - N.amp) * ez(dt, 0.2); N.wide += (base - N.wide) * ez(dt, 0.35); flap.ph = (flap.ph + dt * N.hz * TAU) % (TAU * 1000); flap.kick = Math.max(0, flap.kick - dt * 2); N.hold += (body.hold - N.hold) * ez(dt, body.hold > N.hold ? 0.08 : 0.22);
+  const beat = (p) => { const q = p + 0.38 * Math.sin(p); return Math.sin(q) + 0.10 * Math.sin(2 * q); }, F = N.hold, shake = F * 0.035 * N.calm * (Math.sin(N.clk * 43) + Math.sin(N.clk * 57 + 1)), at = (p) => mix(N.wide + N.amp * beat(p), 1.32, F), a0 = at(flap.ph) + shake, a1 = at(flap.ph - (fast ? 0.95 : 0.6)) + shake * 1.5, open = (0.030 + 0.05 * (1 - F) * (0.5 + 0.5 * Math.sin(flap.ph - 1.1))) * (1 - 0.4 * F), dv = clamp((a0 - flap.ang) / dt, -9, 9); flap.ang = flap.prev = a0; N.vel = (N.vel || 0) + (dv - (N.vel || 0)) * ez(dt, 0.05);
+  N.bend += (clamp(N.vel * 0.055, -0.8, 0.8) - N.bend) * ez(dt, 0.07); N.twist += (clamp(N.vel * 0.05, -0.5, 0.5) - N.twist) * ez(dt, 0.09); Q.uFl[0] = a0; Q.uFl[1] = a1; Q.uFl[2] = a0 + open; Q.uFl[3] = a1 + open * 1.5; N.bob += ((N.sits || N.still ? 0 : -Math.cos(flap.ph - 0.4) * 0.045 * (1 - F) * N.calm * (N.amp / 0.4)) - N.bob) * ez(dt, 0.08);
+  // ---- the head looks at you, the belly swings after the body ----
+  const L3 = lamp.k > 0.3 ? lamp.w : collecting ? collecting.p : N.grabbed ? N.grabbed.p : N.E; into(L3, t1); const aw = sleepy ? 0.25 : 1, ty = clamp(Math.atan2(t1[0], Math.max(0.2, t1[2])), -0.62, 0.62) * 0.92 + look[0] * 0.12, tx = clamp(Math.atan2(t1[1] - 0.8, Math.max(0.3, Math.hypot(t1[0], t1[2]))), -0.5, 0.45) * 0.85 + look[1] * 0.10; N.hy += (ty * aw - N.hy) * ez(dt, 0.2); N.hx += (tx * aw - (sleepy ? 0.28 : 0) - 0.2 * F - N.hx) * ez(dt, 0.18);
+  { const cy = Math.cos(N.hy), sy = Math.sin(N.hy), cx = Math.cos(-N.hx), sx = Math.sin(-N.hx); HD[0] = cy; HD[1] = 0; HD[2] = -sy; HD[3] = sy * sx; HD[4] = cx; HD[5] = cy * sx; HD[6] = sy * cx; HD[7] = -sx; HD[8] = cy * cx; }
+  put(t1, (N.V[0] - N.was[0]) / dt, (N.V[1] - N.was[1]) / dt, (N.V[2] - N.was[2]) / dt); put(N.was, N.V[0], N.V[1], N.V[2]); intoDir(t1, t2); const lx = clamp(t2[0], -20, 20), lz = clamp(t2[2], -20, 20), q = N.calm * (sleepy ? 0.5 : 1); N.abv += (-60 * (N.abx - 0.09 * Math.sin(T * 1.3) * q) - 8 * N.abv - lx * 0.25) * dt; N.abw += (-60 * (N.aby - (F * 0.42 + 0.05 + 0.05 * Math.sin(flap.ph - 0.8) + 0.06 * N.stroked * Math.sin(T * 3.7))) - 8 * N.abw - lz * 0.25) * dt; N.abx = clamp(N.abx + N.abv * dt, -0.6, 0.6); N.aby = clamp(N.aby + N.abw * dt, -0.5, 0.9); Q.uAb[0] = N.abx; Q.uAb[1] = N.aby; Q.uAb[2] = Math.sin(T * 2.2); Q.uAb[3] = F;
+  // ---- combs ----
+  while (N.seenPoke !== pokeI){ const p = pokes[N.seenPoke]; N.seenPoke = (N.seenPoke + 1) % 8; if (p.side >= 0) flicker(0, p.amp); if (p.side <= 0) flicker(1, p.amp); }
+  for (let i = 0; i < 2; i++){ const a = N.feel[i], o = i * 4, s = i ? -1 : 1; Q.uAe[o] = Math.min(9, Q.uAe[o] + dt); Q.uAe[o + 2] = Math.min(9, Q.uAe[o + 2] + dt); const x = -0.10 * s * F + look[0] * 0.05 - lx * 0.004 + 0.03 * Math.sin(T * 1.1 + i), y = (sleepy ? -0.36 : 0) - 0.28 * F, z = (sleepy ? 0.12 : 0) + 0.10 * N.ext - lz * 0.004 + 0.04 * Math.sin(T * 0.9 + i * 2); a.vx += (-60 * (a.x - x) - 6 * a.vx) * dt; a.vy += (-60 * (a.y - y) - 6 * a.vy) * dt; a.vz += (-60 * (a.z - z) - 6 * a.vz) * dt; a.x = clamp(a.x + a.vx * dt, -0.5, 0.5); a.y = clamp(a.y + a.vy * dt, -0.6, 0.35); a.z = clamp(a.z + a.vz * dt, -0.4, 0.45); Q.uAn[o] = a.x; Q.uAn[o + 1] = a.y; Q.uAn[o + 2] = a.z; Q.uAn[o + 3] = 0.25 * lamp.k + 0.12 * Math.min(1, happy); }
+  N.legs += ((N.sits ? 1 : N.perch || busy ? 0.3 : 0.06) - N.legs) * ez(dt, 0.2); Q.uLg[0] = N.legs; Q.uLg[1] = N.sits ? 0.5 : carried ? 1 : 0;
+}
+/** 👅 A watch spring in front of the mouth. It unrolls from the root on, like a party blower, and its tip goes where it is wanted. In body axes. */
+function unroll(dt){
+  if (N.sucking) N.extT = 1; N.ext += (N.extT - N.ext) * ez(dt, N.extT > N.ext ? 0.16 : 0.34); const e = N.ext, H = HD, up = Q.uPr, w = into(N.want, t3), ax = 0, ay = 0.70 - 0.62, az = 0.185 + 0.02; let x = H[0] * ax + H[3] * ay + H[6] * az, y = 0.62 + H[1] * ax + H[4] * ay + H[7] * az, z = -0.02 + H[2] * ax + H[5] * ay + H[8] * az; put(N.mouth, x, y, z);
+  const reach = Math.hypot(w[0] - x, w[1] - y, w[2] - z), len = mix(1.0, clamp(reach * 1.05, 0.7, 1.9), e), ds = len / (NP - 1), slurp = N.sucking, bul = slurp ? 1 - slurp.k : -1; let h = -1.25, yaw = 0;
+  for (let i = 0; i < NP; i++){
+    const f = i / (NP - 1), j = i * 4, b = slurp ? Math.exp(-Math.pow((f - bul) * 8, 2)) * ss(0.05, 0.3, slurp.k) : 0; up[j] = x; up[j + 1] = y; up[j + 2] = z; up[j + 3] = mix(0.028, 0.0145, f) + 0.045 * b; const curl = 1 - ss(f * 0.86 - 0.05, f * 0.86 + 0.14, e); h += curl * ss(0.05, 0.16, f) * ds / mix(0.098, 0.030, Math.pow(f, 0.75));      // the coil tightens towards the tip
+    const near = 1 - curl; if (near > 0.01){ const dx = w[0] - x, dy = w[1] - y, dz = w[2] - z, dh = Math.hypot(dx, dz); h += wrapA(Math.atan2(dy, dh) - h) * near * (0.10 + 0.5 * f) + near * 0.05 * Math.sin(T * 4.2 - f * 7) * (1 - f); yaw += (Math.atan2(dx, Math.max(0.05, dz)) - yaw) * near * 0.4; }
+    const c = Math.cos(h) * ds, yy = yaw + (Math.atan2(H[6], H[8]) + 0.80) * (1 - near); x += Math.sin(yy) * c; y += Math.sin(h) * ds; z += Math.cos(yy) * c;
+  }
+  const j = (NP - 1) * 4; outOf(put(t1, up[j], up[j + 1], up[j + 2]), N.tip); outOf(N.mouth, N.mouth); Q.uPb[0] = bul; Q.uPb[1] = slurp ? 1 : 0; N.ate = N.ate < 0 ? N.ate : N.ate + dt; if (N.ate >= 0 && N.ate < 3.4){ Q.uPb[2] = mix(0.75, -1.05, ss(0, 2.4, N.ate)); Q.uPb[3] = ss(0, 0.3, N.ate) * (1 - ss(2.2, 3.3, N.ate)); } else Q.uPb[3] = 0;
+}
+/** 💧 Threads of goo from the abdomen and both tails: they grow, stretch, and snap off as drops. */
+function drip(dt){
+  const h = clamp(dt, 0.004, 0.03), g = 13 * h * h, kv = Math.exp(-h * 2.6);
+  for (const s of N.ropes){
+    if (s.i === 0){ const d = 1.13; outOf(put(t1, N.abx * d * d, -0.98 + N.aby * d * d * d * 0.42, N.aby * d * d), t1); } else wingPoint(0.65, -1.14, s.i === 1 ? 1 : -1, 1, t1); const p = s.p, q = s.q; if (!s.set || Math.abs(t1[0] - p[0]) + Math.abs(t1[1] - p[1]) + Math.abs(t1[2] - p[2]) > 1.5){ s.set = true; for (let i = 0; i < NT; i++) for (let k = 0; k < 3; k++) p[i * 3 + k] = q[i * 3 + k] = t1[k] - (k === 1 ? i * 0.02 : 0); }
+    s.seg += dt * 0.0055 * K.goo * (1 + (happy > 0 ? 2 : 0) + body.hold * 2); s.b *= Math.exp(-dt * 1.7);
+    for (let i = 3; i < NT * 3; i++){ const v = clamp((p[i] - q[i]) * kv, -0.4, 0.4); q[i] = p[i]; p[i] += v - (i % 3 === 1 ? g : 0); } p[0] = t1[0]; p[1] = t1[1]; p[2] = t1[2];
+    for (let it = 0; it < 4; it++) for (let i = 3; i < NT * 3; i += 3){ const a = i - 3, x = p[i] - p[a], y = p[i + 1] - p[a + 1], z = p[i + 2] - p[a + 2], l = Math.sqrt(x * x + y * y + z * z) || 1e-6, c = (l - s.seg) / l, wa = i === 3 ? 0 : 0.5, wb = 1 - wa; p[a] += x * c * wa; p[a + 1] += y * c * wa; p[a + 2] += z * c * wa; p[i] -= x * c * wb; p[i + 1] -= y * c * wb; p[i + 2] -= z * c * wb; }
+    if (s.seg > 0.080 * (0.7 + 0.3 * K.goo)){ const j = (NT - 1) * 3, d = N.wet[N.wetI]; N.wetI = (N.wetI + 1) % N.wet.length; put(d.p, p[j], p[j + 1], p[j + 2]); put(d.v, 0, -0.2, 0); d.r = 0.026 + Math.random() * 0.014; d.life = 0; d.down = false; s.seg = 0.018; s.b = 1; flicker(s.i === 2 ? 1 : 0, 0.4); }
+    const thin = 1 - 0.55 * clamp((s.seg - 0.03) / 0.09, 0, 1); for (let i = 0; i < NT; i++){ const f = i / (NT - 1), o = (s.i * NT + i) * 4; Q.uSt[o] = p[i * 3]; Q.uSt[o + 1] = p[i * 3 + 1]; Q.uSt[o + 2] = p[i * 3 + 2]; Q.uSt[o + 3] = (mix(0.021, 0.0085, f) * thin + (i === NT - 1 ? 0.024 + 0.008 * s.b : 0)) * clamp(K.goo * 2, 0, 1); }
+  }
+  let b = 0; for (const s of N.ropes) b = Math.max(b, s.b); Q.uTv[3] = b;
+}
+function stepMotes(dt){
+  const A = kit.moteA, cap = xr.level > 1 ? MOTES : xr.level ? 90 : 50; let n = 0; const add3 = (p, s, c, a, ch) => { const o = n++ * 9; A[o] = p[0]; A[o + 1] = p[1]; A[o + 2] = p[2]; A[o + 3] = s; A[o + 4] = c[0]; A[o + 5] = c[1]; A[o + 6] = c[2]; A[o + 7] = a; A[o + 8] = ch; }, drag = Math.exp(-1.8 * dt), C3 = N.cols[2];
+  for (const d of N.wet){ if (d.life > 2.4) continue; if (!d.down){ d.v[1] -= 9 * dt; for (let k = 0; k < 3; k++) d.p[k] += d.v[k] * dt; add3(d.p, d.r, C3, 1, 64); if (N.garden && d.p[1] < GROUND + 0.03 && Math.hypot(d.p[0], d.p[2]) < 1.6){ d.down = true; d.life = 0; d.p[1] = GROUND + 0.055; } else if (d.p[1] < GROUND - 5) d.life = 9; } else { d.life += dt; const f = 1 - d.life / 2.4; if (f > 0) add3(d.p, d.r * (5 + d.life * 4), C3, 0.6 * f, 66); } }
+  let live = 0; for (const d of N.dust){ if (d.life >= d.max) continue; d.life += dt; for (let k = 0; k < 3; k++){ d.v[k] *= drag; d.p[k] += d.v[k] * dt; } d.v[1] -= 0.35 * dt; const f = d.life / d.max; if (f < 1 && live++ < cap) add3(d.p, d.s, d.col, Math.min(1, f * 12) * (1 - f), d.ch); }
+  if (lamp.k > 0.02) add3(lamp.w, Math.min(0.62, 0.16 * N.m), N.cols[2], lamp.k * (0.94 + 0.06 * Math.sin(T * 5) * Math.sin(T * 7)), 65);
+  kit.moteN = n; if (n){ gl.bindBuffer(gl.ARRAY_BUFFER, kit.motes.buf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, A, 0, n * 9); }
+}
+const inRoom = (S) => S.room || (S.room = S === SPECIES.Crystalwing ? { ...S, A: '#8A34FF', B: '#E890FF', bg1: '#1f0f5e' } : S);       // paler colours turn to milk when they fill a room
+const LIN = {}, linOf = (h) => LIN[h] || (LIN[h] = [1, 3, 5].map((i) => { const c = parseInt(h.substr(i, 2), 16) / 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); })), RGB = {}, rgbOf = (h) => RGB[h] || (RGB[h] = [1, 3, 5].map((i) => parseInt(h.substr(i, 2), 16) / 255));
+function tell(){      // everything the shaders want to know, once for both eyes
+  const S = inRoom(SPECIES[species]), P = N.P, M4 = Q.uM; for (let i = 0; i < 3; i++){ M4[i * 4] = RB[i * 3]; M4[i * 4 + 1] = RB[i * 3 + 1]; M4[i * 4 + 2] = RB[i * 3 + 2]; M4[i * 4 + 3] = P[i] + (i === 1 ? N.bob : 0); }
+  Q.uT[0] = T; Q.uWg[0] = N.bend; Q.uWg[1] = N.twist; Q.uWg[2] = K.wobble * N.calm; Q.uWg[3] = K.waveSpeed; for (let i = 0; i < NK; i++){ const p = pokes[(pokeI + 7 - i) % 8], age = T - p.t0, o = i * 4; Q.uPk[o] = p.u[0]; Q.uPk[o + 1] = p.u[1]; Q.uPk[o + 2] = p.side; Q.uPk[o + 3] = age; Q.uPa[i] = age >= 0 && age < 4 ? p.amp : 0; }
+  Q.uA.set(linOf(S.A)); Q.uB.set(linOf(S.B)); Q.uC.set(linOf(S.C)); Q.uD.set(linOf(S.bg0)); Q.uBg.set(linOf(S.bg1)); Q.uMo[0] = Math.min(1, excite); Q.uMo[1] = N.stroked; Q.uMo[2] = mix(Q.uMo[2], mood === 'SLEEPY' ? 1 : 0, 0.03); Q.uMo[3] = N.hold; Q.uLamp[0] = lamp.w[0]; Q.uLamp[1] = lamp.w[1]; Q.uLamp[2] = lamp.w[2]; Q.uLamp[3] = lamp.k * 1.6;
+  Q.uKn[0] = K.foil; Q.uKn[1] = K.glyph * (1 + N.hold * 0.6); Q.uKn[2] = K.fuzz; Q.uKn[3] = K.fractal; Q.uEy[0] = look[0]; Q.uEy[1] = look[1]; Q.uEy[2] = roll % TAU; Q.uEy[3] = fly % 64; Q.uE2[0] = ticketOn; Q.uE2[1] = K.spiral; Q.uE2[2] = hue % TAU; Q.uE2[3] = glow; Q.uGN[0] = glyphN; Q.uLo[0] = xr.level > 0 ? 0 : 1; Q.uGlow[0] = Math.min(1.4, glow); Q.uMid[0] = P[0]; Q.uMid[1] = P[1]; Q.uMid[2] = P[2];
+  // room -> world of the moth, for the sky and the far garden, which stay where they are when one carries the world about
+  const y = xr.world.yaw, c = Math.cos(y - N.yaw0) * N.m, n = Math.sin(y - N.yaw0) * N.m, R4 = Q.uRm; xr.world.toToy(N.h0, t1); R4[0] = c; R4[2] = n; R4[5] = N.m; R4[8] = -n; R4[10] = c; R4[12] = t1[0]; R4[13] = t1[1]; R4[14] = t1[2]; R4[15] = 1; Q.uRs[0] = N.m; Q.uSt3[0] = t1[0]; Q.uSt3[1] = t1[1]; Q.uSt3[2] = t1[2];
+  for (const p of kit.list){ gl.useProgram(p.p); for (const u of p.sends) if (u.m) u.f.call(gl, u.l, false, u.v); else u.f.call(gl, u.l, u.v); }
+}
+/** One step of it all. */
+function roomStep(now){
+  const dt = Math.min(Math.max((now - prev) / 1000, 0.001), 0.05); prev = now; N.dt = dt; N.clk += dt; N.calm = calmly() ? 0.45 : 1; T += N.calm < 1 ? dt * 0.4 : dt; N.m = 1 / xr.world.scale; put(N.E, xr.head.pos[0], xr.head.pos[1], xr.head.pos[2]);
+  if (N.clk < 0.75){ N.yaw0 = xr.world.yaw; xr.world.toRoom(N.E, N.h0); N.h0[1] = 0; }
+  if (N.late > 0 && --N.late === 0 && alphabet.size !== N.known) { buildAtlas(); N.late = -1; } else if (N.late === -1){ N.late = 0; letterSheets(); } else if (spare.run && !spare.o){ const r = spare.run.next(); if (r.done) spare.o = r.value; }           // heavy things one after the other, never two in a frame
+  const S = inRoom(SPECIES[species]); N.cols = N.cols && N.cols.of === species ? N.cols : Object.assign([rgbOf(S.A), rgbOf(S.B), rgbOf(S.C), [1, 1, 1]], { of: species });
+  N.extT = 0; stepPaws(dt); N.sucking = N.grabbed = null; for (let i = 0; i < tickets.length; i++){ const t = tickets[i]; if (t.state === 'slurp') N.sucking = t; else if (t.state === 'grab') N.grabbed = t; } lamp.k += ((lamp.on ? 1 : 0) - lamp.k) * Math.min(1, dt * 6); const busy = flyThere(dt); pose(dt, busy); unroll(dt); mind(dt); drip(dt); stepPapers(dt); stepMotes(dt); setMood();
+  if (T > nextSaccade){ nextSaccade = T + 0.8 + Math.random() * 2.4; lookT = Math.random() < 0.4 ? [0, 0] : [(Math.random() - 0.5) * 1.2, (Math.random() - 0.5) * 0.8]; if (Math.random() < 0.3) rollDir *= -1; } look[0] += (lookT[0] - look[0]) * Math.min(1, dt * 8); look[1] += (lookT[1] - look[1]) * Math.min(1, dt * 8);
+  if (mood.toLowerCase() !== N.title){ N.titleT += dt; if (N.titleT > 1.2){ N.title = mood.toLowerCase(); N.titleT = 0; } } else N.titleT = 0;       // the dock is painted anew for a mood that stays, not for one that passes
+  tell();
+}
+/** The whole night for one eye: what is solid first, so that the dark behind it is painted only where it shows. */
+function roomScene(v){
+  const g = kit, lv = xr.level, look3 = (p) => { gl.useProgram(p.p); if (p.u.uVP) gl.uniformMatrix4fv(p.u.uVP, false, v.vp); if (p.u.uEye) gl.uniform3fv(p.u.uEye, v.eye); }, tex = (t) => { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t); };
+  gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.colorMask(true, true, true, true); gl.clearColor(0, 0, 0, v.passthrough ? 0 : 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  const M5 = g.moth[lv > 1 ? 1 : 0]; look3(g.body); tex(g.inside); gl.bindVertexArray(M5.body.vao); gl.drawElements(gl.TRIANGLES, M5.body.n, gl.UNSIGNED_INT, 0); look3(g.wing); tex(g.strip); gl.bindVertexArray(M5.wing.vao); gl.drawElements(gl.TRIANGLES, M5.wing.n, gl.UNSIGNED_INT, 0);
+  if (N.garden){ look3(g.garden); gl.bindVertexArray(g.ground.vao); gl.drawElements(gl.TRIANGLES, lv > 0 ? g.ground.n : g.soil, gl.UNSIGNED_INT, 0); }
+  if (!v.passthrough){ gl.depthMask(false); look3(g.sky); gl.uniform4f(g.sky.u.uTan, v.tan[0], v.tan[1], v.tan[2], v.tan[3]); gl.uniform3fv(g.sky.u.uCR, v.R); gl.uniform3fv(g.sky.u.uCU, v.U); gl.uniform3fv(g.sky.u.uCF, v.F); gl.bindVertexArray(g.bare); gl.drawArrays(gl.TRIANGLES, 0, 3); }
+  gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+  if (!v.passthrough){ look3(g.sheet); tex(g.rose); gl.bindVertexArray(g.sheets.vao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, g.sheetN); }
+  if (tickets.length){ look3(g.card); gl.depthMask(true); gl.bindVertexArray(g.page.vao); const u = g.card.u; for (const t of tickets){ if (!t.sheet) continue; tex(t.sheet.t); gl.uniform3fv(u.uP, t.p); gl.uniform3fv(u.uX, t.X); gl.uniform3fv(u.uY, t.Y); gl.uniform3fv(u.uZ, t.Z); gl.uniform1f(u.uBend, (0.05 + 0.02 * Math.sin(T * 1.1 + t.ph)) * t.s); gl.uniform2f(u.uHot, t.hot, 1); gl.drawElements(gl.TRIANGLES, g.page.n, gl.UNSIGNED_INT, 0); } }
+  if (g.moteN){ gl.depthMask(false); look3(g.mote); tex(g.letters); gl.bindVertexArray(g.motes.vao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, g.moteN); }
+  gl.depthMask(true); gl.disable(gl.BLEND); gl.bindVertexArray(null);
+}
+
+// ---------- in and out ----------
+const KNOBS = { foil: 'Foil', glyph: 'Letters', waveSpeed: 'Ripples', spiral: 'Eye spiral', flapRate: 'Flap', fuzz: 'Velvet', goo: 'Goo', fractal: 'Eyespots', wobble: 'Wobble' };
+const nudge = (way) => { const s = SLIDERS.find((x) => x[0] === N.knob), v = clamp(Math.round((K[s[0]] + way * (s[3] - s[2]) / 8) * 100) / 100, s[2], s[3]); K[s[0]] = v; sliderEls[s[0]].i.value = v; sliderEls[s[0]].o.textContent = v.toFixed(2); };
+const nextForm = () => { const all = Object.keys(SPECIES); species = all[(all.indexOf(species) + 1) % all.length]; applyPreset(species); renderSpecies(); poke([0, 0], 0, 1.2); N.cols = null; printer(); lastTouch = T; };
+const keys = () => (N.knob ? [...SLIDERS.map(([k]) => ({ id: 'k-' + k, label: KNOBS[k], on: N.knob === k, press: () => { N.knob = k; } })), { id: 'less', label: 'Less', press: () => nudge(-1) }, { id: 'more', label: 'More', press: () => nudge(1) }, { id: 'garden', label: 'Garden', on: N.garden, press: () => { N.garden = !N.garden; } }, { id: 'back', label: 'Back', press: () => { N.knob = null; } }]
+    : [{ id: 'wonder', label: 'Wonder', press: () => gift(1.1) }, { id: 'feed', label: 'Feed', press: give }, { id: 'poke', label: 'Poke', press: () => tap(false, [0.5 + Math.random() * 0.6, Math.random() * 0.8 - 0.4], Math.random() < 0.5 ? 1 : -1, 1.1) }, { id: 'lamp', label: 'Lamp', on: lamp.sticky, press: () => { lamp.sticky = !lamp.sticky; lamp.on = lamp.sticky; if (lamp.sticky){ const d = [N.E[0] - N.P[0], N.E[2] - N.P[2]], l = Math.hypot(d[0], d[1]) || 1; put(lamp.w, N.P[0] + d[1] / l * 1.1 + d[0] / l * 0.5, 0.75, N.P[2] - d[0] / l * 1.1 + d[1] / l * 0.5); } $('bLamp').setAttribute('aria-pressed', String(lamp.sticky)); } },
+      { id: 'form', label: 'Form: ' + species, press: nextForm }, { id: 'again', label: 'Read again', press: () => xr.say(N.last || 'No wonder yet. Press Wonder for one', 6) }, { id: 'still', label: 'Hold still', on: N.still, press: () => { N.still = !N.still; } }, { id: 'body', label: 'Body', press: () => { N.knob = 'foil'; } }, { id: 'sound', label: 'Sound', on: !N.soundOff, press: quiet }]);
+const quiet = () => { N.soundOff = !N.soundOff; if (N.soundOff) hush(); else wake(); };
+const xr = !window.GooXR ? { active: false } : GooXR.create({
+  gl, canvas: cv, tick: roomStep, draw: roomScene, ar: true, minScale: 0.3, maxScale: 7,
+  home: { center: [0, 0, 0], radius: 1.75, size: 0.62, height: 1.47, ahead: 0.92 },
+  title: () => (N.knob ? KNOBS[N.knob] + ' · ' + K[N.knob].toFixed(2) : 'Slurpy Moth · ' + N.title),
+  hint: () => { if (N.knob) return 'Pick what to change, then less or more'; for (const k of ['left', 'right']) if (N.paw[k] && N.paw[k].mode === 'ticket') return 'Hold it to its face, or let go and it flutters into the garden'; return xr.hands.some((h) => h.on && h.kind === 'hand') ? 'Pinch the air: a lamp it chases. Hold a pinch on the moth: a wonder. Keep a hand still: it lands. Two pinches move it all' : 'Trigger in the dark: a lamp it chases. Hold it on the moth: a wonder. Keep a hand still: it lands. Grip moves it all'; },
+  menu: () => keys().map((k) => (k.id === 'sound' ? k : { ...k, press: () => { wake(); k.press(); } })),
+  trigger: { down: pawDown, up: pawUp }, buttons: { a: () => { wake(); gift(1.1); }, x: quiet },
+  onStart: ({ session }) => {
+    tuneUp(); session.addEventListener('visibilitychange', () => { if (session.visibilityState !== 'visible') hush(); });       // a headset laid down or its own menu: no frames come any more, and a purr would go on for ever
+    if (ptr && ptr.tk) ptr.tk.state = 'flutter'; ptr = null; carried = false; collecting = null; body.hold = 0; dust.length = 0; const first = !kit; try { roomGear(); } catch (e) { kit = null; throw e; } if (first && ticketOn > 0 && N.swallowed) crisp(kit.inside, N.swallowed); else if (!N.swallowed) upload(kit.inside, mk(2, 2)); else crisp(kit.inside, N.swallowed); letterSheets(); printer(); printed();
+    Object.assign(N, { clk: 0, gave: -9, yaw: 0, pitch: 0.1, roll: 0, turnT: 0, still: false, knob: null, bob: 0, ext: 0, extT: 0, ate: 99, stroked: 0, petted: 0, perch: null, perchT: 0, late: 0, seenPoke: pokeI, hold: 0, cols: null, told: false, rest: null, sits: false }); put(N.P, 0, 0.5, -0.9); put(N.V, 0, 0, 0); N.paw.left = N.paw.right = N.felt.left = N.felt.right = null; for (let i = 0; i < 8; i++) Q.uAe[i] = i % 2 ? 0 : 9; for (const r of N.ropes) r.set = false; for (const d of N.dust) d.life = d.max = 1; for (const d of N.wet) d.life = 9;
+    lamp.on = lamp.sticky; lamp.k = 0; put(lamp.w, 1.2, 0.75, 0.6); tickets.forEach((t, i) => { t.state = 'rest'; t.restT = T; t.s = 1; t.p = [0, GROUND + 0.5, 0]; paperFor(t); t.seat = i; t.az = SEATS[i % SEATS.length]; put(t.p, Math.sin(t.az) * 1.08, GROUND + CARD_W * 0.62, Math.cos(t.az) * 1.08); }); lastTouch = T; prev = performance.now();
+    xr.say('Pull a trigger or pinch the air: a light, and it comes', 7);
+  },
+  onEnd: () => {       // back to the tank, and the wonders come along
+    hush(); if (actx) { if (N.soundOff) actx.suspend(); else if (actx.state === 'suspended') actx.resume(); }       // silenced in there stays silent out here, until the next touch
+    if (alphabet.size !== N.known) buildAtlas();
+    body.hold = 0; carried = false; collecting = null; tongue.ext = tongue.extT = 0; tongue.pts = []; lamp.on = false; lamp.k = 0; lamp.w = [-3, 4, 3]; for (const a of ant){ a.x = a.y = a.vx = a.vy = 0; a.ev = []; } if (N.swallowed) upload(ticketTex, N.swallowed); light = [-3, 4, 3];
+    resize(); camBasis(); const w = Math.min(W * 0.2, 120); tickets.forEach((t, i) => { if (t.sheet){ t.sheet.free = true; t.sheet = null; } delete t.X; delete t.Y; Object.assign(t, { sh: t.sh || tint(t.c, 'rgba(0,0,0,0.35)'), x: W * (i + 1) / (tickets.length + 1), y: H * 0.35, w, h: w * 1.5, s: 0.4, a: 0, vx: 0, vy: 0, va: 0, state: 'flutter', restT: 0 }); }); newest = tickets[tickets.length - 1] || null;
+    if (lamp.sticky) setLamp(W * 0.75, H * 0.3, true); for (const s of strands) s.init = false; lastTouch = T; prev = performance.now(); frameAvg = 16; setTimeout(() => { if (fx.previousElementSibling !== cv) tank.insertBefore(cv, fx); }, 0);       // an emulated headset borrows the canvas and lays it back on top of the painted one
+  }
+});
+
 resize(); camBasis(); renderSpecies(); buildAtlas();
 if (document.fonts && document.fonts.load) document.fonts.load('700 44px "JetBrains Mono"').then(() => { buildAtlas(); textCache.clear(); }).catch(() => {});
 setTimeout(() => poke([0, 0], 0, 1.0), 500);
-if (location.search.includes('test')) window.__moth = { poke: () => poke([0.8, 0.3], 1, 1.2), spit, feedNewest, setMode, setScale: (s) => { scale = s; resize(); }, lamp: (x, y, on) => setLamp(x, y, on), species: (n) => { species = n; applyPreset(n); renderSpecies(); }, hold: (v) => { body.hold = v; }, state: () => ({ mood, fed, spat, tickets: tickets.map((t) => t.state), M: { x: M.x, y: M.y }, tongue: tongue.ext }) };
+if (location.search.includes('test')) window.__moth = { xr, N, Q, lamp3: lamp, knobs: K, gear: () => kit, cards: () => tickets, hungry: (v) => { hunger = v; }, touchAt: (v) => { lastTouch = v; }, form: nextForm, poke: () => poke([0.8, 0.3], 1, 1.2), spit, feedNewest, setMode, setScale: (s) => { scale = s; resize(); }, lamp: (x, y, on) => setLamp(x, y, on), species: (n) => { species = n; applyPreset(n); renderSpecies(); }, hold: (v) => { body.hold = v; }, state: () => ({ mood, fed, spat, tickets: tickets.map((t) => t.state), M: { x: M.x, y: M.y }, tongue: tongue.ext }) };
 requestAnimationFrame(frame);
 })();
 </script>
