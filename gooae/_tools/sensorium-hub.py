@@ -8,9 +8,9 @@
       --new-code                                            another join code; everybody who came in with the old one is out
       --test                                                loopback http only, quiet, any /modules/*.html (for the test bench)
 
-Nothing goes to the internet, nothing is recorded. The shared world lives in memory until the hub is closed. The hub understands nothing about goo: it gives the messages one order, knows who is here,
+Nothing goes to the internet, nothing is recorded. The shared world lives in memory until the hub is closed; movies and moving pictures lie in a temporary folder as long as they hang somewhere, and go with the hub. The hub understands nothing about goo: it gives the messages one order, knows who is here,
 has the clock and says who the host is. The loopback side needs no code, for only this PC can reach it; the network side shows nothing but the join page without one."""
-import argparse, asyncio, contextlib, datetime, hashlib, hmac, html, ipaddress, json, logging, math, os, pathlib, re, secrets, socket, ssl, subprocess, sys, time, traceback, urllib.parse
+import argparse, asyncio, contextlib, datetime, hashlib, hmac, html, ipaddress, json, logging, math, os, pathlib, re, secrets, shutil, socket, ssl, subprocess, sys, tempfile, time, traceback, urllib.parse
 from collections import deque
 
 ROOT = pathlib.Path(os.path.realpath(__file__)).parents[2]
@@ -19,12 +19,15 @@ OTHERS = ('modules/parametric-tentacle.html',)                                  
 K, M = 1 << 10, 1 << 20
 MOST, BIG, WORLD, BEHIND, FLOOD, HEAPS, PACE = 12, 900 * K, 24 * M, 4 * M, 200, 32 * M, 300 * K
 # what is kept, and how large, how many for all, how many of one person's. Each kind has places of its own: nobody can sit on those of another
-KEPT = {'room': (256 * K, 1, 1), 'pins': (32 * K, 1, 1), 'mode': (K, 1, 1), 'vore': (2 * K, 1, 1), 'toys/box': (8 * K, 1, 1), 'win/': (4 * K, 40, 12), 'pic/': (BIG, 24, 12), 'ins/': (4 * K, 24, 8)}
+KEPT = {'room': (256 * K, 1, 1), 'pins': (32 * K, 1, 1), 'mode': (K, 1, 1), 'vore': (2 * K, 1, 1), 'toys/box': (8 * K, 1, 1), 'win/': (4 * K, 40, 12), 'pic/': (BIG, 24, 12), 'ins/': (4 * K, 30, 10), 'spray/': (24 * K, 12, 6)}
+# movies: how large one may be, how much and how many for all, how much and how many of one person's, how many on their way in at once from one person and from all, and what has to stay free on the disk
+CLIP = {'each': 400 * M, 'all': 1536 * M, 'files': 16, 'mine_all': 1024 * M, 'mine': 8, 'at_once': 2, 'coming': 6, 'free': 2048 * M}
+HUNK, DRIP = 256 * K, 512 * K                                                     # what goes to or from the disk in one go; what has to come in every SPAN['drip'] seconds
 # what one person may send: so much at once, and so much in every second after that. all: whatever comes in; more than that ends the line, the others are only refused
 PURSE = {'all': (20 * M, 2 * M), 'pic': (16 * M, M), 'ev': (512 * K, 64 * K), 'rest': (4 * M, M), 'claim': (6, 1)}
 HUES = tuple((round((-.17 + .38 * math.acos(1 - 2 * i / 11) / math.pi) % 1, 3), n) for i, n in enumerate(('cyan', 'sky', 'azure', 'blue', 'indigo', 'violet', 'purple', 'plum', 'orchid', 'magenta', 'pink', 'rose')))      # places on the piece's own ring of colours, from cyan over violet to rose, in steps that look alike there
 TYPES = {'.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.svg': 'image/svg+xml', '.md': 'text/plain; charset=utf-8'}
-SPAN = {'hold': 120, 'seat': 60, 'hello': 5, 'pause': 60, 'slow': 3, 'beat': 20, 'idle': 20, 'there': 1.5, 'other': 6, 'shut': 600}      # seconds; a test may shorten them, see main()
+SPAN = {'hold': 120, 'seat': 60, 'hello': 5, 'pause': 60, 'slow': 3, 'beat': 20, 'idle': 20, 'there': 1.5, 'other': 6, 'shut': 600, 'clip': 60, 'fresh': 10, 'drip': 30}      # seconds; a test may shorten them, see main()
 
 def leave(why): print(f'\n  {why}\n', flush=True); sys.exit(1)
 if sys.version_info < (3, 11): leave('This needs Python 3.11 or newer.')
@@ -43,7 +46,8 @@ def say(line, once=None):
 def never(_): raise ValueError('not a number')
 read = json.JSONDecoder(parse_constant=never).decode                               # NaN and Infinity are no JSON: one of them would break everybody's JSON.parse
 dump = json.JSONEncoder(allow_nan=False, separators=(',', ':')).encode
-KEY, WORD, SEAT = re.compile(r'room|pins|mode|vore|toys/box|(win|pic|ins)/[a-z0-9-]{1,40}|own/\d{1,2}', re.ASCII), re.compile(r'[a-zA-Z]{1,24}'), re.compile(r'[A-Za-z0-9_-]{8,64}')
+KEY, WORD, SEAT = re.compile(r'room|pins|mode|vore|toys/box|(win|pic|ins|spray)/[a-z0-9-]{1,40}|own/\d{1,2}', re.ASCII), re.compile(r'[a-zA-Z]{1,24}'), re.compile(r'[A-Za-z0-9_-]{8,64}')
+NAME, LOCAL = re.compile(r'[0-9a-f]{32}'), re.compile(r'(candidate:[A-Za-z0-9+/]{1,32} \d{1,5} (?:udp|tcp) \d{1,10} )[A-Za-z0-9-]{1,64}\.local(?= \d{1,5} typ host\b)', re.ASCII | re.IGNORECASE)
 class Refused(Exception): pass
 
 class Purse:
@@ -86,12 +90,12 @@ class Line:
         except (OSError, RuntimeError): self.cut()
 
 class Person:
-    def __init__(self, id, role, hue, seat): self.id, self.role, self.hue, self.seat, self.line, self.real, self.shy, self.kinds, self.heard, self.wish, self.purse = id, role, hue, seat, None, None, 0, set(), 0, None, {k: Purse(*v) for k, v in PURSE.items()}      # heard: when it last said anything; shy: when it last said it does not want to be the host
+    def __init__(self, id, role, hue, seat): self.id, self.role, self.hue, self.seat, self.line, self.real, self.shy, self.kinds, self.heard, self.wish, self.purse = id, role, hue, seat, None, None, 0, set(), 0, None, {k: Purse(*v) for k, v in PURSE.items()}; self.pass_, self.addr = secrets.token_hex(16), None      # pass_: shows that an upload is theirs; addr: where the others reach them; heard: when it last said anything; shy: when it last said it does not want to be the host
     @property
     def name(self): return next(n for h, n in HUES if h == self.hue) + (' wall' if self.role == 'wall' else ' visitor')
 
 class World:
-    def __init__(self): self.t0, self.people, self.seats, self.world, self.size, self.rev, self.ids = time.perf_counter(), {}, {}, {}, 0, 0, 0; self.host, self.real, self.wait, self.room_real, self.stopped = None, False, None, False, None      # stopped: when somebody last pressed Stop
+    def __init__(self): self.t0, self.people, self.seats, self.world, self.size, self.rev, self.ids = time.perf_counter(), {}, {}, {}, 0, 0, 0; self.host, self.real, self.wait, self.room_real, self.stopped = None, False, None, False, None; self.clips, self.lan = Clips(self), None      # stopped: when somebody last pressed Stop; lan: this PC in the network
     def now(self): return round(time.perf_counter() - self.t0, 5)
     def all(self, text, but=None, **how):
         for p in list(self.people.values()):
@@ -165,19 +169,21 @@ class World:
             self.seats[p.seat] = (p.id, p.hue, time.perf_counter() + SPAN['seat'])
             while len(self.seats) > 64: self.seats.pop(next(iter(self.seats)))
         for k in [k for k, v in self.world.items() if k.startswith('own/') and v[0] == str(p.id)]: self.put(k, None, 0)
-        named = ' '.join(v[0] for k, v in self.world.items() if k.startswith('win/'))
+        named = ' '.join(v[0] for k, v in self.world.items() if k.startswith(('win/', 'spray/')))
         for k in [k for k, v in self.world.items() if k.startswith('pic/') and v[2] == p.id and f'"{k[4:]}"' not in named]: self.put(k, None, 0)      # pictures that hang nowhere go with whoever brought them
         if self.host is p: self.vacate()
         say(f'A {p.name} went ({len(self.people)} here).')
     def welcome(self, p):
         kept = ','.join(f'"{k}":{{"val":{t},"rev":{r},"by":{b}}}' for k, (t, r, b) in self.world.items())
-        head = dump({'k': 'welcome', 'v': 1, 'id': p.id, 'hue': p.hue, 'seat': p.seat.split(' ', 1)[1] if p.seat else '', 'now': self.now(), 'stop': self.stopped, 'host': {'id': self.host.id if self.host else None, 'real': self.real}, 'peers': [{'id': o.id, 'role': o.role, 'hue': o.hue} for o in self.people.values() if o is not p]})
+        head = dump({'k': 'welcome', 'v': 1, 'id': p.id, 'hue': p.hue, 'seat': p.seat.split(' ', 1)[1] if p.seat else '', 'now': self.now(), 'stop': self.stopped, 'host': {'id': self.host.id if self.host else None, 'real': self.real}, 'peers': [{'id': o.id, 'role': o.role, 'hue': o.hue} for o in self.people.values() if o is not p],
+                     **({'clip': {'pass': p.pass_ if p.role == 'body' else None, 'most': CLIP['each'], 'mine': CLIP['mine']}} if self.clips.folder else {})})
         return f'{head[:-1]},"world":{{{kept}}}}}'
     def tick(self):
         t = time.perf_counter()
         for k in [k for k, s in self.seats.items() if s[2] < t]: del self.seats[k]
         if self.wait is not None and t > self.wait: self.elect()
         for p in list(self.people.values()): self.wished(p); p.line.check()
+        self.clips.tick()
 
     def hear(self, p, m):
         k, wall = m.get('k'), p.role == 'wall'
@@ -195,10 +201,13 @@ class World:
             e, to = m.get('e'), m.get('to')
             if not isinstance(e, str) or not WORD.fullmatch(e): raise Refused('bad')
             if e == 'stop': return self.stop(p)
-            if wall and e not in ('ring', 'knock'): raise Refused('wall')
+            if wall and e not in ('ring', 'knock', 'cast'): raise Refused('wall')
             m['f'], m['at'] = p.id, self.now(); text = dump(m)
             if len(text) > 16 * K: raise Refused('big')
             if not p.purse['ev'].pay(len(text)): raise Refused('rate')
+            if e == 'cast':                                                        # two devices finding each other for a shared tab. Browsers write a made-up name in place of their address, which hardly any other device can look up: here goes the address they came from
+                if type(to) is not int: raise Refused('bad')
+                if p.addr and m.get('raw') is not True: text = LOCAL.sub(lambda c: c[1] + p.addr, text)
             if to is None: return self.all(text, p)
             one = self.host if to == 'host' else self.people.get(to) if type(to) is int else None
             if one: return one.line.push(text)
@@ -221,7 +230,7 @@ class World:
                 v = m['val']; n = [v.get(x) for x in ('bpm', 't0')] if isinstance(v, dict) else [None]
                 if any(type(x) not in (int, float) or abs(x) > 1e6 for x in n): raise Refused('bad')
             if m['val'] is None: return self.put(key, None, p.id)
-            kind = key if key in KEPT else key[:4]; text = dump(m['val'])
+            kind = key if key in KEPT else key.split('/')[0] + '/'; text = dump(m['val'])
             if len(text) > KEPT[kind][0] or key == 'room' and isinstance(m['val'], list) and len(m['val']) > 80: raise Refused('big')
             if not p.purse['pic' if kind == 'pic/' else 'rest'].pay(len(text)): raise Refused('rate')
             if key not in self.world and KEPT[kind][1] > 1: self.place(kind, p)
@@ -232,6 +241,12 @@ class World:
     def stop(self, p):
         self.stopped = self.now(); p.line.push(f'{{"k":"stopped","at":{self.stopped}}}', front=True)               # so that whoever pressed it knows it went out
         self.all(f'{{"k":"ev","e":"stop","f":{p.id},"at":{self.stopped}}}', p, front=True)      # always, to everybody, before anything that waits, whatever else the message said
+
+def address(who, lan):
+    """Where the others reach somebody who came in from there. This PC itself comes in by its inner line, which leads nowhere from outside."""
+    try: a = ipaddress.ip_address((who or '').partition('%')[0])
+    except ValueError: return None
+    a = getattr(a, 'ipv4_mapped', None) or a; return lan if a.is_loopback else str(a)
 
 async def there(p):
     """Is somebody still sitting there? Every page answers this at once; a line that died without a word does not."""
@@ -260,6 +275,7 @@ async def talk(world, req):
         if why:
             if not ws.closed: await ws.send_str(dump({'k': 'no', 'why': why})); await ws.close(code=WSCloseCode.TRY_AGAIN_LATER if why == 'full' else WSCloseCode.POLICY_VIOLATION, message=why.encode())
             return ws
+        p.addr = address(req.remote, world.lan)
         if old: old.dead = True; old.q.clear(); old.heavy.clear(); old.wake.set(); keep(part(old))
         first = not old and world.host is None and world.wait is None and p.role == 'body'
         if first: world.host, world.real = p, False                                # so that its welcome says so already
@@ -296,6 +312,183 @@ async def part(line):                                                           
     if line.transport: line.transport.abort()
 tasks = set()
 def keep(co): t = asyncio.ensure_future(co); tasks.add(t); t.add_done_callback(tasks.discard)
+
+# ═══════════════════════════════════════════════════════════════ 🎬 movies ═══
+class No(Exception):
+    """An upload that is not taken: the status, and one word for the page."""
+def movie(b, size):
+    """What the first bytes say it is, or None. The name and the type that came with it count for nothing."""
+    if b[:6] in (b'GIF87a', b'GIF89a'): return 'image/gif'
+    if b[:4] == b'RIFF' and b[8:12] == b'WEBP': return 'image/webp'
+    if b[:8] == b'\x89PNG\r\n\x1a\n': return 'image/png'
+    if b[:4] == b'\x1a\x45\xdf\xa3': return 'video/webm' if re.search(rb'\x42\x82.{1,8}webm', b[:100], re.DOTALL) else None
+    n, box = int.from_bytes(b[:4], 'big'), b[4:8]
+    if box == b'ftyp' and 12 <= n <= size:
+        kinds = {b[i:i + 4] for i in range(8, min(n, len(b) - 3), 4)}
+        return 'image/avif' if kinds & {b'avif', b'avis'} else None if kinds & {b'heic', b'heix', b'hevc', b'heim', b'heis', b'mif1', b'msf1'} else 'video/mp4'
+    return 'video/mp4' if box in (b'moov', b'mdat', b'wide', b'free', b'skip') and (n in (0, 1) or 8 <= n <= size) else None      # QuickTime from before there was a name for it. The browsers want to hear mp4 for .mov too
+def lock(path):
+    """Holds a file as long as this program lives, however it ends. None: another hub holds it."""
+    fd = os.open(path, os.O_RDWR | os.O_CREAT, 0o600)
+    try:
+        if os.name == 'nt': import msvcrt; msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+        else: import fcntl; fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        return fd
+    except OSError: os.close(fd); return None
+async def aside(do, *a):
+    """The disk may take its time, but never the time of the others. Whoever is called off meanwhile still waits until the disk has let go."""
+    t = asyncio.ensure_future(asyncio.to_thread(do, *a))
+    try: return await asyncio.shield(t)
+    except asyncio.CancelledError: await asyncio.wait({t}); raise
+class Clip:
+    def __init__(self, by, size, path): self.by, self.size, self.path, self.got, self.name, self.kind, self.t, self.lines = by, size, path, 0, '', '', time.perf_counter(), set()      # t: when something in the room last named it; lines: who is being sent some of it right now
+
+class Clips:
+    """Movies and moving pictures are too large for messages and for memory: they lie in a folder of their own among the temporary files, under their fingerprint, as long as a window or a spray names them, and never longer than the hub runs."""
+    def __init__(self, world): self.world, self.have, self.coming, self.old, self.folder, self.held, self.rev, self.said = world, {}, [], [], None, None, -1, set()      # old: taken out, but the disk has not let go of it yet
+    def open(self):
+        """Each hub has its own folder, and first sweeps up what hubs left behind that were shut down hard: a lock that dies with its hub tells the living from the dead."""
+        base = pathlib.Path(os.path.realpath(tempfile.gettempdir())) / ('sensorium-hub-clips' + (f'-{os.getuid()}' if hasattr(os, 'getuid') else ''))
+        base.mkdir(mode=0o700, exist_ok=True)
+        if ROOT in base.parents or os.path.realpath(base) != str(base) or hasattr(os, 'getuid') and base.stat().st_uid != os.getuid(): raise OSError('not a place for them')
+        for f in base.glob('*.lock'):
+            with contextlib.suppress(OSError):
+                fd = lock(f)
+                if fd is None: continue
+                shutil.rmtree(f.with_suffix(''), ignore_errors=True); os.close(fd)
+                if not f.with_suffix('').exists(): f.unlink()                       # else the next hub tries again
+        while self.held is None: f = base / f'{secrets.token_hex(8)}.lock'; self.held = lock(f)
+        self.folder = f.with_suffix(''); self.folder.mkdir(mode=0o700)
+    def close(self):
+        if self.held is None: return
+        shutil.rmtree(self.folder, ignore_errors=True); os.close(self.held); self.held = None
+        if not self.folder.exists():
+            with contextlib.suppress(OSError): self.folder.with_suffix('.lock').unlink()
+
+    def named(self):
+        if self.rev != self.world.rev: self.rev = self.world.rev; self.said = {n for k, v in self.world.world.items() if k.startswith(('win/', 'spray/')) for n in re.findall(r'"([0-9a-f]{32})"', v[0])}
+        return self.said
+    def drop(self, c):
+        self.have.pop(c.name, None); self.old.append(c)
+        for line in list(c.lines): line.abort()                                    # whoever still reads would hold the file, and its place, for as long as they like
+        self.tidy()
+    def tidy(self):
+        for c in list(self.old):
+            try: os.unlink(c.path)
+            except FileNotFoundError: pass
+            except OSError: continue                                               # somebody has it open: a reader who is just leaving, a virus scanner
+            self.old.remove(c)
+    def tick(self):
+        if self.old: self.tidy()
+        if not self.have: return
+        t, names = time.perf_counter(), self.named()
+        for c in list(self.have.values()):
+            if c.name in names: c.t = t
+            elif t - c.t > SPAN['clip']: self.drop(c)
+
+    def place(self, p, size):
+        """A place for one more. What nobody shows any more gives way before anybody is turned away, then what hangs there from people who are gone. Nobody can take all places."""
+        t, w, names = time.perf_counter(), self.world, self.named(); mine = lambda x: x.by == p.id; back = {s[0] for s in w.seats.values()}
+        def full(files, most, who=lambda x: True): l = [x for x in (*self.have.values(), *self.coming) if who(x)]; return len(l) >= CLIP[files] or sum(x.size for x in l) + size > CLIP[most]
+        if sum(map(mine, self.coming)) >= CLIP['at_once'] or len(self.coming) >= CLIP['coming']: raise No(429, 'busy')
+        idle = sorted((c for c in self.have.values() if c.name not in names and t - c.t > (min(2, SPAN['fresh']) if mine(c) else SPAN['fresh'])), key=lambda c: c.t); left = [c for c in self.have.values() if c.name in names and c.by not in w.people and c.by not in back]
+        for c in filter(mine, list(idle)):
+            if full('mine', 'mine_all', mine): idle.remove(c); self.drop(c)
+        if full('mine', 'mine_all', mine): raise No(507, 'many')
+        for c in idle + left:
+            if not full('files', 'all'): break
+            for k in [k for k, v in w.world.items() if k.startswith(('win/', 'spray/')) and f'"{c.name}"' in v[0]]: w.put(k, None, 0)
+            self.drop(c)
+        if full('files', 'all'): raise No(507, 'full')
+        if shutil.disk_usage(self.folder).free - sum(x.size - x.got for x in self.coming) - size < CLIP['free']:
+            say(f"This PC has less than {CLIP['free'] // M / 1024:.0f} GB of free disk, so movies and GIFs of one device are still pictures for the others. Free some space, and it goes by itself.", 'disk'); raise No(507, 'disk')
+        c = Clip(p.id, size, self.folder / secrets.token_hex(12)); self.coming.append(c); return c
+
+    async def take(self, req):
+        """One file on its way in, straight to the disk, in pieces that nobody else has to wait for."""
+        pass_ = req.headers.get('X-Pass', '').encode('utf-8', 'replace'); p = next((p for p in self.world.people.values() if p.role == 'body' and hmac.compare_digest(p.pass_.encode(), pass_)), None); want, size = req.headers.get('X-Name', ''), req.content_length
+        if not p: raise No(403, 'pass')
+        if req.headers.get('Content-Encoding', 'identity').lower() != 'identity': raise No(415, 'kind')      # it would be unpacked on the way in, to who knows what size
+        if want and not NAME.fullmatch(want): raise No(400, 'name')
+        if size is None: raise No(411, 'length')
+        if size > CLIP['each']: raise No(413, 'big')
+        if size < 24: raise No(415, 'kind')
+        c, f, sha, loop = self.place(p, size), None, hashlib.sha256(), asyncio.get_running_loop()
+        def write(data):
+            if shutil.disk_usage(self.folder).free < CLIP['free']: raise No(507, 'disk')     # others fill the disk too
+            f.write(data); sha.update(data)
+        try:
+            async with asyncio.timeout(SPAN['drip']) as end:                       # so much has to come in every while: a line that is dead or only drips would hold a place for hours
+                bits, n, mark = [], 0, DRIP
+                while c.got < size:
+                    try: bit = await req.content.readany()
+                    except Exception: bit = b''                                    # the line broke: aiohttp has several names for that
+                    if not bit: raise ConnectionResetError('cut off')
+                    bits.append(bit); n += len(bit); c.got += len(bit)
+                    if c.got >= mark: mark = c.got + DRIP; end.reschedule(loop.time() + SPAN['drip'])
+                    if n < (HUNK if f else 512) and c.got < size: continue
+                    data = b''.join(bits); bits, n = [], 0
+                    if not f:
+                        c.kind = movie(data, size)
+                        if not c.kind: raise No(415, 'kind')
+                        f = await aside(open, c.path, 'xb')
+                    await aside(write, data)
+                await aside(f.close)
+            c.name = sha.hexdigest()[:32]
+            if want and want != c.name: raise No(422, 'name')
+            had = self.have.get(c.name)
+            if had: had.t = time.perf_counter(); return had, False                 # somebody brought the same one already
+            c.t = time.perf_counter(); self.have[c.name] = c; return c, True
+        except TimeoutError: raise No(408, 'slow') from None
+        except ConnectionError: raise
+        except OSError: raise No(507, 'disk') from None
+        finally:
+            self.coming.remove(c)
+            if self.have.get(c.name) is not c:
+                self.old.append(c)
+                with contextlib.suppress(OSError): f and f.close()                 # on a full disk even that may fail
+                self.tidy()
+
+    async def give(self, req, c):
+        """A file, or the piece of it that was asked for: a movie is jumped about in, and some browsers play nothing without that."""
+        a, b, tag, asked = 0, c.size, f'"{c.name}"', req.headers.getall('Range', ()); m = re.fullmatch(r'bytes=(\d{0,15})-(\d{0,15})', asked[0].strip(), re.ASCII) if len(asked) == 1 and req.headers.get('If-Range', tag) == tag else None
+        more = {'Content-Type': c.kind, 'Accept-Ranges': 'bytes', 'ETag': tag, 'Cross-Origin-Resource-Policy': 'same-origin', 'Content-Security-Policy': "default-src 'none'; sandbox"}
+        if m and any(m.groups()) and not (m[1] and m[2] and int(m[2]) < int(m[1])):      # several pieces at once, or nonsense: whoever asks for that gets the whole, as the rules allow
+            a, b = (int(m[1]), min(int(m[2]) + 1, c.size) if m[2] else c.size) if m[1] else (max(0, c.size - int(m[2])), c.size)
+            if a >= c.size: return plain(req, 416, 'Not that far.', {**more, 'Content-Type': 'text/plain; charset=utf-8', 'Content-Range': f'bytes */{c.size}'})
+            more['Content-Range'] = f'bytes {a}-{b - 1}/{c.size}'
+        out = web.StreamResponse(status=206 if 'Content-Range' in more else 200, headers=headers(req, more)); out.content_length = b - a
+        if req.method == 'HEAD': c.t = time.perf_counter(); await out.prepare(req); return out        # whoever asks whether it is here is about to hang it
+        line, f = req.transport, None
+        if line is None: raise ConnectionResetError('gone')
+        c.lines.add(line)
+        try:
+            try: f = await aside(open, c.path, 'rb')
+            except FileNotFoundError: return plain(req, 404, 'Nothing here.')
+            await out.prepare(req); f.seek(a)
+            while a < b:
+                data = await aside(f.read, min(HUNK, b - a))
+                if not data or c.name not in self.have: line.abort(); break
+                await out.write(data); a += len(data)
+            await out.write_eof(); return out
+        except OSError as e: line.abort(); raise ConnectionResetError('broke off') from e      # there is no way back to a proper answer once some of it is out
+        finally:
+            c.lines.discard(line)
+            if f: f.close()
+
+    async def answer(self, req, path, inside, home):
+        if not inside: return plain(req, 403, 'Join first.')
+        if req.method == 'POST' and path == '/clip':
+            try:
+                if not home: raise No(403, 'origin')
+                if not self.folder: raise No(503, 'off')
+                c, new = await self.take(req); status, what = 201 if new else 200, {'name': c.name, 'type': c.kind, 'size': c.size}
+            except No as e: status, what = e.args[0], {'why': e.args[1]}
+            out = web.Response(status=status, text=dump(what), headers=headers(req, {'Content-Type': 'application/json', **({'Retry-After': '2'} if status == 429 else {})}))
+            if status > 299: out.force_close()                                     # the rest of the file is still on this line
+            return out
+        if req.method not in ('GET', 'HEAD') or path == '/clip': return plain(req, 405, 'Not like that.', {'Allow': 'POST' if path == '/clip' else 'GET, HEAD'})
+        c = self.have.get(path[6:]); return await self.give(req, c) if c else plain(req, 404, 'Nothing here.')
 
 # ═══════════════════════════════════════════════════════════════ 🕯️ the door ═══
 class Door:
@@ -361,6 +554,7 @@ def make_side(world, hosts, scheme, door, test):
         host = req.headers.getall('Host', ())
         if len(host) != 1 or host[0].lower() not in hosts: return plain(req, 421, 'Not here.')
         path, _, query = req.raw_path.partition('?'); origin = req.headers.getall('Origin', ()); own = [f'{scheme}://{host[0].lower()}']; inside = door is None or door.knows(req)
+        if path == '/clip' or path.startswith('/clip/'): return await world.clips.answer(req, path, inside, list(origin) == own)
         if req.method == 'POST':
             if door is None or path not in ('/', '/wall'): return plain(req, 405, 'Only looking.', {'Allow': 'GET, HEAD'})
             if origin and origin != own: return plain(req, 403, 'Not from there.')
@@ -505,6 +699,9 @@ async def run(o):
         net = [net or listen(ip, o.https_port or 8449, '--https-port')]; o.https_port = o.https_port or 8449
         await open_side(net, [(h, o.https_port) for h in ('localhost', '127.0.0.1', ip)], 'https', Door(known['secret'], known['code']), certificate(folder, ip))
     elif o.new_code: remembered(state_folder(o.state), True)
+    home = ip if ip and ip != '127.0.0.1' else lan(); world.lan = home if home and at_home(home) and not home.startswith('127.') else None
+    try: world.clips.open()
+    except OSError: world.clips.close(); world.clips.folder = None; say('There is no place for movies among the temporary files, so nobody can share one.')
     await open_side(here, [(h, o.http_port) for h in ('localhost', '127.0.0.1')], 'http', None)
     if not quiet:
         print(f'\n  The room is open.\n\n  On this PC:           http://localhost:{o.http_port}/\n  As a projected wall:  http://localhost:{o.http_port}/wall')
@@ -519,6 +716,7 @@ async def run(o):
         for s, _, _ in shut: s.close()
         await asyncio.gather(*(asyncio.wait_for(p.line.ws.close(code=WSCloseCode.GOING_AWAY, message=b'closed'), 2) for p in list(world.people.values())), return_exceptions=True)
         for side in {x[2] for x in shut}: await side.shutdown(1)
+        world.clips.close()
 
 def main():
     global quiet

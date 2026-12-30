@@ -151,7 +151,7 @@ export function makeVoice(kit, given = null) {
   }
 
   function graph() {
-    const v = V = {}, spb = 60 / beat.bpm;
+    const v = V = {}, spb = 60 / beat.bpm; at.duck = at.hp = -1; at.lift = at.verb = 1; at.sag = 0; at.lim = 32;      // a new graph stands at its first values: what was remembered of the last one is not true of it
     v.ear = N_(X.createAnalyser()); v.ear.fftSize = 2048; v.wave = new Float32Array(2048);
     v.duck = gain(1, X.destination, v.ear);
     const top = CAP / Math.tanh(1.6), cap = shape(4097, (x) => top * Math.tanh(1.6 * x), v.duck);                // the ceiling: a shaper clamps what it is given, so .7 is all that can leave here
@@ -385,7 +385,10 @@ export function makeVoice(kit, given = null) {
   let vol = 0.6, dirty = false; function later() { dirty = true; at.save = clock() + 1; }
   function setVolume(v) { if (!fin(v)) return; vol = clamp(v); if (X) to_(V.vol.gain, vol * vol, 0.027); later(); }
   function save() { dirty = false; keep('volume', vol); keep('bpm', B.want); keep('key', key.i); const o = {}; FXN.forEach((n, i) => { o[n] = Math.round(F[i] * 1000) / 1000; }); keep('fx', o); }
-  function load() { vol = num(kept('volume'), 0, 1, 0.6); B.want = B.rate = num(kept('bpm'), 60, 160, 84); const k = num(kept('key'), 0, 3, 0) | 0; key.i = k; key.semis = SCALES[k]; key.n = key.semis.length; const f = kept('fx'); FXN.forEach((n, i) => { F[i] = num(f && f[n], 0, 1, FX0[i]); }); }
+  /** Until edition 3 a pair of sinking arms took twelve points off the volume, each time, for good. What is kept from then under the usual value says nothing about what anybody wanted: once, it is put back */
+  let healed = false;      // only the arms made steps of twelve points down from sixty. Any other number was chosen, and stays
+  function mended() { const v = kept('volume'); if (kept('volumeOk')) return v; keep('volumeOk', 1); if (typeof v === 'number' && v < 0.599) { const n = (0.6 - v) / 0.12; if (Math.abs(n - Math.round(n)) < 1e-6) { keep('volume', 0.6); healed = true; return 0.6; } } return v; }
+  function load() { vol = num(given ? kept('volume') : mended(), 0, 1, 0.6); B.want = B.rate = num(kept('bpm'), 60, 160, 84); const k = num(kept('key'), 0, 3, 0) | 0; key.i = k; key.semis = SCALES[k]; key.n = key.semis.length; const f = kept('fx'); FXN.forEach((n, i) => { F[i] = num(f && f[n], 0, 1, FX0[i]); }); }
   load(); B.s = clock();
 
   // ── on, off, silence ──
@@ -399,7 +402,7 @@ export function makeVoice(kit, given = null) {
   function unlock() { if (!X && !build()) return Promise.resolve(false); rouse(); if (!on) { if (asked === '1') return start(); doze(1500); } return readyP; }
   function start() {
     asked = '1'; keep('sound', '1'); try { if (!given && navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { /* iPhones: otherwise the mute switch silences it */ }
-    if (X && X.state === 'closed') { X = null; ready = false; } if (!X && !build()) return Promise.resolve(false); if (on && !hushed) { rouse(); return readyP; } on = true; hushed = false; at.sagWait = 25; if (at.sag) { at.sag = 0; eased(); } open(0.13); dress(); return readyP;
+    if (X && X.state === 'closed') { X = null; ready = false; } if (!X && !build()) return Promise.resolve(false); if (on && !hushed) { rouse(); return readyP; } on = true; hushed = false; at.sagWait = 25; if (at.sag) { at.sag = 0; eased(); } open(0.13); dress(); if (healed) { healed = false; setTimeout(() => say('The volume is back to its usual 60 %. Sinking arms had lowered it', 7), 2500); } return readyP;
   }
   /** true when something was sounding: then the page may say so. */
   function silence() {
@@ -413,7 +416,7 @@ export function makeVoice(kit, given = null) {
   function toggle() { if (on && !hushed) { stop(); say('Sound is off'); return false; } if (on) { at.shut = -99; wake(); } else start(); say('Sound is on'); return true; }
   /** A finger on an instrument: it may ask for sound, a toy may not. true = play, the note will be heard. */
   function press() { if (on) return wake(); if (asked === '0') { if (!told) { told = true; say('Sound is off. Turn it on in the menu'); } return false; } start(); quickly(); return on; }
-  function forget() { stop(); asked = null; told = false; dirty = false; for (const k of ['sound', 'toysound', 'volume', 'bpm', 'key', 'fx']) keep(k, null); things = true; load(); if (X) { setVolume(vol); dirty = false; } dress(); }
+  function forget() { stop(); asked = null; told = false; dirty = false; for (const k of ['sound', 'toysound', 'volume', 'volumeOk', 'bpm', 'key', 'fx']) keep(k, null); things = true; load(); if (X) { setVolume(vol); dirty = false; } dress(); }
 
   // ── one frame ──
   function listen(dt) {
@@ -430,8 +433,8 @@ export function makeVoice(kit, given = null) {
   }
   function step(dt, t, play) {
     const began = performance.now(); dt = clamp(dt || 0, 0, 0.1); step_(dt); if (dirty && clock() > at.save) save(); if (!X) { cost += (performance.now() - began - cost) * 0.05; return; }
-    const now = clock(), sub = kit.sub, pulse = !!(sub && sub.running), want = sub && sub.calibrating ? 0 : pulse ? DUCK : 1, hp = pulse ? 110 : 70;
-    if (want !== at.duck) { at.duck = want; to_(V.duck.gain, want, 0.3); } if (hp !== at.hp) { at.hp = hp; to_(V.hp.frequency, hp, 0.25); }      // the pulse owns the ground floor: with it in the room everybody else moves up a little
+    const now = clock(), sub = kit.sub, pulse = !!(sub && sub.running && sub.level !== 0), want = sub && sub.calibrating ? 0 : pulse ? DUCK : 1, hp = pulse ? 110 : 70;
+    if (want !== at.duck) { at.duck = want; to_(V.duck.gain, want, 0.3); } if (hp !== at.hp) { at.hp = hp; to_(V.hp.frequency, hp, 0.25); }      // the pulse owns the ground floor: with it in the room everybody else moves up a little. A pulse that rests at step 0 makes no sound and gets no room
     const lift = (pulse ? 1.7 : 1) * (now - B.asked < 1 ? 1.35 : 1); if (lift !== at.lift) { at.lift = lift; to_(V.world.gain, lift, 0.4); }      // what one has in the hand is heard over the pulse and over a loop as well: before the ceiling, so it never gets louder than that
     if (live()) {
       listen(dt); if (at.wet && X.currentTime >= at.wet) { at.wet = 0; sent[2] = sent[4] = -9; } if (now - at.fxT > 0.033) { at.fxT = now; fxPut(); } if (!given) tired(now);
@@ -471,6 +474,6 @@ export function makeVoice(kit, given = null) {
 
   return {
     FX, DRY, THINGS, CAST, get on() { return on; }, get hushed() { return hushed; }, get context() { return X; }, get era() { return era; }, get level() { return on && !hushed ? at.level : 0; }, get asked() { return asked; }, get things() { return things; }, get volume() { return vol; },
-    unlock, start, stop, toggle, silence, wake, press, forget, softer() { setVolume(Math.max(0, vol - 0.12)); }, setVolume, setThings, pluck, hold, bend, free, bake, hit, drum, stream, key, beat, fx, news, flush, step, menu, warm, bench, get cost() { return cost; },
+    unlock, start, stop, toggle, silence, wake, press, forget, setVolume, setThings, pluck, hold, bend, free, bake, hit, drum, stream, key, beat, fx, news, flush, step, menu, warm, bench, get cost() { return cost; },
   };
 }

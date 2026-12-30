@@ -16,6 +16,8 @@ export function makeSnap(kit) {
     keys: ['Keys', '#e879f9', 'M3 5h18v14H3zM7.5 5v14M12 5v14M16.500 5v14', 'The letters play it'], lilies: ['Drums', '#ff4fd8', 'M12 12C7.500 9 9 3 12 3s4.500 6 0 9zM12 12c3-4.500 9-3 9 0s-6 4.500-9 0zM12 12c4.500 3 3 9 0 9s-4.500-6 0-9zM12 12c-3 4.500-9 3-9 0s6-4.500 9 0z', '1 to 4 play it'],
     nest: ['Nest', '#22d3ee', 'M12 3a9 9 0 1 0 .1 0M12 7a5 5 0 1 0 .1 0M12 10.500a1.500 1.500 0 1 0 .1 0', 'Enter or its middle: it takes your melody. 1 to 8 mute a step'], buttons: ['Buttons', '#fbbf24', 'M7 5a2.500 2.500 0 1 0 .1 0M17 5a2.500 2.500 0 1 0 .1 0M7 14a2.500 2.500 0 1 0 .1 0M17 14a2.500 2.500 0 1 0 .1 0', '1 to 8 start and stop it'],
     thorns: ['Thorns', '#8b5cf6', 'M6 20V9M6 9c-1.500-2-1-4 0-5 1 1 1.500 3 0 5zM12 20v-6M12 14c-1.500-2-1-4 0-5 1 1 1.500 3 0 5zM18 20V7M18 7c-1-1.500-.8-3 0-4 .8 1 1 2.500 0 4z', 'Arrows and 1 to 4 move it'],
+    'k-swirl': ['Swirl', '#12D4FF', 'M12 12c0-2.500 3.500-2.500 3.500.5 0 4-7 4-7-1 0-6 10.500-6 10.500 1.500 0 8-14 8-14-1C5 6 8 3.500 12 3.500M12 3.500l1.800-1.500M12 3.500l1.800 1.500', 'Drag round it, tap it. Arrows turn it, Space shuffles'], 'k-poly': ['Polyrhythm', '#FF12A8', 'M12 10.200a1.800 1.800 0 1 0 .1 0M12 6.500a5.500 5.500 0 1 0 .1 0M12 2.800a9.200 9.200 0 1 0 .1 0M12 2.800v3.700M20 16.600l-3.200-1.900M4 16.600l3.200-1.900', 'Drag round it, tap it. Arrows turn it, Space shuffles'],
+    'k-fractal': ['Fractal', '#FF7A52', 'M3 13c1.500-4 3-4 4 0s2.300 4 3.300 0 2-8 3.700-4 1.500 9 3.500 4 2-5 3.500-1M12 21c-5 0-9-3.500-9-8M12 3c5 0 9 3.500 9 8', 'Drag round it, tap it. Arrows turn it, Space shuffles'], 'k-deep': ['Deep', '#8A2BFF', 'M12 2.500l8.200 4.800v9.400L12 21.500l-8.200-4.800V7.300zM12 6.800l4.500 2.600v5.200L12 17.200l-4.500-2.600V9.400zM12 2.500v4.300M20.200 16.700l-3.700-2.100M3.800 16.700l3.700-2.100', 'Drag round it, hold it to dive. Arrows turn it, Space shuffles'],
     window: ['Window', '#FF7A52', 'M4.500 4.500c3-1.500 12-1.500 15 0 1.500 3 1.500 12 0 15-3 1.500-12 1.500-15 0-1.500-3-1.500-12 0-15zM8 16c1-4 2.500-4 4-2s3 2 4.500-3'], picture: ['Picture', '#B04BFF', 'M3.500 5.500h17v13h-17zM3.500 15.500l5-5 4 4 3-2.800 5 4.300M15.800 8a1.300 1.300 0 1 0 .1 0'],
     wall: ['Wall', '#12D4FF', 'M4 4h16v16H4zM4 9.300h16M4 14.600h16M9.500 4v5.300M15 9.300v5.300M9.500 14.600V20'], table: ['Table', '#FF7A52', 'M3 9.500l4-4h14l-4 4zM5 9.500V19M15.500 9.500V19M19 7.500V16'], floor: ['Floor', '#FF12A8', 'M3 19h18l-3.500-4.500h-11zM8 9.500l4-5 4 5M12 4.500v7'],
   };
@@ -75,7 +77,7 @@ export function makeSnap(kit) {
     const row = target.type === 'pane' && H > 460 && !(target.ref.hh > 0.5) ? 66 : 0;
     best.k = 0; cut(0, 8, 8, W - 8, H - 8, row, H); if (best.k <= 0) { best.x0 = best.y0 = 8; best.x1 = W - 8; best.y1 = H - 64; } area.x0 = best.x0; area.x1 = best.x1; area.y0 = best.y0; area.y1 = best.y1 - row;
   }
-  const BLOCKS = ['.gs-bar', 'snapbar', 'band', 'sheet', 'pics', '.dev'];
+  const BLOCKS = ['.gs-bar', 'snapbar', 'band', 'sheet', 'pics', '.dev', 'lid', 'tray'];
   // a little smaller in the middle of a wide place is better than a little larger, squeezed against an edge
   function cut(i, x0, y0, x1, y1, row, H) {
     if (x1 - x0 < 60 || y1 - y0 < 60) return; if (i >= nWalls) { const w = x1 - x0, h = y1 - y0 - row, k = Math.max(fit(w, h, false), rolls(w, h) ? fit(w, h, true) : 0) * (0.7 + 0.3 * (w * h) / (canvas.clientWidth * H || 1)); if (k > best.k * 1.001) { best.k = k; best.x0 = x0; best.y0 = y0; best.x1 = x1; best.y1 = y1; } return; }

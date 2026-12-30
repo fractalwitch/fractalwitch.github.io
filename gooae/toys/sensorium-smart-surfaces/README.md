@@ -7,6 +7,7 @@ is its doorway. Branched from The Flood (`gooae/toys/the-flood/`), which is unch
 **Nothing here has been tried on a real Quest yet**, and nobody has judged the sound by ear. All testing was done on a desktop computer with an emulated headset. *What has been tried* at the end says more.
 
 **The first five minutes.** Lay a hand on a wall. Hold a palm up before your face, and work the menu that opens on it with the other hand. Under **Music** take the *Keys* and play something, then take the *Nest* and touch its middle: it makes a piece out of what you just played. Choose a spell, open your hand, wait for the light, and push it away from you. Both fists make everything silent.
+At a computer, drop a GIF or a movie on a wall: it hangs there and plays. Then press **Spray** and sweep over the walls.
 
 ## How to run it
 
@@ -19,7 +20,7 @@ is its doorway. Branched from The Flood (`gooae/toys/the-flood/`), which is unch
 **Enter the void** is the same piece in plum darkness; the **My room** bead swaps between the two without leaving. If the headset knows no room, the void gets an invented one.
 What hangs in the invented room comes back with it, and moves to your own walls when they arrive, as far as one fits; the dock says when something found no place. If the browser refuses passthrough, the page says so and offers the void in one press.
 
-**On a computer or phone** the page opens in an invented room and nearly everything below works by mouse, touch or keys (blowing on the goo does not). To look around: drag with the right mouse button, or use the arrow keys; `A` and `D` lean to the side, the wheel goes nearer or further; on a phone, hold a finger at the left or right edge. **My room** lays the goo over plain grey walls, the way it looks in passthrough.
+**On a computer or phone** the page opens in an invented room and nearly everything below works by mouse, touch or keys (blowing on the goo does not). To look around: drag with the right mouse button, or use the arrow keys; `A` and `D` lean to the side, `Shift` and the arrows walk, the wheel goes nearer or further. On a phone two thumbs do it, see *On a phone*. **My room** lays the goo over plain grey walls, the way it looks in passthrough.
 
 ## The speaker
 
@@ -35,7 +36,7 @@ Leaving the headset ends it. The headset's own menu mutes it, because no gesture
 
 | To make it less | Hands | Dock | Keys |
 |---|---|---|---|
-| One threshold lower, at once | both palms pushed down in the air, one stroke for each step | Lower | `Z` |
+| One threshold lower, at once | both palms pushed down in the air, one stroke for each step | Lower; at a screen **Softer** | `Z` |
 | **Silence, at once** | **both fists**, or forearms crossed; also with toys in the hands | Stop | `X`, `Esc`, or hold `F` for half a second |
 
 ## Hands on surfaces
@@ -47,6 +48,8 @@ Leaving the headset ends it. The headset's own menu mutes it, because no gesture
 | A ring runs across the plane, with a thump if the pulse is on | tap with a fingertip | click or tap |
 | A current through your body | one hand on each of two surfaces | two fingers, or hold `B` |
 | Pin a bloom, or let one go | pinch and rest it on the surface for a second | double-click, or `N` |
+| Carry a picture to another wall (with **Move** on) | point at it, pinch or pull the trigger, carry it, let go | drag it on its own wall |
+| Make a picture larger or smaller (with **Move** on) | pinch it with both hands, then apart or together | its size bead |
 
 The floor and low tables also answer a palm from up to a metre and a half away.
 Up to eight pins; a ninth is refused until one is let go. They are there next time if the headset keeps them; if it cannot, the dock says so.
@@ -64,12 +67,14 @@ Controllers become hands: the trigger pinches, the grip closes the fist (both gr
 
 Hold a palm up before your face, fingers up, or hold the hand as if there were a phone in it. A panel opens on that hand, and the other hand's index finger works it. Put the hand down and it goes. **Let go** leaves it hanging in the air, so both hands are free. With a controller, B or Y opens it; the other controller points, and its trigger presses.
 
-- **Sound**, **Music**, **Spells**, **Toybox**, **Air paint** and **Build** are one press away. **Hang** has pins, windows, Shimmer and photos, **Modes** the six modes, **Pulse** what makes it lower, higher and in time, **Room** your walls, the cones, Scan and the menu itself.
+- **Sound**, **Music**, **Spells**, **Kaleidoscopes**, **Bubbles**, **Toybox**, **Air paint**, **Fractal spray** and **Build** are one press away. **Hang** has pins, windows, Shimmer, photos and, in a headset, **Move**, **Modes** the six modes, **Pulse** what makes it lower, higher and in time, **Room** your walls, the cones, Scan and the menu itself.
 - The red **Stop** at the foot of every page silences everything.
 - To have the floating dock from before instead, open **Room** and press **Palm menu**. The dock then floats before you, and its **Palm menu** bead brings the palm back. The choice is remembered. If the panel cannot be loaded, the dock is used by itself.
 - While a panel has a hand, that hand does nothing else: no splash, no trail, no spell. Both fists still silence everything.
 
-**On a screen** a small band at the right edge has **Sound**, **Music** (key `7`), **Spells** (key `8`) and **Snap**, and a red **Stop** as soon as something sounds. Music and Spells open the same pages as a sheet beside the picture. In this file, *in the dock* means the dock on a screen, or its page in this menu.
+**On a screen** a small band at the right edge has **Sound**, **Music** (key `7`), **Spells** (key `8`), **Spray** (key `;`), **Bubbles** (key `9`), **Scopes** (the kaleidoscopes, key `-`) and **Snap**, and a red **Stop** as soon as something sounds. Music, Spells, Spray, Bubbles and Scopes open the same pages as a sheet beside the picture. In this file, *in the dock* means the dock on a screen, or its page in this menu.
+
+**Hide menu**, the tab on the upper edge of the dock, puts dock and band away with one click, and **Menu** brings them back (key `0`, except while something is snapped). It is remembered on this device; a phone begins with the menu away each time. While something sounds, a red **Stop** stays beside it. At a screen what makes the pulse lower and higher is called **Softer** and **Stronger** and stands with **Pulse**; both rest until the pulse runs. In a headset, and in the headset's own browser, the dock is as it was: **Lower**, **Raise**, and no tab.
 
 ## Sound and music
 
@@ -77,7 +82,7 @@ Nothing sounds before you press **Sound** (key `` ` ``) or play an instrument. F
 
 Under **Music**, **Sound**: the volume, the tempo, four keys to choose from, and **Things**, which quiets toys and creatures alone. There is a ceiling that nothing passes.
 
-**Silence:** both fists, crossed forearms, any red **Stop**, `X` or `Esc`. It takes everything at once, the pulse too, and nothing comes back by itself: play again, or press Sound.
+**Silence:** both fists, crossed forearms, any red **Stop**, `X` or `Esc`. It takes everything at once, the pulse and every movie too, and nothing comes back by itself: play again, or press Sound. A movie's picture goes on without its sound, until you press its sound bead.
 
 **Music** opens the instruments. In a headset the one you choose hangs before you, or on the wall if one is close. At a screen it opens on the wall and fills the picture at once. A fingertip plays it, all ten together if you like; at a screen the mouse, fingers or the keyboard do.
 
@@ -110,11 +115,63 @@ Choose one under **Spells**, open a hand, wait until the palm is full of light, 
 
 Both palms together make the large form. With a controller hold the trigger and let go. At a screen press and hold on an empty place and let go, press **Cast**, or hold `Enter`. **No spell** gives you your hands back. Spells keep 35 cm away from every face.
 
+## Bubbles
+
+Ten things to blow bubbles with, under **Bubbles** in the menu. What you press goes into the hand that pressed; the other hand can have one too.
+
+| | |
+|---|---|
+| **Wand** | wave it for a string of bubbles, blow for one large one |
+| **Petals** | a flower of small loops: a cloud of little bubbles |
+| **Hoop** | two sticks and a wet rope. Pull them apart, draw the rope through the air, close them: a bubble as large as a beach ball. With one hand it is a wide ring |
+| **Blaster** | hold it down: a merry stream |
+| **Pipe** | a glass pipe that froths over; the foam piles up |
+| **Machine** | set it on a table, or let go of it in the air, and it blows by itself. Touch it to stop or start it. It rests after four minutes |
+| **Horn** | every bubble is a note. Lift the bell for high ones, pop them to hear them |
+| **Nest** | a bubble in a bubble in a bubble, with a spark inside |
+| **Heart**, **Star** | loops of that shape. What leaves them wobbles into a ball, as with real soap |
+
+| | bare hands | controllers | on a screen |
+|---|---|---|---|
+| Wave | wave the hand | wave it | drag |
+| Blow | pinch and hold, at your lips or away from them | trigger; half pressed is a soft breath | press and hold, **Blow**, or hold `Enter` |
+
+- Longer means larger. Before you hangs a bottle: dip a wand in, and the next bubbles are larger.
+- **The bubbles** wobble, shine like soap film, thin out at the top and pop. They drift in the air of your hands and spells. They stick to each other, sit down on goo as half a bubble, rest on a flat palm, and bounce off a slow hand. A quick finger or a click pops them. The large ones last about ten seconds, the small ones up to twenty-five.
+- **Pop all** does that, in a shared room for everybody. **Nothing** gives you your hands back. A spell, Air paint and Build put the blower away too; a machine that stands somewhere blows on.
+- A hand with a blower does not play, grab or splash. A flat palm still opens the menu, and the blower steps aside for it. Both fists still silence everything, and the machine rests. With something in both hands, a kaleidoscope in one of them too, open both hands and shut them together, because holding tight is how one holds a stick; forearms crossed before the chest do it too.
+- Pops and notes belong to **Things** under Sound.
+- **Real breath is not built yet**, and the page never asks for a microphone.
+
+## Kaleidoscopes
+
+Four of this site's toys as things to hold and to hang: **Swirl** (`swirl-kaleidoscope`), **Polyrhythm** (`polyrhythm-vortex`), **Fractal** (`fractal-vortex`) and **Deep** (`deep-kaleidoscope`). The toys' own pages are unchanged.
+
+**In the hand.** Choose one under **Kaleidoscopes** and hold out an open hand: it comes to it. Close the hand round it, or just take it where it hangs, with the whole hand or with thumb and first finger. Lift it to an eye, and the picture opens before you; take it down, and it is gone. Two can be out at once.
+
+| | Hands | Controllers | Screen |
+|---|---|---|---|
+| Look in | lift it to an eye | the same | it fills the middle of the picture |
+| Turn it | turn the wrist, or turn the far end with the other hand | turn the wrist | drag round it, or the left and right arrows |
+| Drop in new glass | tap on the tube with the first finger | trigger | click or tap; `Enter` |
+| Shuffle | shake it | shake it | `Space`, or **Shuffle** |
+| Dive, in Deep | keep the first finger pressed | hold the trigger | press and hold |
+| Put it down | open the hand: it floats, then hangs at your hip, where you can take it again. Its bead in the menu brings it back before you | let go of the grip | `Esc`, **Put it down**, or press beside it |
+
+Both eyes see the same picture, about as far away as a large window. One bright eye and one that sees the room tire quickly. Where a picture would burn out to white, it is laid down to a deeper colour there. If the cameras lose the hand that holds it, the tube waits: seen again and still closed, the hand has it again.
+
+**On the wall.** Press the far end of the tube against a wall or a table for a moment: its picture stays there. On its own picture it renews that one, over something else it finds the next free place. Or press **Hang** and choose one. A flat hand turns it, one finger drops in glass, and in Deep a hand that lies still dives. Its jewels, just outside the rim, are those of the instruments: gold carries it (to the ceiling or into the air, too), blue makes it larger, up to the height of the wall, violet sends it away. (**Move** is for pictures and leaves kaleidoscopes where they hang.) Four can hang at once, also four of one kind. **Snap** fills the screen with one.
+
+- **None** gives you your hands back, **Take down** takes away what you hung. A spell puts the tube away, and a tube the spell. In a headset a hand holds one thing: what you choose with it next, a blower say, puts the tube in it away, and the other way round. The other hand keeps what it has. On a screen whatever else takes the view puts it down: a toy, a spell, a blower, the spray, Air paint, Build, a photo, an instrument, Snap; and opening one puts those away.
+- A hand that holds one does nothing else: no splash, no paint, no keys. Both fists silence everything, also with a tube in one of them. With something in both hands, whatever it is, open both and shut them together, or cross your forearms, or press Stop.
+- With **Sound** on, glass clinks and the toys' own tones play softly in the room's key.
+- In a headset two pictures move at a time, on a computer four; the others hold still. What hangs lasts for the visit, and in a shared room everybody sees the same glass in it, also who comes later.
+
 ## Snap: one thing fills the screen
 
-On a computer or phone **Snap** (key `\`) turns the view straight towards an instrument, a window, a wall, the table or the floor, so that it fills the screen like an app. Clicks and fingers land exactly on it. An instrument you have just taken is snapped by itself.
+On a computer or phone **Snap** (key `\`) turns the view straight towards an instrument, a hanging kaleidoscope, a window, a wall, the table or the floor, so that it fills the screen like an app. Clicks and fingers land exactly on it. An instrument you have just taken is snapped by itself.
 
-`9` and `0`, or the arrows in the bar, go on to the next. **Free view**, `\` or `Esc` gives the room back (`Esc` also silences). The larger things, like the Keys, are more comfortable with the phone held sideways. Upright, the floor does not fit whole; the small arrows at the edges move along it.
+`9` and `0`, or the arrows in the bar, go on to the next (while something is snapped, `9` does not open the bubbles). **Free view**, `\` or `Esc` gives the room back (`Esc` also silences). The larger things, like the Keys, are more comfortable with the phone held sideways. Upright, the floor does not fit whole; the small arrows at the edges move along it.
 
 With a hub, somebody at a PC can play what somebody in a headset has put on a table.
 
@@ -123,8 +180,7 @@ With a hub, somebody at a PC can play what somebody in a headset has put on a ta
 Press **Window** in the dock (key `L`) and touch a wall, the floor or the table: a live page of this site opens there in a lip of goo. Fingers on it are
 that page's pointer: press, drag, tap. **Window** again and a touch on it closes it. Up to three at once; in the headset the one looked at moves and the others hold still. Pages are fetched before you go in, never at the touch. If none is ready, the dock says so or the oldest window moves over.
 
-They are the real pages, without their sound, and only pages **of this site**. A browser does not let a page draw somebody else's site into its own 3D picture, so YouTube
-and the like cannot be put on a wall this way. What is shown is the page's canvas, not its buttons or text.
+They are the real pages, without their sound, and only pages **of this site**. A browser does not let a page draw somebody else's site into its own 3D picture. For movies, YouTube and other sites see *Photos, GIFs and movies*. What is shown is the page's canvas, not its buttons or text.
 Which pages come, in turn, is the `HOUSE` list in the page. In a headset the four heavy ones (The Flood, Venus Bloom Globe, Print Gallery Droste, Starfall Garden) are passed over while a lighter one is ready. All eight were measured, also with a pressing hand, and their overall brightness never jumped. In a window the moth's letters become round scales, and The Flood leaves out its title. `?windows=/modules/one.html,/gooae/toys/two/` brings
 others of the house; those are not checked for flashing or lettering.
 
@@ -137,27 +193,59 @@ The next-world bead turns the world; a double tap only paints here. Left alone i
 
 ## Air paint
 
-**Air paint** in the dock (key `/`): Spectral Shimmer without a wall. Light hangs in the room where you put it, and you can walk round it, through it, or paint behind your own table. It uses the pens and the light of
+**Air paint** in the dock (key `/`): Spectral Shimmer without a wall. While it is open, `-` and `;` are its own keys and open neither the kaleidoscopes nor the spray. Light hangs in the room where you put it, and you can walk round it, through it, or paint behind your own table. It uses the pens and the light of
 the real 3D instrument (`/gooae/toys/spectral-shimmer/space/`, unchanged, and still the place for its worlds and lamps). They are loaded the first time you press the button.
 
 | | Hands | Controllers | Screen |
 |---|---|---|---|
 | Paint | pinch and move, both hands at once | pull the trigger; a light pull is a light line | drag |
-| See it from elsewhere | walk | walk | right-drag or arrows; on a phone hold a finger at the edge |
+| See it from elsewhere | walk | walk | right-drag or arrows; on a phone the right thumb |
 | Paint deeper or nearer | reach | reach | come closer first (wheel, or spread two fingers); with a mouse, also the wheel while you draw |
 
 A small tray hangs beside you: **Pens** (all of the instrument's, in three widths), **Medium**, **Colour**, **Trail** (gone in a blink up to forever), **Mirrors** (from two images to a mandala, across the walls, or round yourself), Undo, Wipe (press twice) and Close.
 A line stops just before a wall and hides behind furniture. A stroke made close to a wall or table lies along it. A pinch at a toy or an oracle takes that one and paints nothing. Building closes it.
 
-## Photos
+## Photos, GIFs and movies
 
 **Photo** (key `J`) opens the pictures. Take them from the device, drop one straight on a wall, copy one anywhere (a picture search too) and paste it, or search Wikimedia Commons there. Then touch a
 surface to hang it. A hand or the mouse drags it along; its beads bring the next picture, the size (small, large, **the whole wall** with goo creeping in from its edges) and close.
 
-- Your own pictures stay in this browser, made smaller and without their hidden notes about place and camera. Up to 24 are kept until *Forget*; found ones never push them out. What hangs where lasts for the visit: windows and photos are gone after leaving the headset and going in again, while pins and built surfaces come back.
-- Only a search leaves the device: its words, and which pictures you look at, go to Wikimedia Commons, which delivers them. It has no filter for what it finds. Makers and licences are shown under each one, with a link.
+**Move**, in a headset, takes pictures off the wall, and GIFs, movies and YouTube frames just as well: a movie plays on in your hand, and its sound goes with it. Press it in the menu (*Hang*) or in the floating dock: every picture gets a thin shining frame. Point at one, pinch (or pull the trigger), carry it to any wall, table, floor or ceiling, and let go. If it does not fit there, its frame turns amber and it waits where it last fitted. Everything else you do with a pinch goes on beside the pictures, and Move stays on until you press it again or leave. While Air paint, Build or the Spray is open, a picture that fills a whole wall is only taken with the hand right at it, so you can still paint before it. Live windows stay where they are.
+
+**What moves, moves.** Animated GIF, WebP, PNG and AVIF run on the wall. MP4, MOV and WebM play there, as far as the browser knows their format, and begin again at the end. They have two beads more: play or pause, and sound (a GIF has none).
+
+- **A movie that you hang plays with sound**, out of the place where it hangs, because your own touch asked for it. If the browser refuses the sound, the dock says so: press the sound bead. Both fists, crossed forearms, **Stop**, `X` and `Esc` silence all of them at once.
+- With the page hidden or the headset's menu open, movies stand still.
+- Two movies run at once in a headset or on a phone, four elsewhere. The others hold their picture until you come closer, or until you press play on one of them. GIFs do not count.
+- Several files dropped on one wall hang side by side, as many as fit there (eight frames in the whole room). The rest wait under **Photo**. Only the first one is heard.
+- A GIF with very large frames (above about 3,600 × 3,600 pixels, in a headset 2,000 × 2,000) stands still, and the page says so.
+- **Pictures from before.** Until edition 3 this page kept only the first picture of a GIF. Those stay still: add the file again.
+- A movie above 150 MB is there for this visit only, and the page says so. So is one whose hidden notes the page could not take out; that one is not shared either.
+
+**YouTube.** Paste a link anywhere on the page, drop one on a wall, or put it into the search field. It hangs and plays, in YouTube's own player. That works **on a flat screen only**: the player lies over the picture as a frame of its own, so goo, hands and sparks pass behind it, and it cannot fill the whole wall. To move it, take hold of the goo just outside its edge. `X` and Esc silence it also after a click into the player. If YouTube does not answer within some seconds, the frame says so, and play tries again. Some videos may not be shown outside YouTube; then there is a link to them.
+**In a headset YouTube cannot be drawn.** No page may paint another site into its 3D picture. The way round is a PC in the same room (*Several people in one room*): play it there in a tab and share that tab.
+
+**Share a tab** (a computer with Chrome or Edge) puts a tab of that computer on the wall, live, with its sound if you allow it. The browser itself asks which tab. With a hub everybody sees it, headsets too. Where you share it, the sound comes from the tab itself, not from the wall. Protected films stay black. It ends when you close it, or press the browser's own *Stop sharing*.
+
+- Your own pictures stay in this browser, made smaller and without their hidden notes about place and camera; GIFs and movies keep their size and lose only the notes. Up to 24 are kept until *Forget*; found ones never push them out. What hangs where lasts for the visit: windows and photos are gone after leaving the headset and going in again, while pins and built surfaces come back.
+- A search leaves the device: its words, and which pictures you look at, go to Wikimedia Commons, which delivers them. It has no filter for what it finds. Makers and licences are shown under each one, with a link.
+- A YouTube video leaves it too, once you paste its link or press play: YouTube then knows which video, and your address, as on its own page. Before that nothing is asked from YouTube.
 - It is not Google: that needs a paid key, and most sites do not let their pictures be drawn into 3D.
 - In a headset, choose the pictures on the page before going in. Searching from inside needs the headset's own keyboard; whether Quest offers it here was not tried.
+
+## Fractal spray
+
+**Spray** at the edge of the screen (key `;`), or **Fractal spray** in the menu: a can that covers your walls with one of your pictures, folded into itself without end. A GIF or a movie goes on moving in every tile.
+
+| | Hands | Controllers | Screen |
+|---|---|---|---|
+| Spray | hold an open palm to a wall and sweep, or pinch and aim from further off (floor and tables: pinch only) | point and pull the trigger | press and sweep |
+
+- **Eight patterns:** Mirror squares, Honeycomb, Pinwheel, Droste, Hyperbolic, Sierpinski, Quasi, Fold.
+- **Next picture** takes the next of your kept ones. At a screen, press one in the pictures (key `J`) while the can is open. Until you choose, it sprays a jewel of the house. YouTube and a shared tab cannot be sprayed. A movie in the spray is always silent.
+- **Tile size**, **Spray width**, **Slow flow** (the picture wanders gently through its tiles), **Undo**, **Wipe** (press twice).
+- **Put it away** and the paint stays: the goo below still answers your hands. Pressing a pattern takes the can up again. Paint goes with *Wipe*, *Forget*, or with its wall. In a room with others it moves to the wall that lies most like its own when a scanned room replaces the drawn one (that takes a few seconds), waits where there is none, and comes back after a lost line or a reload of the page.
+- Windows, pictures and their beads lie over the paint, and are touched as before.
 
 ## Toybox
 
@@ -202,6 +290,22 @@ With a keyboard, `Tab` reaches buttons for each of them and for the tray.
 - It stands there next time if the headset can keep a place, and the dock says so when it cannot. *Forget* removes it.
 - What you draw is not checked against anything real. A drawn table does not hold a cup, and the headset's boundary knows nothing of it.
 
+## On a phone
+
+Nothing lies over the picture but the thumb rings, the map and one button.
+
+- **Walk** with the thumb in the lower left corner, **look round** with the one in the lower right. They are drawn faintly once you have used them, and start wherever the thumb comes down near them. Walls and furniture stop your feet. All other fingers stay free: play keys and paint goo while you walk.
+- **Look** lets one finger turn the view anywhere, for whoever holds the phone in one hand. It does so while painting, building, casting or blowing too: press it again and the finger paints.
+- **The map** at the upper right shows the room, you, and everybody else. Tap it to make it larger, then tap a place or a person to walk there. Small arrows at the edge of the screen point to whoever is out of sight and say how far away they are; press one to walk there. From four people on, or when two have nearly the same colour, each has a small number at the arrow and on the large map, the same for everybody. Rings, map and arrows make way for whatever else is on the screen. The map can be put away, and comes back by its jewel.
+- **Menu** opens the rest at the bottom of the screen, in five pages: Play, Hang, Goo, Pulse, Room. Swipe between them; swipe down, or touch the goo, to put it away. What you put into the room puts it away too. Music, Spells, Bubbles, Kaleidoscopes and Photo take about half the screen at most, and close with a swipe down as well. With something to blow in your hand a round **Blow** button stands above the thumb: hold it, and walk with the other. An open kaleidoscope takes every finger until you put it down; Menu and Stop stay.
+
+**AR on an Android phone.** Where Chrome offers it, *Through the camera (AR)* on the first page, or **AR** in the menu under Room, shows your real room with the goo on it, with the same menu and the same fingers. Move the phone slowly at first, so that it finds floor, table and walls, and point it at the floor once. A tablet, or a phone with *Desktop site* switched on, is treated the same. Safari on the iPhone cannot do this, so there is no such button; everything else works there.
+
+- **Alone, or first on a hub that has no headset in it,** the goo lies on your own walls, and whoever joins by computer or phone stands in that room with you.
+- **Joining others on a hub** you are in *their* room, and they see you where you stand in it. A phone that joins never takes the room over, and no headset is moved aside for it. If a headset with a real room comes in after you, its room becomes the room for all.
+- If you are somewhere else, that is all: walk about, or slide the room with your thumbs.
+- **Lining up.** If you are in the same real room as the headset, press **Line up**. Choose a corner you see in both, of the table or where two walls meet the floor, put the ring on the real one, press **Set**, then do the same with a second corner well away from the first. Now the goo lies on the same real walls for both of you, until you leave or press **Let go**. If everything stands back to front, which can happen at a table, press **Turn it round**; if it all hangs too high or too low, **Floor lower** and **Floor higher** move it while you choose a corner. Two corners that do not fit each other are refused. The thumb rings are gone meanwhile, because the room stands still and you walk on your own feet; the map and the arrows stay. The number you are told is how well your two corners agree. Take corners far apart: the further from them, the more a shaky hand shows. If the headset goes and comes back to the same room, the phone recognises it by its walls and puts it back where you had lined it up; if it is another room, you are told that it has to be done again.
+
 ## Several people in one room
 
 A small program on a PC (the *hub*) lets several devices stand in the same room: headsets, computers, phones, and a wall for a projector. It needs Python 3.11
@@ -216,21 +320,25 @@ It prints the addresses. `Ctrl+C` ends it. Nothing of this is on the public page
 - **Up to twelve at once**, in any mix; a thirteenth goes on alone. A second tab is a second person. It works without a headset too.
 
 **Whose room it is.** A headset with a drawn room brings it along, and everybody else stands in that room, on the same walls, with the same goo in the same places. Without one, all share an invented room.
-If the device it came from leaves, another carries on. Two headsets in two real rooms are not lined up: the second keeps its own room and is told so.
+If the device it came from leaves, another carries on. Two headsets in two real rooms are not lined up: the second keeps its own room and is told so. This is so for headsets only; a phone is always in the shared room, in AR as well (see *On a phone*).
 
 **How others look.** Somebody at a screen is a pair of floating goo eyes that look where that person looks. Somebody in a headset is a body of soft light with moving hands. Everybody has a colour of their own.
 
-**What is shared:** touches and rings, pins, the mode, the open mouth, toys (whoever took one last has it), windows, hung pictures, instruments with their tempo and key, notes, spells, and what is built. A window hangs in the same place for all, but its page runs on each device by itself: what you paint in it stays with you.
+**What is shared:** touches and rings, pins, the mode, the open mouth, toys (whoever took one last has it), windows, hung pictures and movies, YouTube videos, a shared tab, what is sprayed, instruments with their tempo and key, notes, spells, kaleidoscopes (what hangs, and the tube in a hand with its picture), what is built, and bubbles with what blows them. Everybody can pop everybody's. A window hangs in the same place for all, but its page runs on each device by itself: what you paint in it stays with you.
+**Movies for all.** A GIF or movie that you hang goes to the hub once and plays at the same second for everybody; whoever pauses it, pauses it for all. How loud it is, each decides alone: somebody else's movie begins with sound only where **Sound** is on already, otherwise press its sound bead. Up to 400 MB each and eight per person; what is too large, the others see as a still picture. The hub leaves 2 GB of its PC's disk free: with less than that it takes nothing that moves, the page and the hub's window say so, and the page asks again by itself. A YouTube video hangs for all, but each device asks YouTube only when somebody presses play on it there.
+A shared tab goes straight from the PC to the others in the same network, not through the hub. If it does not arrive, that network keeps its devices apart; a phone's own hotspot, or a cable, helps.
+With a hub from before edition 3, what moves hangs only on your own device, and the others see a still picture. The page says so once.
+If you ever go back to such an older hub: this one leaves its movies in `sensorium-hub-clips` in the folder for temporary files (`%TEMP%` on Windows) when it is stopped hard. The next start of this hub clears them; an older one knows nothing of them, so delete that folder by hand.
 **Not shared:** the oracles and what you paint in the air. Everybody has their own, and the others do not see them. In a shared room `Esc` closes Air paint but leaves the toybox open, because the toybox belongs to everybody. A projected wall shows no oracles.
 
-**Whose sound.** Nobody can switch sound on for somebody else, or start or raise a pulse on their device: of a pulse others see only the light. Notes and spells of the others are heard only where **Sound** is on already, and then with your own volume and ceiling. **Stop, from anybody, silences everybody.** If the line is down at that moment, the page says so and the Stop arrives as soon as the line is back.
+**Whose sound.** Nobody can switch sound on for somebody else, or start or raise a pulse on their device: of a pulse others see only the light. Notes, spells and bubbles of the others are heard only where **Sound** is on already, and then with your own volume and ceiling. **Stop, from anybody, silences everybody.** If the line is down at that moment, the page says so and the Stop arrives as soon as the line is back.
 
-**At a screen:** `Shift` and the arrows walk. **Look from** (key `Y`) goes round: your own place, the four corners, from above, through the eyes of whoever wears the headset.
+**At a screen:** `Shift` and the arrows walk, on a phone the left thumb. **Look from** (key `Y`) goes round: your own place, the four corners, from above, through the eyes of whoever wears the headset.
 
 **The wall:** `http://localhost:8480/wall` shows one wall of the room as a flat picture for a projector. *Full screen* first (`F`), then drag the four corners onto the corners of the real wall; `1` to `4` choose a corner, the arrows move it finely (with `Shift` faster).
 `T` shows a grid with a circle that should look round, `W` takes the next wall, `M` mirrors it for a projector behind the wall, `P` lets the mouse paint, `Esc` hides the tools. The corners are remembered for each wall. It also works without a hub, at `?view=wall`.
 
-**What the hub knows.** Head, hands, the room's surfaces, touches, toys, windows, instruments, notes, spells, whether a pulse runs, and pictures you hang (without their file names) go to the hub and from there to the others in the room. Not to the internet, not to a file: it forgets all of it when it is closed. It keeps only its certificate, a secret and the join code, in `.sensorium-hub` in your user folder; `--new-code` makes a new code. Whoever has the code can come in, and a device inside could pretend to be the headset whose room counts, so give it only to people you trust. `--no-lan` keeps it to this PC, `--lan-ip` helps when it picks the wrong network.
+**What the hub knows.** Head, hands, the room's surfaces, touches, toys, windows, instruments, kaleidoscopes, notes, spells, bubbles, sprays, whether a pulse runs, and pictures and movies you hang (without their file names) go to the hub and from there to the others in the room. Not to the internet. A movie lies in a folder for temporary files on that PC for as long as it hangs, and is deleted about a minute later or when the hub closes; everything else is only in memory and forgotten when it closes. It keeps only its certificate, a secret and the join code, in `.sensorium-hub` in your user folder; `--new-code` makes a new code. Whoever has the code can come in, and a device inside could pretend to be the headset whose room counts, so give it only to people you trust. `--no-lan` keeps it to this PC, `--lan-ip` helps when it picks the wrong network.
 
 ## Six modes
 
@@ -243,34 +351,40 @@ shall open in, or look at it; the goo of the whole room runs across the corners 
 - Works sitting and standing. Nothing has to be reached for above the head or on the floor.
 - The headset's boundary stays on. Goo does not beckon beyond an arm's length outside it.
 - No flashes: light changes take about a third of a second, pulses never come faster than 1.2 a second. Drumming fingers give one strong ring in 0.8 seconds, the rest are faint. For less movement, open Dev, press the scrolling title, then *Comfort*, *Motion: Calm*, or use the device's own reduced-motion setting: it halves the pulse in the light, stops the drifting, slows the re-flood, takes the fastest moments out of the swarm and leaves out the bursts.
+- **Movies and GIFs of your own are not checked for flashing.** Neither is a YouTube video or a shared tab. In the spray one flash comes from every tile at once. With *Calm* the patterns stand still, but a movie in them still plays: pause it.
 - After twenty minutes the dock suggests a pause, once, in the headset and on a screen.
 - If strong low sound is not for you (heart device, pregnancy, epilepsy, migraine), leave the pulse off. Everything else works without it.
-- Nothing is recorded, and nothing about you, your hands or your room leaves the device, unless you join a hub (see *Several people in one room*; the page says so there). Only a picture search does, if you make one: its words and which pictures are looked at. The headset does not give the page camera pictures. Pins, your pictures, what you built, your instruments and sound settings, the speaker's delay and a short report of the last headset visit (browser, length, kinds of surfaces, frame times, counts of gestures) stay on the device; *Forget* in the Dev panel removes all of them. The page does load its 3D library from jsdelivr and its lettering from Google Fonts.
+- Nothing is recorded, and nothing about you, your hands or your room leaves the device, unless you join a hub (see *Several people in one room*; the page says so there). A picture search does, if you make one: its words and which pictures are looked at. A YouTube video does, if you paste its link or press play. The headset does not give the page camera pictures. Pins, your pictures and movies, what you built, what the spray was set to, your instruments and sound settings, the speaker's delay and a short report of the last headset visit (browser, length, kinds of surfaces, frame times, counts of gestures) stay on the device; *Forget* in the Dev panel removes all of them. The page does load its 3D library from jsdelivr and its lettering from Google Fonts.
 
 ## For whoever works on it
 
-The room itself is one file, `modules/sensorium-smart-surfaces.html`. What is played is beside this file in `js/`: `voice` (all sound but the pulse), `toysound`, `instruments`, `fractal`, `palm`, `snap`, `spells`. Each is fetched when wanted and hangs on the object `kit` of the page; without any of them the page works as it did before. After a change there raise `EDITION` in the page, or browsers keep the old file.
+The room itself is one file, `modules/sensorium-smart-surfaces.html`. What is played is beside this file in `js/`: `voice` (all sound but the pulse), `toysound`, `instruments`, `fractal`, `palm`, `snap`, `spells`, `carry` (Move), `pocket` (thumbs and map, on screens that are touched) and `held` (AR on a phone), `cinema` (everything that moves, and its sound), `spray`, `bubbles` (the soap film and how it moves) and `blowers` (what blows it, which needs `bubbles`), `scopes` (the kaleidoscopes as things) with `optics` (their pictures). Each is fetched when wanted and hangs on the object `kit` of the page; without any of them the page works as it did before. After a change there raise `EDITION` in the page, or browsers keep the old file.
 
-`?bench=1` puts the inside on `window.__sens`; with it, nothing of `js/` is fetched before somebody asks. `&js=all` loads it as for a visitor, `&js=none` plays an empty folder, `&js=voice,palm` only those. The Dev panel shows costs, and after a headset session a report to copy: frame times for each mode, granted WebXR modules, planes seen, browser errors.
+`?bench=1` puts the inside on `window.__sens`; with it, nothing of `js/` is fetched before somebody asks. `&js=all` loads it as for a visitor (the spray, the bubbles and the kaleidoscopes come by themselves only where they were used before: `sensorium.tried` in the browser's storage), `&js=none` plays an empty folder, `&js=voice,palm` only those. The Dev panel shows costs, and after a headset session a report to copy: frame times for each mode, granted WebXR modules, planes seen, browser errors.
 
 ## What has been tried, and what has not
 
-As of 29 December 2026.
+As of 30 December 2026.
 
-**Tried:** nearly everything described here, in Chrome on one desktop computer: with mouse and keyboard, with touch in a phone-sized window, and in a headset emulated by that browser, with made-up hands, controllers and a made-up room. The hub with several screens, an emulated headset and scripted visitors on that one PC. The picture search only with invented answers.
+**Tried:** nearly everything described here, in Chrome on one desktop computer: with mouse and keyboard, with touch in a phone-sized window, and in a headset emulated by that browser, with made-up hands, controllers and a made-up room. The hub with several screens, an emulated headset and scripted visitors on that one PC. AR on a phone, and lining up, only with an emulated phone in a made-up room: there a hand that was off by 2 or 3 cm put the shared walls 1 to 6 cm from the real ones most of the time, and up to 11 cm at the far end of the room. The picture search only with invented answers. Movies, GIFs, spray and a shared tab with test pictures, also between two screens at one hub; YouTube with its real player on a flat screen.
 
 **Not tried:**
 
-- **A real Quest.** Speed, heat, real hand tracking, the look over a real room, the headset's boundary, places that are kept, and whether the menu opens as easily with a real palm.
+- **A real Quest.** Speed, heat, real hand tracking, the look over a real room, the headset's boundary, places that are kept, whether the menu opens as easily with a real palm, and how many movies it can play.
 - **Ears.** Pitch, loudness, clicks and timing were measured in the recorded sound. Nobody has sat down and listened to whether it is beautiful, or whether the instruments are balanced on the headset's own small speakers. The same goes for the pulse and a speaker in the room.
-- A real phone, a second PC over real Wi-Fi, a real projector, hours of running.
+- A real phone, also not its AR: whether it finds the walls, how well it keeps its place, how warm it gets. A second PC over real Wi-Fi, a real projector, hours of running.
 
-**Speed.** In the emulated headset the page's own script takes about 0.9 ms a picture while nothing is open, the same as before there were instruments, and about 1.8 ms with the chest open, two oracles, four instruments playing, the menu and two large spells in the air. That only says that nothing stumbles on this computer; a Quest 2 is many times slower. The page lowers its own detail when pictures come late. If it stutters, close live windows first: they are by far the most expensive thing. Then send away an instrument or two. After a headset visit the Dev panel has a report with the frame times; *Copy the report* there is what this section still needs.
+**Speed.** In the emulated headset the page's own script takes about 0.9 ms a picture while nothing is open, the same as before there were instruments, and about 1.8 ms with the chest open, two oracles, four instruments playing, the menu and two large spells in the air. A GIF, a movie with sound and a wall full of spray add less than half a millisecond to that; a movie costs its decoding besides, and the spray is work for the graphics chip, which was not timed here on anything like a Quest. That only says that nothing stumbles on this computer; a Quest 2 is many times slower. The page lowers its own detail when pictures come late. Sixty bubbles cost about 0.15 ms of script and one more drawing for each eye, whatever blows them about 0.1 ms and up to three more. While none are out they cost nothing you could measure. If it stutters, close live windows first: they are by far the most expensive thing. Then send away an instrument or two, and what hangs of the kaleidoscopes. After a headset visit the Dev panel has a report with the frame times; *Copy the report* there is what this section still needs.
 
-**Flashing.** Between modes no part of the picture changes by more than a quarter of full brightness within a tenth of a second, and the picture as a whole by no more than a twentieth. This was measured on a screen, not with a certified flash test, and before instruments and spells were added; those are built to the same limits.
+**Flashing.** Between modes no part of the picture changes by more than a quarter of full brightness within a tenth of a second, and the picture as a whole by no more than a twentieth. This was measured on a screen, not with a certified flash test, and before instruments and spells were added; those are built to the same limits. The kaleidoscopes were measured by themselves: no patch of a sixteenth of the picture's width changes by more than a quarter of full brightness within a tenth of a second, and the whole picture by no more than a sixteenth. Single lines in Polyrhythm and Fractal, half that size, go up to two fifths. With *Motion: Calm* they stay under a quarter, too. While a picture opens or closes before the eyes, a small patch was seen to change by up to a third. Polyrhythm and Fractal whirl a little slower here than on their own pages, for this reason.
+
+Thirty bubbles popped at once in the emulated headset changed the picture as a whole by 0.4 percent of full brightness, and a fiftieth of its area by more than a tenth.
 
 **Known limits**
 
+- In a headset six sprays are seen at a time, the nearest first; four or three where the device is slow. The others are kept.
+- Hands, goo and sparks are drawn behind a YouTube player, never before it.
+- A movie that the browser cannot decode (some HEVC files from phones, for instance) is refused with a sentence. Another format helps.
 - A flat hand that goes through keys hanging in the air plays every key it touches, neighbours too. For single notes let the index finger lead.
 - If the headset sees your table about a centimetre too low, soft presses on it can be missed. Carry the instrument into the air then.
 - **Venus Fold** and **Meltwave** use notes outside the key you chose. That is how these songs are written.
@@ -278,9 +392,10 @@ As of 29 December 2026.
 - If the Nest, the Seed Buttons and the Thorns could not be fetched, the page says so. Load the page again to get them.
 - Oracles keep away from the eyes by themselves, but a hand can bring one closer than that.
 - The small toys drift about and now and then touch an oracle or pass through its bubble.
-- In low or narrow windows (about 880 x 740 and less) the dock covers part of the chest.
+- In low or narrow windows (about 880 x 740 and less) the open dock covers part of the chest. Hide the menu then.
 - The first opening of the chest or of Air paint can miss a picture or two.
 - With a strand of light held open between two pinches, curling the other fingers loosely does not count as fists. Let go of the strand and close both hands, or cross the forearms.
+- In a shared room the glass in somebody else's tube is told every few seconds, so between two of these it can lie a little differently.
 - A window shows a page's canvas, not its buttons or text.
 - A hand held perfectly flat and still in open air, just after the dock asks for one, can still make a table there.
 - Hands laid far over each other on the heart (12 cm or more) count as crossed forearms and stop everything.

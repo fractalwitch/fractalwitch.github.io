@@ -28,7 +28,7 @@ const HOLD = ['Hold', 'M7.500 12.500V6.800a1.500 1.500 0 0 1 3 0V11M10.500 11V5a
 function silence(kit) {
   const m = kit.mods || {}, page = kit.hush || kit.menu && kit.menu() && kit.menu().hush; if (page) { try { page(); return; } catch (e) { console.warn('[sensorium] stop', e); } }
   const ask = (o, f) => { try { if (o && o[f]) o[f](); } catch (e) { console.warn('[sensorium] stop', e); } };
-  if (kit.sub && kit.sub.calibrating) try { kit.sub.calibrate(false); } catch { /* it was not tuning */ } ask(m.voice, 'silence'); ask(m.instruments, 'hush'); ask(m.spells, 'end'); ask(kit.sub, 'stop'); ask(kit, 'changed');
+  if (kit.sub && kit.sub.calibrating) try { kit.sub.calibrate(false); } catch { /* it was not tuning */ } ask(m.voice, 'silence'); ask(m.instruments, 'hush'); ask(m.spells, 'end'); ask(m.blowers, 'hush'); ask(m.scopes, 'hush'); ask(kit.sub, 'stop'); ask(kit, 'changed');
 }
 const isLeave = (n) => n.id === 'exit' || n.id === 'leave';
 const truth = (n, f) => { try { return !!(n[f] && n[f]()); } catch { return false; } };
@@ -81,8 +81,8 @@ vec3 jewel(vec3 n,float r,vec3 hue,float on,float near,vec3 v,float off){ float 
   vec3 film=pal(.10*n.x+.14*n.y+uT*.010+dot(hue,vec3(.21,.07,.47))),deep=mix(vec3(.085,.016,.160),vec3(.15,.036,.24),.5+.5*n.y)*(1.-.35*max(hue.r-hue.b,0.))+hue*hue*vec3(.34,.16,.22)*(.6-.4*n.y)*(1.-.8*off),C=mix(deep,hue*.80+vec3(.06,0.,.05),on*.92)*(.58+.46*L);
   C+=mix(hue,film,.25)*(pow(max(0.,-n.y*.80-n.x*.22+.14),1.6)*(.95+.30*on)+.10)*(1.-.8*off); C+=mix(hue,film,.35)*(f*f*.95+.16*f+.24*near)*(1.-.55*off); return C+vec3(1.,.90,.98)*(pow(s,70.)*.95+pow(s,9.)*.10+pow(b,26.)*.22)*(1.-.5*off); }
 void main(){ float A=vD.y*uA; if(vD.z>.5) A*=smoothstep(uClip.x-.0015,uClip.x+.0035,vP.y)*smoothstep(uClip.y+.0015,uClip.y-.0035,vP.y); if(A<.004) discard; vec3 v=normalize(vE-vP); A*=veil(vP,vE); if(A<.004) discard;
-  if(vC.w<.5){ float R=length(q),r=R/.78,on=vB.y,near=vD.w,off=vB.z; if(r>1.){ float h=smoothstep(1.,.78,R),k=(.10+.55*near+.45*on)*(1.-off); o=vec4(vC.rgb*h*h*k,h*(.30+.25*h))*A; return; }
-    float z=sqrt(1.-r*r); vec3 n=vec3(q/.78,z),C=jewel(n,r,vC.rgb,on,near,v,off); vec2 p=(q/.78)*(1.-.10*z)*.62-v.xy*.05+.5; float s=texture(tIcons,(vec2(mod(vB.x,8.),floor(vB.x/8.))+clamp(vec2(p.x,1.-p.y),.02,.98))/8.).r; vec4 k=ink(s,mix(vec3(1.,.97,1.),vec3(.80,.60,.98),off)); k*=1.-.45*off; C=C*(1.-k.a)+k.rgb;
+  if(vC.w<.5){ float R=length(q),r=R/.78,on=vB.y,near=vD.w,off=vB.z; if(r>1.){ float h=smoothstep(1.,.78,R),k=(.10+.55*near+.45*on)*(1.-off)*(1.-.75*on*smoothstep(.45,.9,q.y)); o=vec4(vC.rgb*h*h*k,h*(.30+.25*h))*A; return; }
+    float z=sqrt(1.-r*r); vec3 n=vec3(q/.78,z),C=jewel(n,r,vC.rgb,on,near,v,off); vec2 p=(q/.78)*(1.-.10*z)*.62-v.xy*.05+.5; float s=texture(tIcons,(vec2(mod(vB.x,8.),floor(vB.x/8.))+clamp(vec2(p.x,1.-p.y),.02,.98))/vec2(8.,16.)).r; vec4 k=ink(s,mix(vec3(1.,.97,1.),vec3(.80,.60,.98),off)); k*=1.-.45*off; C=C*(1.-k.a)+k.rgb;
     float e=smoothstep(1.,.95,r); C=mix(C,vec3(1.,.93,.99),on*smoothstep(.84,.89,r)*smoothstep(.985,.94,r)*.85); o=vec4(C*e,e*.98)*A; return; }
   if(vC.w<1.5||vC.w>4.5){ vec2 uv=vec2(q.x*.5+.5,.5-q.y*.5); float s=vC.w<1.5?texture(tWords,vB.xy+uv*vB.zw).r:texture(tNote,uv).r; o=ink(s,vC.rgb)*A; return; }
   if(vC.w<2.5){ vec2 p=q*vS*.5; float h=${TRAVEL / 2},x=(vB.x*2.-1.)*h,near=vD.w,d=cap(p,h)-.0062,px=max(fwidth(d),1e-5); vec3 hue=vC.rgb; vec4 c=vec4(0.);
@@ -98,7 +98,7 @@ void main(){ float A=vD.y*uA; if(vD.z>.5) A*=smoothstep(uClip.x-.0015,uClip.x+.0
 function makeSheets(THREE) {
   const S = 1024, CW = 128, CH = 48, COLS = 8, ROWS = 21, take = new Uint8Array(COLS * ROWS), words = new Map(), signs = new Map();
   const sheet = (w, h, mips = true) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d', { alpha: false, willReadFrequently: false }); g.fillStyle = '#000'; g.fillRect(0, 0, w, h); g.lineCap = g.lineJoin = 'round'; const t = new THREE.CanvasTexture(c); t.flipY = false; t.format = THREE.RedFormat; t.generateMipmaps = mips; t.minFilter = mips ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = mips ? 4 : 1; t.unpackAlignment = 1; return { c, g, t, w, h, dirty: true }; };
-  const I = sheet(S, S), T = sheet(S, S), N = sheet(1024, 192); let signN = 0, line = null, full = 0;
+  const I = sheet(S, S * 2), T = sheet(S, S), N = sheet(1024, 192); let signN = 0, line = null, full = 0, turn = 0;      // 127 signs and an empty one: with the bubbles the menu has more than the 63 one square held
   const put = (g, s, x, y, most, font) => { g.font = font; g.textBaseline = 'alphabetic'; g.strokeStyle = '#808080'; g.lineWidth = 9; g.strokeText(s, x, y, most); g.fillStyle = '#fff'; g.fillText(s, x, y, most); };
   /** -> { u, v, du, dv, w } or null. w: width in pixels of 40 px lettering, of which 28 are the height of a capital */
   function word(s) {
@@ -110,14 +110,14 @@ function makeSheets(THREE) {
   }
   /** -> number of the cell. The same drawing is kept once, whoever asks. */
   function sign(d) {
-    if (!d) return 63; let n = signs.get(d); if (n !== undefined) return n; if (signN > 62) { signs.clear(); signN = 0; I.g.fillStyle = '#000'; I.g.fillRect(0, 0, S, S); } n = signN++; signs.set(d, n); const g = I.g; g.save(); g.translate((n % 8) * 128, (n >> 3) * 128); g.beginPath(); g.rect(0, 0, 128, 128); g.clip(); g.translate(10, 10); g.scale(4.5, 4.5);
+    if (!d) return 127; let n = signs.get(d); if (n !== undefined) return n; if (signN > 126) { signs.clear(); signN = 0; turn++; I.g.fillStyle = '#000'; I.g.fillRect(0, 0, S, S * 2); } n = signN++; signs.set(d, n); const g = I.g; g.save(); g.translate((n % 8) * 128, (n >> 3) * 128); g.beginPath(); g.rect(0, 0, 128, 128); g.clip(); g.translate(10, 10); g.scale(4.5, 4.5);
     try { const p = new Path2D(d); g.strokeStyle = '#808080'; g.lineWidth = 3.3; g.stroke(p); g.strokeStyle = '#fff'; g.lineWidth = 1.75; g.stroke(p); } catch { /* a bead without a sign still has its word */ } g.restore(); I.dirty = true; return n;
   }
   /** The one text that changes while somebody reads it has a small sheet of its own: up to three lines. */
   function note(s) { if (s === line) return; line = s; const g = N.g; g.fillStyle = '#000'; g.fillRect(0, 0, N.w, N.h); g.font = LINE; g.textAlign = 'center'; const all = String(s).split(/\s+/), full = g.measureText(s).width, n = Math.min(3, Math.ceil(full / (N.w - 60))), l = [''];
     for (const w of all) { const k = l[l.length - 1], t = k ? k + ' ' + w : w; if (k && l.length < n && g.measureText(t).width > Math.min(N.w - 24, full / n + g.measureText(w).width * 0.5)) l.push(w); else l[l.length - 1] = t; }      // lines of about one length, so that no word is left alone
     l.forEach((t, i) => put(g, t, N.w / 2, N.h / 2 + 15 + (i - (l.length - 1) / 2) * 60, N.w - 24, LINE)); N.dirty = true; }
-  return { I, T, N, word, sign, note, get full() { return full; } };
+  return { I, T, N, word, sign, note, get full() { return full; }, /** goes up when the signs began again: who shows one asks anew */ get turn() { return turn; }, get signs() { return signN; } };
 }
 
 // ═══════════════════════════════════════════════════════════════ 🔮 in the headset ═══
@@ -137,7 +137,7 @@ export function makePalm(kit) {
   add(geo, raw(CELL_V(HEAD), CELL_F(HEAD, PAL), { ...over, depthTest: false }, cellOwn), 105);
 
   // ---- what is on it ----
-  const slot = () => ({ node: null, x: 0, y: 0, row: 0, slide: false, foot: -1, sign: 63, r: 1, g: 0, b: 1, on: 0, near: 0, want: 0, want2: 0, sink: 0, lit: false, off: 0, value: 0, held: false, sure: 0, pop: 0 });
+  const slot = () => ({ node: null, x: 0, y: 0, row: 0, slide: false, foot: -1, sign: 127, r: 1, g: 0, b: 1, on: 0, near: 0, want: 0, want2: 0, sink: 0, lit: false, off: 0, value: 0, held: false, sure: 0, pop: 0 });
   const cells = Array.from({ length: SLOTS }, slot), foots = FOOTS.map((f, i) => { const s = slot(); s.foot = i; s.x = (i - 1.5) * PITCH; s.y = FOOTY; return s; }); let used = 0, rows = 0, noteRow = -1, noteSay = null, about = null;      // about: the bead a finger was at last. What it is stands in the line under the beads
   let tree = null, rev = NaN, page = null, pageRev = NaN, title = '', asked = 9, polled = 9, queue = [];
   const trail = [];      // the pages one came through, for Back
@@ -154,7 +154,7 @@ export function makePalm(kit) {
   /** Puts a page on the glass. way: 1 it comes from the right, -1 one goes back, 0 it is simply there */
   function lay(id, way = 0) {
     if (!tree) read(); const p = tree && (tree.pages[id] || tree.pages[tree.home]); if (!p) return false; const same = page === p.id && way === 0; if (!same) { scroll = run = 0; for (const c of cells) { c.on = c.near = c.want = c.want2 = c.sink = c.pop = c.sure = 0; } about = null; } page = p.id; pageRev = p.rev; title = p.word || ''; used = 0; let c = 0, r = 0;
-    for (const n of p.rows || []) { if (!n) continue; if (n.t === 'gap') { if (c) { c = 0; r++; } continue; } if (used >= SLOTS) break; const s = cells[used++], wide = n.t === 'slide'; if (wide && c || c > 3) { c = 0; r++; } if (s.node !== n) { s.node = n; s.sure = 0; } s.slide = wide; s.row = r; s.x = wide ? 0 : (c - 1.5) * PITCH; s.y = TOP - PITCH * (r + 0.5); s.sign = wide ? 63 : sheets.sign(n.svg); hueOf(s, n.hue); s.lit = truth(n, 'lit'); s.off = truth(n, 'off') ? 1 : 0; if (wide) s.value = share_(n); if (!same) s.on = s.lit ? 1 : 0; if (wide) r++; else c++; }
+    for (const n of p.rows || []) { if (!n) continue; if (n.t === 'gap') { if (c) { c = 0; r++; } continue; } if (used >= SLOTS) break; const s = cells[used++], wide = n.t === 'slide'; if (wide && c || c > 3) { c = 0; r++; } if (s.node !== n) { s.node = n; s.sure = 0; } s.slide = wide; s.row = r; s.x = wide ? 0 : (c - 1.5) * PITCH; s.y = TOP - PITCH * (r + 0.5); s.sign = wide ? 127 : sheets.sign(n.svg); hueOf(s, n.hue); s.lit = truth(n, 'lit'); s.off = truth(n, 'off') ? 1 : 0; if (wide) s.value = share_(n); if (!same) s.on = s.lit ? 1 : 0; if (wide) r++; else c++; }
     for (let i = used; i < SLOTS; i++) cells[i].node = null; if (c) r++; const say = p.note || ((p.rows || []).some((n) => n && n.does) ? '' : used ? null : EMPTY); noteRow = say !== null ? r++ : -1; noteSay = say; rows = r; if (way) { slide = way * 0.013; slideA = 0; } hueC.setStyle(p.hue || '#B04BFF', THREE.LinearSRGBColorSpace); polled = 9; lead.set(hueC.r, hueC.g, hueC.b); scroll = clamp(scroll, 0, most()); return true;
   }
   const lead = V(1, 0.07, 0.66), most = () => Math.max(0, rows - SEEN) * PITCH;
@@ -170,7 +170,7 @@ export function makePalm(kit) {
   function ahead(n = 1) { while (n-- > 0 && queue.length) { const o = queue.shift(); if (o.word) sheets.word(o.word); if (o.svg) sheets.sign(o.svg); } }
 
   // ═══════════════════════════════════════════════════════════════ where it stands ═══
-  const eye = () => play.eye, held = (i) => !!(play.toysHold && play.toysHold[i] || play.oraclesHold && play.oraclesHold[i] || kit.air && kit.air.mine && kit.air.mine[i]); let play = null, now = 0;
+  const eye = () => play.eye, aims = (i) => { if (!open || i === hand || hands[i].kind !== 'wand' || !pads[i].ok) return false; a_.copy(pads[i].o).applyMatrix4(back); b_.copy(pads[i].d).transformDirection(back); const k = b_.z < -0.05 ? -a_.z / b_.z : -1; return k > 0 && k < 1.8 && Math.abs(a_.x + b_.x * k) < HW + 0.012 && Math.abs(a_.y + b_.y * k) < HH + 0.012; }, held = (i) => !!(kit.mods.scopes && kit.mods.scopes.grips[i] && !aims(i) || play.toysHold && play.toysHold[i] || play.oraclesHold && play.oraclesHold[i] || kit.air && kit.air.mine && kit.air.mine[i]); let play = null, now = 0;
   /** A palm before the face with the fingers up, and looked at: the one gesture that means the menu. Hands that talk come close to it, but nobody looks at them, and they do not rest.
    *  The page has the rule (kit.raised), it asks the same for the menu that floats. 1: upright. 2: as one holds a phone, lower and laid back */
   let gaze = 0; const quick = [0, 0], sure = [false, false]; function raised(h) { if (!h.live || h.kind !== 'skin' || h.fist > 0.4) return 0; gaze = a_.copy(h.palm).sub(eye()).normalize().dot(play.look); if (kit.raised) return kit.raised(h, eye(), play.look); const d = a_.copy(h.palm).sub(eye()).length(); return d > 0.16 && d < 0.62 && -a_.divideScalar(d).dot(h.N) > 0.74 && gaze > 0.80 && h.F.y > 0.5 && h.N.y < 0.5 ? 1 : 0; }
@@ -192,6 +192,7 @@ export function makePalm(kit) {
   /** sent: a bead sent it away. Then a palm that is still up does not get it back, it has to come down first */
   function hide(sent = true) { if (!open) return; letGo(); open = false; rest = 0.5; if (sent) spend(); hand = free ? -1 : hand; grab = -1; homeSick = 0; }
   const spend = () => { for (let i = 0; i < 2; i++) { spent[i] = true; up[i] = down[i] = 0; } };
+  let turned = 0; const again = () => { turned = sheets.turn; for (let i = 0; i < used; i++) if (cells[i].node && !cells[i].slide) cells[i].sign = sheets.sign(cells[i].node.svg); foots.forEach((s, i) => { s.sign = sheets.sign(FOOTS[i][3]); }); label(); };
   const label = () => { foots[1].sign = sheets.sign(free ? HOLD[1] : FOOTS[1][3]); };
 
   // ---- 🎹 it makes room ---- a panel that hangs by itself stands neither before something that is played nor in it, but over it like a sheet of music, or beside it.
@@ -316,7 +317,7 @@ export function makePalm(kit) {
   function text(s, x, y, cap, side, wide, r, g, b, alpha, clip, z = 0.002) { const w = sheets.word(s); if (!w) return; const k = cap / 28, l = Math.min(w.w * k, wide), h = 48 * k; put(x - (side < 0 ? 6 * k - l / 2 : 0), y, l, h, z, w.u, w.v, w.du, w.dv, r, g, b, 1, alpha, clip, 0); }
   function bead(s, x, y, size, alpha, clip) { const k = size * (1 + 0.10 * s.near + 0.10 * Math.sin(s.pop * Math.PI) - 0.07 * s.sink); put(x, y, k * 2 / 0.78, k * 2 / 0.78, mix(LIFT, 0.0005, s.sink), s.sign, Math.min(1, s.on + s.pop * 0.6), s.off, 0, s.r, s.g, s.b, 0, alpha, clip, s.near); }
   function paint(dt) {
-    n = 0; slide = ease(slide, 0, dt, 0.05); slideA = Math.min(1, slideA + dt / 0.15); const at = slideA;
+    if (turned !== sheets.turn) again(); n = 0; slide = ease(slide, 0, dt, 0.05); slideA = Math.min(1, slideA + dt / 0.15); const at = slideA;
     for (let i = 0; i < 4; i++) { const s = foots[i], dim = i === 0 && !trail.length && tree && page === tree.home ? 1 : 0; s.off = ease(s.off, dim, dt, 0.1); bead(s, s.x, s.y + 0.0005, 0.0088, 1, 0); }
     for (let i = 0; i < 4; i++) { const s = foots[i]; text(i === 1 && free ? HOLD[0] : FOOTS[i][1], s.x, FOOTY - 0.0125, 0.0040, 0, PITCH - 0.003, 1, mix(0.90, 0.80, s.off), 1, 1 - 0.45 * s.off, 0); }
     for (let i = 0; i < used; i++) { const s = cells[i], y = s.y + scroll; if (y < FOOT - PITCH || y > TOP + PITCH) continue; if (s.slide) put(slide, y - 0.0050, TRAVEL + 0.028, 0.026, 0.0015, s.value, 0, 0, 0, s.r, s.g, s.b, 2, at, 1, s.near); else bead(s, s.x + slide, y + 0.0038, BEAD, at, 1); }
@@ -363,7 +364,9 @@ export function makePalm(kit) {
     toggle(i) { if (!kit.presenting()) return false; if (open) { hide(true); spent[0] = spent[1] = false; return false; } rest = 0; carry(i); return true; },
     /** Shows a page. i: the hand that carries it, or -1: it hangs in the air, and stays on the hand it is on */
     show(id, i = -1) { if (!kit.presenting()) return false; read(); if (!tree) return false; if (!open) { if (i >= 0) carry(i); else { begin(); seen_ = NaN; hand = -1; free = true; grab = -1; const e = kit.me.eye || kit.me.p, l = kit.me.look; b_.set(l.x, 0, l.z); if (b_.lengthSq() < 1e-4) b_.set(0, 0, -1); b_.normalize(); aP.copy(e).addScaledVector(b_, 0.46); aP.y = e.y - 0.15; P.copy(aP); play = play || { eye: e, look: l, level: 3 }; label(); } trail.length = 0; } else if (i >= 0 && i !== hand) carry(i); if (id && tree.pages[id]) { if (page !== id) { if (page) trail.push(page); lay(id, 1); } } return true; },
-    get open() { return open; }, get hand() { return open ? hand : -1; }, get free() { return open && free; }, get near() { return near; }, get cost() { return cost; }, get page() { return page; },
+    get open() { return open; }, get hand() { return open ? hand : -1; }, get free() { return open && free; }, get near() { return near; },
+    /** Does this controller point at the glass? Then whatever its hand holds gives way, as it does for a finger that comes close. */
+    aims, get cost() { return cost; }, get page() { return page; },
     bench: {
       press(id) { const s = find(id); if (!s) return false; fire(s, -1); return true; }, page(id) { if (!tree) read(); return lay(id); }, scroll(r) { scroll = clamp(r * PITCH, 0, most()); run = 0; },
       cell(id) { const s = find(id); if (!s) return null; const y = s.foot >= 0 ? s.y : s.y + scroll; return V(s.x, y, 0).applyMatrix4(group.matrixWorld); }, at(x, y, z) { return V(x, y, z).applyMatrix4(group.matrixWorld); },
@@ -404,7 +407,7 @@ export function makeSheet(kit, el) {
       const word = make('span', { textContent: n.word }), b = make('button', { type: 'button', className: 'bead' + (br ? ' br' : '') }, make('i', {}, svg(n.svg)), word), bit = { n, b, word, sure: 0 }; br = false; c = (c + 1) % 4 || 4; b.dataset.id = n.id; if (n.t === 'go') b.dataset.go = ''; b.style.setProperty('--hue', n.hue || '#B04BFF'); if (n.does) { b.title = n.does; b.setAttribute('aria-description', n.does); for (const k of ['pointerenter', 'focus', 'click']) b.addEventListener(k, () => aim(n)); }
       b.addEventListener('click', (ev) => { if (n.t === 'go') { trail.push(page); build(n.page, true); return; } if (isLeave(n) && !(bit.sure > performance.now())) { bit.sure = performance.now() + 3000; refresh(); return; } bit.sure = 0; try { n.press(-1); } catch (e) { console.warn('[sensorium] ' + n.id, e); } refresh(); if (ev.detail && kit.canvas) kit.canvas.focus({ preventScroll: true }); /* whoever came with a mouse or a finger plays on in the room: left on the bead, the next Enter would send the instrument away again */ }); bits.push(bit); out.push(b); }
     noteSay = p.note || (bits.length ? '' : EMPTY); if (about) about = (p.rows || []).find((n) => n && n.id === about.id) || null;
-    rows.replaceChildren(...out); words(head, p.word || ''); back.style.visibility = p.id === m.home && !trail.length ? 'hidden' : ''; el.scrollTop = top; refresh(true); if (had || focus || parked && document.activeElement === shut) { const o = had && [...rows.querySelectorAll('[data-id]')].find((q) => q.dataset.id === had) || rows.querySelector('button, input'); parked = !o; (o || shut).focus({ preventScroll: true }); } return true;
+    rows.replaceChildren(...out); words(head, p.word || ''); head.style.fontSize = (p.word || '').length > 11 ? 'min(14px, 3.9vw)' : ''; back.style.visibility = p.id === m.home && !trail.length ? 'hidden' : ''; el.scrollTop = top; refresh(true); if (had || focus || parked && document.activeElement === shut) { const o = had && [...rows.querySelectorAll('[data-id]')].find((q) => q.dataset.id === had) || rows.querySelector('button, input'); parked = !o; (o || shut).focus({ preventScroll: true }); } return true;
   }
   function refresh(once) {
     if (!open_) return; const m = tree(), p = m && m.pages[page]; if (!p) { if (m) build(m.home); return; } if (p.rev !== rev && !once) { build(page); return; }
