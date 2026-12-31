@@ -152,6 +152,11 @@
   .status{ font-family:"IBM Plex Mono",monospace; font-size:13px; margin-top:10px; color:var(--dim); line-height:1.5; word-break:break-word; }
   .status b{ color:var(--ink); }
   .status .ok{ color:var(--cyan); } .status .warn{ color:var(--gold); } .status .bad{ color:#ff7aa8; }
+  .diag{
+    font-size:12px; border:1px dashed var(--line); border-radius:12px;
+    padding:9px 11px; background:rgba(13,4,25,.4);
+  }
+  .diag .relay{ color:var(--gold); }
   .room-code{
     font-family:"IBM Plex Mono",monospace; font-weight:600; letter-spacing:.3em; text-align:center;
     font-size:clamp(34px,9vw,54px); color:var(--gold); padding:14px 6px 8px;
@@ -274,12 +279,13 @@
 
         <section class="card" aria-label="Pair with monitor">
           <h2>Send points to a monitor</h2>
-          <p>Optional. If a third phone is on Monitor, type its room code here. Only landmark points and numbers travel — never video.</p>
+          <p>Optional. If a third phone is on Monitor, type its room code here. Only landmark points and numbers travel — never video. Direct phone-to-phone is tried first; if that path is blocked (some phones / routers refuse it), the encrypted points fall back through a TURN relay that only forwards them — it never sees video, because there is none.</p>
           <div class="code-row">
             <input class="code" id="roomInput" maxlength="6" placeholder="CODE" autocomplete="off" autocapitalize="characters" aria-label="Monitor room code">
             <button class="btn" id="connectBtn">Connect</button>
           </div>
           <p class="status" id="pairStatus">Not paired. This camera works fully on its own either way.</p>
+          <p class="status diag" id="pairDiag" aria-live="polite">Path: not paired yet · direct first, <span class="relay">TURN relay fallback</span> armed</p>
         </section>
 
         <section class="card" aria-label="Clap sync flash">
@@ -312,6 +318,7 @@
           <button class="btn" id="flashBothBtn">Flash both phones</button>
         </div>
         <p class="status" id="monStatus" style="text-align:center">Opening the room…</p>
+        <p class="status diag" id="monDiag" aria-live="polite">Path: waiting for a camera · direct first, <span class="relay">TURN relay fallback</span> armed — relay forwards encrypted landmark points only, never video</p>
         <p class="flash-time" id="monFlashTime"></p>
       </section>
 
@@ -349,7 +356,7 @@
       <li><b>Wiggle.</b> Then clap once and tap <b>Clap-sync flash</b> on both — the timestamps show how close the two phones' clocks feel. From the monitor, <b>Flash both phones</b> fires them together.</li>
       <li><b>Soak it.</b> Leave pose running 15–20 minutes and note heat and battery in the note field. That is the session-length truth.</li>
     </ol>
-    <p style="margin-top:12px"><b style="color:var(--ink)">Honest edges:</b> pose runs entirely on each phone (MediaPipe Pose, 33 landmarks). Nothing is recorded, no video leaves any phone, and closing the tab is the exit. If a monitor is paired, landmark points and readout numbers travel phone-to-phone over WebRTC; a public PeerJS broker only helps the phones find each other, then the data flows directly between them. Two-phone fusion and true triangulation are <b style="color:var(--ink)">not</b> implemented here — this page shows per-phone capacity and lets a monitor watch both. If pairing fails, each camera still works standalone; check the code, keep the monitor tab open, and retry.</p>
+    <p style="margin-top:12px"><b style="color:var(--ink)">Honest edges:</b> pose runs entirely on each phone (MediaPipe Pose, 33 landmarks). Nothing is recorded, no video leaves any phone, and closing the tab is the exit. If a monitor is paired, landmark points and readout numbers travel over WebRTC; a public PeerJS broker only helps the phones find each other. The data then flows directly between them when the network allows — and when a phone or router blocks every direct path, it falls back through a public TURN relay (Open Relay Project) that forwards the encrypted landmark points only, never video. The path line under Connect / the room code says which route actually opened: direct, STUN-assisted, or relay. Two-phone fusion and true triangulation are <b style="color:var(--ink)">not</b> implemented here — this page shows per-phone capacity and lets a monitor watch both. If pairing fails, each camera still works standalone; check the code, keep the monitor tab open, and retry.</p>
   </section>
 
   <footer>two eyes, one body — volume, not cone 🌙 · exit = close the tab</footer>
@@ -758,6 +765,7 @@ $("copyBtn").addEventListener("click", function(){
     "Battery: " + (state.battery==null ? "not reported by browser" : Math.round(state.battery*100)+"%" + (state.charging?" (charging)":"")),
     "Session: " + fmtSession(sessionMs()),
     "Monitor pairing: " + state.pairState,
+    "Path: " + $("pairDiag").textContent.replace(/\s+/g," ").trim(),
     "Last flash: " + (state.lastFlash ? clockStamp(state.lastFlash) : "—"),
     "Note: " + ($("noteField").value.trim() || "(none)")
   ];
@@ -774,7 +782,100 @@ $("copyBtn").addEventListener("click", function(){
 
 /* ---------- pairing: camera side (WebRTC via PeerJS broker) ---------- */
 var PEER_PREFIX = "gooae-sensorium-";
+/* ICE: direct (host) and STUN-assisted (srflx) paths are tried first;
+   TURN relay candidates are the fallback for phones/routers whose NAT
+   refuses every direct path — the A37 tripod-test failure, where the
+   room code appeared (broker fine) but the data channel never opened.
+   The relay only forwards DTLS-encrypted landmark points, never video.
+   Open Relay Project public credentials + PeerJS's own TURN as backup,
+   on ports 80/443 (UDP + TCP + TLS) to slip past strict firewalls. */
+var ICE_SERVERS = [
+  { urls: "stun:stun.l.google.com:19302" },
+  { urls: "stun:stun1.l.google.com:19302" },
+  { urls: "stun:stun2.l.google.com:19302" },
+  { urls: "stun:stun.cloudflare.com:3478" },
+  { urls: "stun:stun.relay.metered.ca:80" },
+  { urls: "turn:openrelay.metered.ca:80",
+    username: "openrelayproject", credential: "openrelayproject" },
+  { urls: "turn:openrelay.metered.ca:443",
+    username: "openrelayproject", credential: "openrelayproject" },
+  { urls: "turn:openrelay.metered.ca:443?transport=tcp",
+    username: "openrelayproject", credential: "openrelayproject" },
+  { urls: "turns:openrelay.metered.ca:443?transport=tcp",
+    username: "openrelayproject", credential: "openrelayproject" },
+  { urls: ["turn:eu-0.turn.peerjs.com:3478", "turn:us-0.turn.peerjs.com:3478"],
+    username: "peerjs", credential: "peerjsp" }
+];
+function peerOptions(){
+  return { config: { iceServers: ICE_SERVERS, iceCandidatePoolSize: 4, sdpSemantics: "unified-plan" }, debug: 1 };
+}
+var CONNECT_TIMEOUT_MS = 15000;
 function pairStatus(html){ $("pairStatus").innerHTML = html; }
+function pairDiag(html){ $("pairDiag").innerHTML = html; }
+function monDiag(html){ $("monDiag").innerHTML = html; }
+function iceStateWords(s){
+  return {
+    "new": "gathering paths…",
+    "checking": "checking paths — direct, STUN-assisted, and relay…",
+    "connected": "path open",
+    "completed": "path open (all checks done)",
+    "disconnected": "path wobbling — trying to hold on…",
+    "failed": "every path failed, relay included",
+    "closed": "path closed"
+  }[s] || s;
+}
+/* Name the route that actually won, from getStats candidate-pair. */
+function describePath(pc, done){
+  if(!pc || !pc.getStats){ done(null); return; }
+  pc.getStats().then(function(stats){
+    var byId = {}, pair = null;
+    stats.forEach(function(r){
+      byId[r.id] = r;
+      if(r.type === "candidate-pair" && (r.state === "succeeded" || r.nominated) && r.bytesSent != null){
+        if(!pair || (r.bytesSent + r.bytesReceived) > (pair.bytesSent + pair.bytesReceived)) pair = r;
+      }
+    });
+    if(!pair){ done(null); return; }
+    var local = byId[pair.localCandidateId], remote = byId[pair.remoteCandidateId];
+    var lt = local && local.candidateType, rt = remote && remote.candidateType;
+    if(lt === "relay" || rt === "relay") done("via <span class='relay'>TURN relay</span> — direct path was blocked, encrypted points are being forwarded");
+    else if(lt === "srflx" || rt === "srflx" || lt === "prflx" || rt === "prflx") done("direct, STUN-assisted — no relay needed");
+    else if(lt === "host" || rt === "host") done("direct on the local network — no relay needed");
+    else done(null);
+  }).catch(function(){ done(null); });
+}
+/* Watch one PeerJS data connection's ICE layer and report it plainly:
+   state changes, which candidate kinds this phone could gather
+   (relay = 0 after gathering means TURN itself was unreachable),
+   and which route finally carried the points. */
+function watchIce(conn, report){
+  var pc = conn && conn.peerConnection;
+  if(!pc){ report("Path: connecting… (this browser hides ICE detail)"); return; }
+  var gathered = { host:0, srflx:0, relay:0 };
+  function gatheredWords(){
+    return "candidates gathered here: local ×" + gathered.host +
+      " · STUN ×" + gathered.srflx + " · relay ×" + gathered.relay;
+  }
+  pc.addEventListener("icecandidate", function(ev){
+    if(ev.candidate && gathered[ev.candidate.type] != null) gathered[ev.candidate.type]++;
+  });
+  pc.addEventListener("icegatheringstatechange", function(){
+    if(pc.iceGatheringState === "complete" && pc.iceConnectionState !== "connected" && pc.iceConnectionState !== "completed"){
+      report("Path: " + iceStateWords(pc.iceConnectionState) + "<br>" + gatheredWords() +
+        (gathered.relay === 0 ? " — <span class='warn'>no relay candidate: TURN unreachable from this phone (VPN / Private DNS / firewall?)</span>" : ""));
+    }
+  });
+  pc.addEventListener("iceconnectionstatechange", function(){
+    var s = pc.iceConnectionState;
+    if(s === "connected" || s === "completed"){
+      describePath(pc, function(route){
+        report("Path: <span class='ok'>open</span> — " + (route || "route unnamed by this browser") + "<br>" + gatheredWords());
+      });
+    } else {
+      report("Path: " + iceStateWords(s) + "<br>" + gatheredWords());
+    }
+  });
+}
 function packet(){
   return {
     type:"packet", role:state.role, at:Date.now(),
@@ -802,6 +903,8 @@ setInterval(function(){
     try{ state.conn.send(packet()); }catch(e){}
   }
 }, 120);
+var connectAttempt = 0, connectTimer = null;
+function clearConnectTimer(){ if(connectTimer){ clearTimeout(connectTimer); connectTimer = null; } }
 $("connectBtn").addEventListener("click", function(){
   var code = $("roomInput").value.trim().toUpperCase().replace(/[^A-Z0-9]/g,"");
   if(code.length < 4){
@@ -812,40 +915,81 @@ $("connectBtn").addEventListener("click", function(){
     pairStatus("<span class='bad'>Pairing library didn't load</span> (CDN unreachable). This camera still works standalone — check WiFi and reload to retry pairing.");
     return;
   }
+  clearConnectTimer();
+  var attempt = ++connectAttempt;
   if(state.conn){ try{ state.conn.close(); }catch(e){} state.conn = null; }
   if(state.peer){ try{ state.peer.destroy(); }catch(e){} state.peer = null; }
   state.pairState = "connecting to " + code;
-  pairStatus("Reaching for room <b>" + code + "</b>…");
-  var peer = new Peer();
+  $("connectBtn").textContent = "Connect";
+  pairStatus("Reaching for room <b>" + code + "</b>… direct first, relay if the direct path is blocked. Giving it 15 seconds, no endless hanging.");
+  pairDiag("Path: asking the broker to introduce us…");
+  /* Hard timeout: broker + ICE + relay fallback all share 15s. If the
+     channel isn't open by then, say so plainly and arm a clean retry
+     instead of sitting on "Reaching…" forever. */
+  connectTimer = setTimeout(function(){
+    if(attempt !== connectAttempt) return;
+    if(state.conn && state.conn.open) return;
+    state.pairState = "timed out reaching " + code;
+    pairStatus("<span class='bad'>Couldn't open a path to the monitor in 15 seconds</span> — direct and relay both. Check: monitor tab open with this exact code, no VPN on either phone, Private DNS on Automatic. Then tap <b>Retry connect</b>. This camera keeps working standalone meanwhile.");
+    $("connectBtn").textContent = "Retry connect";
+    if(state.conn){ try{ state.conn.close(); }catch(e){} state.conn = null; }
+    if(state.peer){ try{ state.peer.destroy(); }catch(e){} state.peer = null; }
+  }, CONNECT_TIMEOUT_MS);
+  var peer = new Peer(peerOptions());
   state.peer = peer;
   peer.on("open", function(){
+    if(attempt !== connectAttempt) return;
+    pairDiag("Path: broker reached, monitor found — now opening the data path (direct → STUN → <span class='relay'>relay</span>)…");
     var conn = peer.connect(PEER_PREFIX + code.toLowerCase(), { reliable:false });
     state.conn = conn;
+    watchIce(conn, pairDiag);
     conn.on("open", function(){
+      if(attempt !== connectAttempt) return;
+      clearConnectTimer();
       state.pairState = "paired with monitor " + code;
       pairStatus("<span class='ok'>Paired with the monitor.</span> Landmark points + numbers are flowing — no video, ever. Start the camera if you haven't.");
       sendHello();
       try{ conn.send(packet()); }catch(e){}
+      /* The route may only be nameable a beat after open. */
+      setTimeout(function(){
+        if(attempt === connectAttempt && conn.open){
+          describePath(conn.peerConnection, function(route){
+            if(route) pairDiag("Path: <span class='ok'>open</span> — " + route);
+          });
+        }
+      }, 900);
     });
     conn.on("data", function(data){
       if(data && data.type === "flash") doFlash("monitor");
     });
     conn.on("close", function(){
+      if(attempt !== connectAttempt) return;
+      clearConnectTimer();
       state.pairState = "monitor disconnected";
       pairStatus("<span class='warn'>Monitor disconnected.</span> This camera keeps working standalone. Reconnect with the code whenever.");
+      pairDiag("Path: closed · direct first, <span class='relay'>TURN relay fallback</span> armed for the next try");
+      $("connectBtn").textContent = "Retry connect";
     });
     conn.on("error", function(){
+      if(attempt !== connectAttempt) return;
+      clearConnectTimer();
       state.pairState = "pairing error";
-      pairStatus("<span class='bad'>Connection to the monitor failed.</span> Keep the monitor tab open, double-check the code, same WiFi helps — then tap Connect again. Standalone still works.");
+      pairStatus("<span class='bad'>Connection to the monitor failed.</span> Keep the monitor tab open, double-check the code, same WiFi helps — then tap Retry connect. Standalone still works.");
+      $("connectBtn").textContent = "Retry connect";
     });
   });
   peer.on("error", function(err){
+    if(attempt !== connectAttempt) return;
+    clearConnectTimer();
     var t = err && err.type ? err.type : "";
     state.pairState = "pairing failed (" + t + ")";
+    $("connectBtn").textContent = "Retry connect";
     if(t === "peer-unavailable"){
       pairStatus("<span class='bad'>No monitor found with that code.</span> Is the third phone on Monitor with its tab open? Codes change when the monitor makes a new room.");
+      pairDiag("Path: broker reached, but no monitor is holding that code");
     } else {
       pairStatus("<span class='bad'>Pairing hit a snag</span> (" + (t || "network") + "). Same WiFi, monitor tab open, then retry. This camera is fine standalone meanwhile.");
+      pairDiag("Path: broker step failed (" + (t || "network") + ") — the data path was never reached");
     }
   });
 });
@@ -1010,12 +1154,33 @@ function openRoom(code){
   state.monCode = code;
   $("roomCode").textContent = code;
   $("monStatus").textContent = "Opening room " + code + "…";
-  var peer = new Peer(PEER_PREFIX + code.toLowerCase());
+  monDiag("Path: opening the room — direct first, <span class='relay'>TURN relay fallback</span> armed");
+  var peer = new Peer(PEER_PREFIX + code.toLowerCase(), peerOptions());
   state.monPeer = peer;
   peer.on("open", function(){
     $("monStatus").innerHTML = "Room <b>" + code + "</b> is open. Type it on Phone A and Phone B, tap Connect on each — points will start flowing here.";
+    monDiag("Path: room open, waiting for a camera · if a phone's direct path is blocked, its encrypted points arrive via <span class='relay'>TURN relay</span> instead");
   });
   peer.on("connection", function(conn){
+    monDiag("Path: a camera is knocking — opening the data path (direct → STUN → <span class='relay'>relay</span>)…");
+    watchIce(conn, monDiag);
+    var knockTimer = setTimeout(function(){
+      if(conn.open) return;
+      monDiag("Path: <span class='bad'>a camera knocked but no path opened in 15 seconds</span> — direct and relay both. On that phone: no VPN, Private DNS on Automatic, then tap Retry connect there. The room stays open.");
+      try{ conn.close(); }catch(e){}
+    }, CONNECT_TIMEOUT_MS);
+    conn.on("open", function(){
+      clearTimeout(knockTimer);
+      setTimeout(function(){
+        if(conn.open) describePath(conn.peerConnection, function(route){
+          if(route) monDiag("Path: <span class='ok'>open</span> — " + route);
+        });
+      }, 900);
+    });
+    conn.on("error", function(){
+      clearTimeout(knockTimer);
+      monDiag("Path: <span class='bad'>an incoming connection failed</span> — the room stays open; tap Retry connect on that camera.");
+    });
     conn.on("data", function(data){
       if(!data || typeof data !== "object") return;
       if(data.type === "packet"){
