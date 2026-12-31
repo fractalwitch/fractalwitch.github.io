@@ -67,12 +67,12 @@ Controllers become hands: the trigger pinches, the grip closes the fist (both gr
 
 Hold a palm up before your face, fingers up, or hold the hand as if there were a phone in it. A panel opens on that hand, and the other hand's index finger works it. Put the hand down and it goes. **Let go** leaves it hanging in the air, so both hands are free. With a controller, B or Y opens it; the other controller points, and its trigger presses.
 
-- **Sound**, **Music**, **Spells**, **Kaleidoscopes**, **Bubbles**, **Toybox**, **Air paint**, **Fractal spray** and **Build** are one press away. **Hang** has pins, windows, Shimmer, photos and, in a headset, **Move**, **Modes** the six modes, **Pulse** what makes it lower, higher and in time, **Room** your walls, the cones, Scan and the menu itself.
+- **Sound**, **Music**, **Spells**, **Bubbles**, **Tentacles**, **Kaleidoscopes**, **Toybox**, **Air paint**, **Fractal spray** and **Build** are one press away. **Hang** has pins, windows, Shimmer, photos and, in a headset, **Move**, **Walls** what the room is covered with and the six moods of the goo, **Pulse** what makes it lower, higher and in time, **Room** your walls, the cones, Scan and the menu itself.
 - The red **Stop** at the foot of every page silences everything.
 - To have the floating dock from before instead, open **Room** and press **Palm menu**. The dock then floats before you, and its **Palm menu** bead brings the palm back. The choice is remembered. If the panel cannot be loaded, the dock is used by itself.
 - While a panel has a hand, that hand does nothing else: no splash, no trail, no spell. Both fists still silence everything.
 
-**On a screen** a small band at the right edge has **Sound**, **Music** (key `7`), **Spells** (key `8`), **Spray** (key `;`), **Bubbles** (key `9`), **Scopes** (the kaleidoscopes, key `-`) and **Snap**, and a red **Stop** as soon as something sounds. Music, Spells, Spray, Bubbles and Scopes open the same pages as a sheet beside the picture. In this file, *in the dock* means the dock on a screen, or its page in this menu.
+**On a screen** a small band at the right edge has **Walls** (key `=` for the next ones), **Sound**, **Music** (key `7`), **Spells** (key `8`), **Spray** (key `;`), **Bubbles** (key `9`), **Tentacles** (key `[`), **Scopes** (the kaleidoscopes, key `-`) and **Snap**, and a red **Stop** as soon as something sounds. Walls, Music, Spells, Spray, Bubbles, Tentacles and Scopes open the same pages as a sheet beside the picture. In this file, *in the dock* means the dock on a screen, or its page in this menu.
 
 **Hide menu**, the tab on the upper edge of the dock, puts dock and band away with one click, and **Menu** brings them back (key `0`, except while something is snapped). It is remembered on this device; a phone begins with the menu away each time. While something sounds, a red **Stop** stays beside it. At a screen what makes the pulse lower and higher is called **Softer** and **Stronger** and stands with **Pulse**; both rest until the pulse runs. In a headset, and in the headset's own browser, the dock is as it was: **Lower**, **Raise**, and no tab.
 
@@ -142,6 +142,25 @@ Ten things to blow bubbles with, under **Bubbles** in the menu. What you press g
 - A hand with a blower does not play, grab or splash. A flat palm still opens the menu, and the blower steps aside for it. Both fists still silence everything, and the machine rests. With something in both hands, a kaleidoscope in one of them too, open both hands and shut them together, because holding tight is how one holds a stick; forearms crossed before the chest do it too.
 - Pops and notes belong to **Things** under Sound.
 - **Real breath is not built yet**, and the page never asks for a microphone.
+
+## Tentacles
+
+Eight squishy friends with suckers, under **Tentacles** in the menu. What you press goes into the hand that pressed; at a screen it appears before you. Pressed again it goes away, and **Put away** sends all of yours home.
+
+| | |
+|---|---|
+| **Slappy** | throw it at a wall. It sticks, and peels off slowly |
+| **Curly** | offer it a finger, and it winds round it |
+| **Anemone** | tickle it, or feed it a pearl from the toybox |
+| **Catcher** | it catches bubbles and throws them back |
+| **Choir** | five arms on a log. Stroke them, and they sing |
+| **Potty** | an arm in a flower pot. Pop a bubble on it, and it grows |
+| **Glove** | eight small arms on the back of your hand |
+| **Octo** | it walks over tables and up the walls |
+
+At a screen drag one, and flick it to throw. A slow headset has room for four of your own at once, a phone or a faster headset for six, a computer for ten; one more, and the oldest that nobody holds melts. Of your own there is one Octo, one Choir and a Glove for each hand. In the goo the drops keep away from a hand that holds or wears one. One hand holds one thing: a tentacle, a blower or a tube; only a Glove leaves the hand free for something else.
+
+In a headset pinch at one that lies far off, and it comes to your fingers. An Anemone, a Catcher or a Choir under the ceiling lets go by itself after 20 to 30 seconds. The mouth of *Vore* swallows tentacles too, and does not give them back.
 
 ## Kaleidoscopes
 
@@ -324,12 +343,13 @@ If the device it came from leaves, another carries on. Two headsets in two real 
 
 **How others look.** Somebody at a screen is a pair of floating goo eyes that look where that person looks. Somebody in a headset is a body of soft light with moving hands. Everybody has a colour of their own.
 
-**What is shared:** touches and rings, pins, the mode, the open mouth, toys (whoever took one last has it), windows, hung pictures and movies, YouTube videos, a shared tab, what is sprayed, instruments with their tempo and key, notes, spells, kaleidoscopes (what hangs, and the tube in a hand with its picture), what is built, and bubbles with what blows them. Everybody can pop everybody's. A window hangs in the same place for all, but its page runs on each device by itself: what you paint in it stays with you.
+**What is shared:** touches and rings, pins, what the walls are covered with and the mood of the goo, the open mouth, toys (whoever took one last has it), windows, hung pictures and movies, YouTube videos, a shared tab, what is sprayed, instruments with their tempo and key, notes, spells, kaleidoscopes (what hangs, and the tube in a hand with its picture), what is built, tentacles, and bubbles with what blows them. Everybody can pop everybody's. A window hangs in the same place for all, but its page runs on each device by itself: what you paint in it stays with you.
 **Movies for all.** A GIF or movie that you hang goes to the hub once and plays at the same second for everybody; whoever pauses it, pauses it for all. How loud it is, each decides alone: somebody else's movie begins with sound only where **Sound** is on already, otherwise press its sound bead. Up to 400 MB each and eight per person; what is too large, the others see as a still picture. The hub leaves 2 GB of its PC's disk free: with less than that it takes nothing that moves, the page and the hub's window say so, and the page asks again by itself. A YouTube video hangs for all, but each device asks YouTube only when somebody presses play on it there.
 A shared tab goes straight from the PC to the others in the same network, not through the hub. If it does not arrive, that network keeps its devices apart; a phone's own hotspot, or a cable, helps.
 With a hub from before edition 3, what moves hangs only on your own device, and the others see a still picture. The page says so once.
 If you ever go back to such an older hub: this one leaves its movies in `sensorium-hub-clips` in the folder for temporary files (`%TEMP%` on Windows) when it is stopped hard. The next start of this hub clears them; an older one knows nothing of them, so delete that folder by hand.
-**Not shared:** the oracles and what you paint in the air. Everybody has their own, and the others do not see them. In a shared room `Esc` closes Air paint but leaves the toybox open, because the toybox belongs to everybody. A projected wall shows no oracles.
+**Walls for all.** Whoever changes the walls changes them for everybody. With a hub from before this edition that works too: whoever has the room tells it to who comes later, and settles it when two choose at one moment. Only when all have left it is forgotten. If a page cannot fetch what the others have, it says so and stays as it was. A page from before this edition stays in the goo.
+**Not shared:** the oracles, what you paint in the air, and a scan you opened: the others see the splats that were there before it. Everybody has their own, and the others do not see them. In a shared room `Esc` closes Air paint but leaves the toybox open, because the toybox belongs to everybody. A projected wall shows no oracles.
 
 **Whose sound.** Nobody can switch sound on for somebody else, or start or raise a pulse on their device: of a pulse others see only the light. Notes, spells and bubbles of the others are heard only where **Sound** is on already, and then with your own volume and ceiling. **Stop, from anybody, silences everybody.** If the line is down at that moment, the page says so and the Stop arrives as soon as the line is back.
 
@@ -338,9 +358,27 @@ If you ever go back to such an older hub: this one leaves its movies in `sensori
 **The wall:** `http://localhost:8480/wall` shows one wall of the room as a flat picture for a projector. *Full screen* first (`F`), then drag the four corners onto the corners of the real wall; `1` to `4` choose a corner, the arrows move it finely (with `Shift` faster).
 `T` shows a grid with a circle that should look round, `W` takes the next wall, `M` mirrors it for a projector behind the wall, `P` lets the mouse paint, `Esc` hides the tools. The corners are remembered for each wall. It also works without a hub, at `?view=wall`.
 
-**What the hub knows.** Head, hands, the room's surfaces, touches, toys, windows, instruments, kaleidoscopes, notes, spells, bubbles, sprays, whether a pulse runs, and pictures and movies you hang (without their file names) go to the hub and from there to the others in the room. Not to the internet. A movie lies in a folder for temporary files on that PC for as long as it hangs, and is deleted about a minute later or when the hub closes; everything else is only in memory and forgotten when it closes. It keeps only its certificate, a secret and the join code, in `.sensorium-hub` in your user folder; `--new-code` makes a new code. Whoever has the code can come in, and a device inside could pretend to be the headset whose room counts, so give it only to people you trust. `--no-lan` keeps it to this PC, `--lan-ip` helps when it picks the wrong network.
+**What the hub knows.** Head, hands, the room's surfaces, touches, toys, windows, instruments, kaleidoscopes, notes, spells, bubbles, tentacles, sprays, what the walls are covered with, whether a pulse runs, and pictures and movies you hang (without their file names) go to the hub and from there to the others in the room. Not to the internet. A movie lies in a folder for temporary files on that PC for as long as it hangs, and is deleted about a minute later or when the hub closes; everything else is only in memory and forgotten when it closes. It keeps only its certificate, a secret and the join code, in `.sensorium-hub` in your user folder; `--new-code` makes a new code. Whoever has the code can come in, and a device inside could pretend to be the headset whose room counts, so give it only to people you trust. `--no-lan` keeps it to this PC, `--lan-ip` helps when it picks the wrong network.
 
-## Six modes
+## Walls: goo, or something else
+
+**Walls** in the menu changes what the room is covered with. Key `=` goes from one to the next. It takes about a second, and both the walls and the look you last had on them are remembered on this device.
+
+| | |
+|---|---|
+| **Goo** | the room as it always was, with its six moods, see below |
+| **Calm** | no goo. **Clear** is your real room and nothing else, **Daylight** a window of warm light on a large wall before you, **Dusk** a violet evening with a rose hem along the floor, **Stars** small ones over your head |
+| **Rainbow** | dichroic film, whose colours walk as you walk: **Sheets**, **Pleats**, **Cut glass**, **Cellophane**, **Rosettes**, and **Sunlight**, where bare walls catch the coloured light. **Room shows** sets how much of the real room comes through |
+| **Splats** | soft splats of paint: **Strokes**, **Petals**, **Reef**, **Galaxy**, and **My scan**, a place you scanned yourself |
+
+- A clap, a flick of the stick of the right controller, or a press on the look goes to the next look. Keys `1` to `6`, `V` and the beads of the six moods bring the goo back, in that mood.
+- All walls answer a hand. In Calm a small light lies under it, film dents, and splats fly up and come home. Pins become small jewels wherever there is no goo. A door or a window that the headset finds late, or somewhere else, fades out and in, and is painted in the plane of its wall when it stands no more than 15 cm before it.
+- Toys, creatures, spells, bubbles, spray, pictures, Build and the pulse go on in all of them. A mouth (**Vore**) opens only in the goo.
+- **In Calm nothing of the goo is worked out or drawn.** It is also the lightest of the four, if a headset gets warm.
+- **Your own scan.** Drop a Gaussian splat file (`.ply`, `.splat` or `.spz`) on the page, or press **Open a scan** under Splats. It is read on your device and goes nowhere. In a headset take it in one hand to move it and in both to size it; at a screen drag it, and the wheel sizes it. **Turn upright** and **Life size** help with files that lie on their side or have odd measures. A scan comes in about two seconds and goes in one and a half, so that nothing flashes. At life size in your own room it is half as strong on the floor round your feet, so that you see what lies there: still look before you walk. Open the file before you go into the headset's room; it is not kept for the next visit.
+- If a part cannot be loaded, the page says so and the goo stays as it was.
+
+### Six moods of the goo
 
 **Bloom**, the home. **Veil**, the grey room painted over in violet and rose, goo sparse. **Flood**, the swarm fills the room. **Mirror**, planes reflect goo and a
 body of soft light made from your head and hands (walls only; furniture mirrors just the goo), and each other. **Threshold**, one breathing skin over everything, for the pulse; in your own room it is thin enough to see through. **Vore**: touch the surface it
@@ -358,7 +396,7 @@ shall open in, or look at it; the goo of the whole room runs across the corners 
 
 ## For whoever works on it
 
-The room itself is one file, `modules/sensorium-smart-surfaces.html`. What is played is beside this file in `js/`: `voice` (all sound but the pulse), `toysound`, `instruments`, `fractal`, `palm`, `snap`, `spells`, `carry` (Move), `pocket` (thumbs and map, on screens that are touched) and `held` (AR on a phone), `cinema` (everything that moves, and its sound), `spray`, `bubbles` (the soap film and how it moves) and `blowers` (what blows it, which needs `bubbles`), `scopes` (the kaleidoscopes as things) with `optics` (their pictures). Each is fetched when wanted and hangs on the object `kit` of the page; without any of them the page works as it did before. After a change there raise `EDITION` in the page, or browsers keep the old file.
+The room itself is one file, `modules/sensorium-smart-surfaces.html`. What is played is beside this file in `js/`: `voice` (all sound but the pulse), `toysound`, `instruments`, `fractal`, `palm`, `snap`, `spells`, `carry` (Move), `pocket` (thumbs and map, on screens that are touched) and `held` (AR on a phone), `cinema` (everything that moves, and its sound), `spray`, `bubbles` (the soap film and how it moves) and `blowers` (what blows it, which needs `bubbles`), `tentacles`, `scopes` (the kaleidoscopes as things) with `optics` (their pictures), and for the walls `walls` (all surfaces as one drawing, Calm, and pins without goo), with `film` and `splats` standing on it. Each is fetched when wanted and hangs on the object `kit` of the page; without any of them the page works as it did before. What covers the walls is asked for with `setBase(b, look)` in the page (0 goo, 1 calm, 2 rainbow, 3 splats); a new cover needs an entry in `BASES` and the few functions that `film` has. After a change there raise `EDITION` in the page, or browsers keep the old file.
 
 `?bench=1` puts the inside on `window.__sens`; with it, nothing of `js/` is fetched before somebody asks. `&js=all` loads it as for a visitor (the spray, the bubbles and the kaleidoscopes come by themselves only where they were used before: `sensorium.tried` in the browser's storage), `&js=none` plays an empty folder, `&js=voice,palm` only those. The Dev panel shows costs, and after a headset session a report to copy: frame times for each mode, granted WebXR modules, planes seen, browser errors.
 
@@ -376,12 +414,17 @@ As of 30 December 2026.
 
 **Speed.** In the emulated headset the page's own script takes about 0.9 ms a picture while nothing is open, the same as before there were instruments, and about 1.8 ms with the chest open, two oracles, four instruments playing, the menu and two large spells in the air. A GIF, a movie with sound and a wall full of spray add less than half a millisecond to that; a movie costs its decoding besides, and the spray is work for the graphics chip, which was not timed here on anything like a Quest. That only says that nothing stumbles on this computer; a Quest 2 is many times slower. The page lowers its own detail when pictures come late. Sixty bubbles cost about 0.15 ms of script and one more drawing for each eye, whatever blows them about 0.1 ms and up to three more. While none are out they cost nothing you could measure. If it stutters, close live windows first: they are by far the most expensive thing. Then send away an instrument or two, and what hangs of the kaleidoscopes. After a headset visit the Dev panel has a report with the frame times; *Copy the report* there is what this section still needs.
 
+**Walls and tentacles.** With nothing new chosen the page is what it was before them: at a stopped clock the pictures of all six moods differ from the old page in at most 75 of 921,600 dots and there by 1 in 255, no more than two runs of the same page differ from each other (in a phone-sized window at most 171 of 329,160 dots, single ones by up to 12, as between two runs of the new page), and drawings, triangles, programs, pictures in memory and files fetched are the same, in the emulated headset too. The new parts come only when first pressed. In the emulated headset one picture took, in script and drawings: goo 1.2 ms and 32, Calm (Clear) 0.6 and 12, Rainbow 0.7 and 20, Splats 0.6 and 22; four tentacle toys add about 0.3 ms and 6 to 8 drawings. The work for the graphics chip was not timed on anything like a Quest. All twelve changes from one kind of walls to another take 1.0 to 1.2 seconds. In them, and while the head was shaken in each of the fourteen looks over a grey room, no twenty-fifth of the picture changed by more than 12 percent of full brightness within a tenth of a second. A bright scan that comes, goes or is made as large as life in a dark room changed it by up to 18 percent. Forty changes in a row left one small shape more in the graphics memory and no pictures.
+All of this was seen on a screen and in the emulated headset only: **no film, splat, Calm room or tentacle has been seen through a real headset or held with a real hand yet**, and the scan was tried with files made for the test, not with a real one.
+
 **Flashing.** Between modes no part of the picture changes by more than a quarter of full brightness within a tenth of a second, and the picture as a whole by no more than a twentieth. This was measured on a screen, not with a certified flash test, and before instruments and spells were added; those are built to the same limits. The kaleidoscopes were measured by themselves: no patch of a sixteenth of the picture's width changes by more than a quarter of full brightness within a tenth of a second, and the whole picture by no more than a sixteenth. Single lines in Polyrhythm and Fractal, half that size, go up to two fifths. With *Motion: Calm* they stay under a quarter, too. While a picture opens or closes before the eyes, a small patch was seen to change by up to a third. Polyrhythm and Fractal whirl a little slower here than on their own pages, for this reason.
 
 Thirty bubbles popped at once in the emulated headset changed the picture as a whole by 0.4 percent of full brightness, and a fiftieth of its area by more than a tenth.
 
 **Known limits**
 
+- A scan covers glass and bubbles that hang nearer than it does.
+- A hand that closes round a tentacle is a fist too: with the other one empty and shut for a second it is silence. Shut both in one stroke and it comes at once.
 - In a headset six sprays are seen at a time, the nearest first; four or three where the device is slow. The others are kept.
 - Hands, goo and sparks are drawn behind a YouTube player, never before it.
 - A movie that the browser cannot decode (some HEVC files from phones, for instance) is refused with a sentence. Another format helps.

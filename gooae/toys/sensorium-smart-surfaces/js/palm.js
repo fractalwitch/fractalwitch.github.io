@@ -28,7 +28,7 @@ const HOLD = ['Hold', 'M7.500 12.500V6.800a1.500 1.500 0 0 1 3 0V11M10.500 11V5a
 function silence(kit) {
   const m = kit.mods || {}, page = kit.hush || kit.menu && kit.menu() && kit.menu().hush; if (page) { try { page(); return; } catch (e) { console.warn('[sensorium] stop', e); } }
   const ask = (o, f) => { try { if (o && o[f]) o[f](); } catch (e) { console.warn('[sensorium] stop', e); } };
-  if (kit.sub && kit.sub.calibrating) try { kit.sub.calibrate(false); } catch { /* it was not tuning */ } ask(m.voice, 'silence'); ask(m.instruments, 'hush'); ask(m.spells, 'end'); ask(m.blowers, 'hush'); ask(m.scopes, 'hush'); ask(kit.sub, 'stop'); ask(kit, 'changed');
+  if (kit.sub && kit.sub.calibrating) try { kit.sub.calibrate(false); } catch { /* it was not tuning */ } ask(m.voice, 'silence'); ask(m.instruments, 'hush'); ask(m.spells, 'end'); ask(m.blowers, 'hush'); ask(m.tentacles, 'hush'); ask(m.scopes, 'hush'); ask(kit.sub, 'stop'); ask(kit, 'changed');
 }
 const isLeave = (n) => n.id === 'exit' || n.id === 'leave';
 const truth = (n, f) => { try { return !!(n[f] && n[f]()); } catch { return false; } };
@@ -398,7 +398,7 @@ export function makeSheet(kit, el) {
   el.replaceChildren(make('header', {}, back, head, halt, shut), rows, line);
   /** What was said has the line first, then the bead under the pointer or the focus, then what the page itself has to say. A reader hears of the bead by its description, so then the line keeps still. */
   function speak() { const said_ = toldT > performance.now(); let w = said_ ? told : tells(about); const own = !!w && !said_; if (!w) try { w = typeof noteSay === 'function' ? noteSay() : noteSay; } catch { /* no words then */ } attr(line, 'aria-live', own ? 'off' : 'polite'); words(line, w || ''); }
-  const aim = (n) => { if (!n.does || about === n) return; about = n; speak(); };
+  let still = false; const aim = (n) => { if (!n.does || about === n || still) return; about = n; speak(); };
   const attr = (o, k, v) => { if (v === null) { if (o.hasAttribute(k)) o.removeAttribute(k); } else if (o.getAttribute(k) !== v) o.setAttribute(k, v); }, words = (o, s) => { if (o.textContent !== s) o.textContent = s; };
   function build(id, focus) {
     const m = tree(), p = m && (m.pages[id] || m.pages[m.home]); if (!p) return false; const had = document.activeElement && rows.contains(document.activeElement) ? document.activeElement.dataset.id : null, top = page === p.id ? el.scrollTop : 0; if (page !== p.id) { about = null; toldT = 0; } page = p.id; rev = p.rev; bits = []; const out = []; let c = 0, br = false;
@@ -407,7 +407,7 @@ export function makeSheet(kit, el) {
       const word = make('span', { textContent: n.word }), b = make('button', { type: 'button', className: 'bead' + (br ? ' br' : '') }, make('i', {}, svg(n.svg)), word), bit = { n, b, word, sure: 0 }; br = false; c = (c + 1) % 4 || 4; b.dataset.id = n.id; if (n.t === 'go') b.dataset.go = ''; b.style.setProperty('--hue', n.hue || '#B04BFF'); if (n.does) { b.title = n.does; b.setAttribute('aria-description', n.does); for (const k of ['pointerenter', 'focus', 'click']) b.addEventListener(k, () => aim(n)); }
       b.addEventListener('click', (ev) => { if (n.t === 'go') { trail.push(page); build(n.page, true); return; } if (isLeave(n) && !(bit.sure > performance.now())) { bit.sure = performance.now() + 3000; refresh(); return; } bit.sure = 0; try { n.press(-1); } catch (e) { console.warn('[sensorium] ' + n.id, e); } refresh(); if (ev.detail && kit.canvas) kit.canvas.focus({ preventScroll: true }); /* whoever came with a mouse or a finger plays on in the room: left on the bead, the next Enter would send the instrument away again */ }); bits.push(bit); out.push(b); }
     noteSay = p.note || (bits.length ? '' : EMPTY); if (about) about = (p.rows || []).find((n) => n && n.id === about.id) || null;
-    rows.replaceChildren(...out); words(head, p.word || ''); head.style.fontSize = (p.word || '').length > 11 ? 'min(14px, 3.9vw)' : ''; back.style.visibility = p.id === m.home && !trail.length ? 'hidden' : ''; el.scrollTop = top; refresh(true); if (had || focus || parked && document.activeElement === shut) { const o = had && [...rows.querySelectorAll('[data-id]')].find((q) => q.dataset.id === had) || rows.querySelector('button, input'); parked = !o; (o || shut).focus({ preventScroll: true }); } return true;
+    rows.replaceChildren(...out); words(head, p.word || ''); head.style.fontSize = (p.word || '').length > 11 ? 'min(14px, 3.9vw)' : ''; back.style.visibility = p.id === m.home && !trail.length ? 'hidden' : ''; el.scrollTop = top; refresh(true); if (had || focus || parked && document.activeElement === shut) { const o = had && [...rows.querySelectorAll('[data-id]')].find((q) => q.dataset.id === had) || rows.querySelector('button, input'); parked = !o; still = !had && !!p.still; (o || shut).focus({ preventScroll: true }); still = false; }      /* a page may ask that its first bead, only because the focus has to begin somewhere, does not speak over what the page itself has to say */ return true;
   }
   function refresh(once) {
     if (!open_) return; const m = tree(), p = m && m.pages[page]; if (!p) { if (m) build(m.home); return; } if (p.rev !== rev && !once) { build(page); return; }
@@ -415,7 +415,7 @@ export function makeSheet(kit, el) {
   }
   el.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); silence(kit); api.close(); const s = kit.mods.snap; if (s && s.on) { s.free(); kit.changed(); } } });      // Escape is silence wherever it is pressed, and closes this as well
   const api = { get page() { return open_ ? page : null; }, get isOpen() { return open_; }, refresh, /** the page has something to say, and its own line is behind this sheet */ said(text, sec = 6) { told = text; toldT = performance.now() + sec * 1000; if (open_) speak(); },
-    open(id) { const m = tree(); if (!m) return false; if (!open_) { from = document.activeElement; trail.length = 0; } else if (page && page !== id) trail.push(page); open_ = true; toldT = 0; el.hidden = false; build(id || m.home, true); clearInterval(timer); timer = setInterval(() => { if (!document.hidden) refresh(); }, 250); if (kit.changed) kit.changed(); return true; },
+    open(id) { const m = tree(); if (!m) return false; if (!open_) { from = document.activeElement; trail.length = 0; about = null; } else if (page && page !== id) trail.push(page); open_ = true; toldT = 0; el.hidden = false; build(id || m.home, true); clearInterval(timer); timer = setInterval(() => { if (!document.hidden) refresh(); }, 250); if (kit.changed) kit.changed(); return true; },
     close() { if (!open_) return; const mine = el.contains(document.activeElement); open_ = false; el.hidden = true; clearInterval(timer); if (mine) (from && from.isConnected && from !== document.body && from.offsetParent ? from : kit.canvas).focus({ preventScroll: true }); from = null; if (kit.changed) kit.changed(); },
     toggle(id) { if (open_ && (!id || page === id)) api.close(); else api.open(id); return open_; } };
   return api;

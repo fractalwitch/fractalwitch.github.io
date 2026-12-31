@@ -71,11 +71,11 @@ export function makeCarry(kit) {
     if (L && kit.toys.active && kit.toys.chest.a > 0.6 && hyp(kit.toys.chest.x - q.x, kit.toys.chest.y + 0.035 - q.y, kit.toys.chest.z - q.z) < 0.125 + more) return true;
     if (O && kit.oracles.awake) for (const o of O) { if (o.bad || o.state < 1 || o.state > 9) continue; const out = o.state > 6 && o.c, p = out ? o.me.p : o.p; if (hyp(p.x - q.x, p.y - q.y, p.z - q.z) < (out ? (o.c.span * 0.6 + o.c.r) * o.me.size + 0.05 : 0.09) + more) return true; }
     if (kit.builder.active) { const B = kit.builder.state; for (let k = 0; k < B.nMarks; k++) { const m = B.marks[k]; if (hyp(m.x - q.x, m.y - q.y, m.z - q.z) < 0.07 + more) return true; } }
-    { const C = kit.mods.scopes, W = kit.mods.blowers; if (C && C.near && (C.near(q, more) || C.near(b_, more)) || W && W.near && (W.near(q, more) || W.near(b_, more))) return true; }      // a kaleidoscope that hangs there, or the machine
+    { const C = kit.mods.scopes, W = kit.mods.blowers, X = kit.mods.tentacles; if (C && C.near && (C.near(q, more) || C.near(b_, more)) || W && W.near && (W.near(q, more) || W.near(b_, more)) || X && X.near && (X.near(q, more) || X.near(b_, more))) return true; }      // a kaleidoscope that hangs there, or the machine, or something with arms that sits on the wall
     for (const p of P) { if (p.awake < 0.4 || p.bye) continue; jointAt(h, 9, a_).applyMatrix4(p.s.inv); if (Math.abs(a_.y - (p.s.slip || 0)) > 0.13) continue; for (const b of p.row) if (hyp(b.x - a_.x, b.z - a_.z) < 0.045 * p.g + more) return true; } return false;
   }
   /** A picture as large as its wall is everywhere behind whatever somebody does in the air before it. */
-  const kept = (g) => { if (g.hit.w > 0.5) return false; if (kit.air.active || kit.builder.active || kit.mods.spray && kit.mods.spray.active || kit.mods.blowers && kit.mods.blowers.holding) return true; const o = hands[1 - g.i]; return o.live && o.on > 0.5 && (o.kind === 'skin' || o.kind === 'wand') && o.pp.distanceTo(hands[g.i].pp) < 0.24; };
+  const kept = (g) => { if (g.hit.w > 0.5) return false; if (kit.air.active || kit.builder.active || kit.mods.spray && kit.mods.spray.active || kit.mods.blowers && kit.mods.blowers.holding || kit.mods.tentacles && kit.mods.tentacles.holding) return true; const o = hands[1 - g.i]; return o.live && o.on > 0.5 && (o.kind === 'skin' || o.kind === 'wand') && o.pp.distanceTo(hands[g.i].pp) < 0.24; };
   const inward = (h) => h.kind === 'skin' && a_.copy(play.eye).sub(h.palm).normalize().dot(h.N) > 0.62 && h.F.y > 0.2;      // a pinch in a palm that looks at the face is the headset's own
   /** 'aim': its fingers are closing at a picture. Nobody else gets that pinch, but a tap is still a tap. 'carry': it has one, or lies on one that it has just let go of */
   const claim = (i, whole, as = 'carry') => { mine[i] = true; kit.hold[i] = as; play.toysHold[i] = true; if (whole) { kit.mute.hand[i] = Math.max(kit.mute.hand[i], 1); kit.mute.pair = 1; } };
@@ -94,7 +94,7 @@ export function makeCarry(kit) {
       if (open) { release(g); if (skinned(g)) claim(i, false); return; } g.soft = g.pull < (wand ? 0.40 : 0.56) ? g.soft + dt : 0; if (!(g.soft > 0 && g.soft < 0.25)) meet(g); claim(i, true); return; }
     meet(g);
     if (g.linger > 0) { if (!open || skinned(g) || g.linger > 1.15) { claim(i, false); g.armed = false; return; } g.linger = 0; }
-    const busy = took || kit.toys.mine[i] || kit.oracles.mine[i] || kit.air.mine[i] || !!(kit.mods.spray && kit.mods.spray.mine && kit.mods.spray.mine[i]) || !!(kit.mods.blowers && kit.mods.blowers.mine[i]), may = on && !busy && !(kit.mute.hand[i] > 0) && play.free > 0.45 && play.vore < 0.2 && h.on > 0.5 && h.fist < 0.5;
+    const busy = took || kit.toys.mine[i] || kit.oracles.mine[i] || kit.air.mine[i] || !!(kit.mods.spray && kit.mods.spray.mine && kit.mods.spray.mine[i]) || !!(kit.mods.blowers && kit.mods.blowers.mine[i]) || !!(kit.mods.tentacles && kit.mods.tentacles.mine[i]), may = on && !busy && !(kit.mute.hand[i] > 0) && play.free > 0.45 && play.vore < 0.2 && h.on > 0.5 && h.fist < 0.5;
     if (open) { g.armed = !busy; g.shut = false; } if (busy) g.armed = false;
     if (may) {
       g.p = old; let p = paneAt(g); g.near = g.by < 1.5 || p ? atFingers(g, h) || hidden(g) || inward(h) : false; if (g.near || p && p.fill && kept(g)) { p = null; g.by = 9; g.last = null; if (g.pull > 0.12) g.armed = false; } g.p = p; }      // a pinch that began at something else stays with it

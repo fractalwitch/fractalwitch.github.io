@@ -19,7 +19,7 @@ OTHERS = ('modules/parametric-tentacle.html',)                                  
 K, M = 1 << 10, 1 << 20
 MOST, BIG, WORLD, BEHIND, FLOOD, HEAPS, PACE = 12, 900 * K, 24 * M, 4 * M, 200, 32 * M, 300 * K
 # what is kept, and how large, how many for all, how many of one person's. Each kind has places of its own: nobody can sit on those of another
-KEPT = {'room': (256 * K, 1, 1), 'pins': (32 * K, 1, 1), 'mode': (K, 1, 1), 'vore': (2 * K, 1, 1), 'toys/box': (8 * K, 1, 1), 'win/': (4 * K, 40, 12), 'pic/': (BIG, 24, 12), 'ins/': (4 * K, 30, 10), 'spray/': (24 * K, 12, 6)}
+KEPT = {'room': (256 * K, 1, 1), 'pins': (32 * K, 1, 1), 'mode': (K, 1, 1), 'base': (K, 1, 1), 'vore': (2 * K, 1, 1), 'toys/box': (8 * K, 1, 1), 'win/': (4 * K, 40, 12), 'pic/': (BIG, 24, 12), 'ins/': (4 * K, 30, 10), 'spray/': (24 * K, 12, 6)}
 # movies: how large one may be, how much and how many for all, how much and how many of one person's, how many on their way in at once from one person and from all, and what has to stay free on the disk
 CLIP = {'each': 400 * M, 'all': 1536 * M, 'files': 16, 'mine_all': 1024 * M, 'mine': 8, 'at_once': 2, 'coming': 6, 'free': 2048 * M}
 HUNK, DRIP = 256 * K, 512 * K                                                     # what goes to or from the disk in one go; what has to come in every SPAN['drip'] seconds
@@ -46,7 +46,7 @@ def say(line, once=None):
 def never(_): raise ValueError('not a number')
 read = json.JSONDecoder(parse_constant=never).decode                               # NaN and Infinity are no JSON: one of them would break everybody's JSON.parse
 dump = json.JSONEncoder(allow_nan=False, separators=(',', ':')).encode
-KEY, WORD, SEAT = re.compile(r'room|pins|mode|vore|toys/box|(win|pic|ins|spray)/[a-z0-9-]{1,40}|own/\d{1,2}', re.ASCII), re.compile(r'[a-zA-Z]{1,24}'), re.compile(r'[A-Za-z0-9_-]{8,64}')
+KEY, WORD, SEAT = re.compile(r'room|pins|mode|base|vore|toys/box|(win|pic|ins|spray)/[a-z0-9-]{1,40}|own/\d{1,2}', re.ASCII), re.compile(r'[a-zA-Z]{1,24}'), re.compile(r'[A-Za-z0-9_-]{8,64}')
 NAME, LOCAL = re.compile(r'[0-9a-f]{32}'), re.compile(r'(candidate:[A-Za-z0-9+/]{1,32} \d{1,5} (?:udp|tcp) \d{1,10} )[A-Za-z0-9-]{1,64}\.local(?= \d{1,5} typ host\b)', re.ASCII | re.IGNORECASE)
 class Refused(Exception): pass
 

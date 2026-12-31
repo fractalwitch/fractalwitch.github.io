@@ -373,7 +373,7 @@ get() { if (!view) return was || { seed: 9, r: 0 }; const o = view.state(), n = 
     if (kit.mods.spells && kit.mods.spells.active) kit.mods.spells.choose(null); if (!presenting) { if (kit.mods.sheet && kit.mods.sheet.close) kit.mods.sheet.close(); once('flat', typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches ? 'Drag round it to turn it, tap to drop in shapes. Tap beside it to put it down' : 'Drag round it to turn it, click to drop in shapes. Esc puts it down', 8); } else once('take', hands.some((h) => h.kind === 'wand' && h.live) ? 'It comes to your hand' : 'Hold a hand open, palm up, and it comes. Or just take it', 6); changed(); return id;
   }
   /** 🤝 The hand that presses puts away what blew bubbles in it. Pressed by nobody's hand, and both are full: then the right one, or the tube would wait before somebody who cannot take it. */
-  const room_ = (i) => { const B = kit.mods.blowers; if (!B || !B.holding) return; if (i === 0 || i === 1) B.empty(i); else if (B.mine[0] && B.mine[1]) B.empty(1); };
+  const room_ = (i) => { const B = kit.mods.blowers, X = kit.mods.tentacles, has = (h) => !!(B && B.mine[h] || X && X.mine[h]), out = (h) => { if (B && B.mine[h]) B.empty(h); if (X && X.mine[h]) X.empty(h); }; if (i === 0 || i === 1) out(i); else if (has(0) && has(1)) out(1); };
   /** This hand is wanted for something that blows: its tube goes. One in the other hand stays. */
   function empty(i) { let had = false; for (const q of T) if (q.on && q.hand === i && (q.st === 'held' || q.st === 'offer')) { lay(q); had = true; } if (palms[i]) palms[i].had = null; if (had) changed(); }
   const changed = () => { page.rev++; if (kit.changed) kit.changed(); };
