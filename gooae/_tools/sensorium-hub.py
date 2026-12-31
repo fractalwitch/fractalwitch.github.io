@@ -257,6 +257,11 @@ async def there(p):
         if p.heard > t: return True
     return False
 
+def kind(m):
+    """What a broken message wanted to be, in the words of the page and nothing else: ' (set ins)'"""
+    if not isinstance(m, dict): return ''
+    l = [str(m.get(k)).split('/')[0] for k in ('k', 'e', 's', 'key') if isinstance(m.get(k), str)]; l = [w for w in l if re.fullmatch('[a-z]{1,12}', w)]; return f' ({" ".join(l)})' if l else ''
+
 async def talk(world, req):
     """One device, from its first message to its last."""
     ws = web.WebSocketResponse(max_msg_size=BIG, heartbeat=SPAN['beat'], compress=False, timeout=2); await ws.prepare(req); line = Line(ws, req.transport); p = None; out = None
@@ -284,6 +289,10 @@ async def talk(world, req):
         times, told = deque(maxlen=FLOOD * 3 + 1), False
         async for msg in ws:
             if line.dead or p.line is not line: break
+            if msg.type == WSMsgType.ERROR:                                            # no message at all: this is how the library says that the line is broken, or that nobody has answered for a while (a headset laid down, a locked phone)
+                if getattr(msg.data, 'code', 0) == WSCloseCode.MESSAGE_TOO_BIG: say(f'The {p.name} sent more at once than the hub takes. That broke the line.')
+                elif isinstance(msg.data, TimeoutError): say(f'The {p.name} no longer answers. Asleep, or out of the Wi-Fi.')
+                break
             t = time.perf_counter(); times.append(t); p.heard = t; n = len(msg.data) if msg.type in (WSMsgType.TEXT, WSMsgType.BINARY) else 0
             if (len(times) == times.maxlen and t - times[0] < 3) or not p.purse['all'].pay(n):
                 say(f'The {p.name} sent far too much and was let go.'); await ws.send_str(dump({'k': 'no', 'why': 'rate'})); await ws.close(code=WSCloseCode.POLICY_VIOLATION, message=b'rate'); break
@@ -297,7 +306,7 @@ async def talk(world, req):
             except (Refused, ValueError, TypeError, RecursionError) as e:
                 why = str(e) if isinstance(e, Refused) else 'bad'
                 if why in ('bad', 'big') and isinstance(msg.data, str) and '"stop"' in msg.data[:4000]: world.stop(p)       # a stop with something broken around it is still a stop
-                if not told and why == 'bad': told = True; say(f'The {p.name} sent something that is no message. It was dropped.')
+                if not told and why == 'bad': told = True; say(f'The {p.name} sent something that is no message{kind(m)}. It was dropped.')
                 line.push(dump({'k': 'no', 'why': why, **({'about': str(m.get('key') or m.get('e') or m.get('s') or m.get('k'))[:48]} if isinstance(m, dict) else {})}))
         return ws
     finally:

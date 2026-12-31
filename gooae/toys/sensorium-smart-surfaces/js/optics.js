@@ -8,6 +8,11 @@
  *    fold    one fragment shader looks through the mirrors into that cell and at the last picture, a little larger and turned: the trails
  *    copy    into the one texture that everybody shows, with its smaller sizes for a pane far away
  *
+ *  👁️ Before the eye that is not good enough: spread over eighty degrees a picture of 512 is two or three of the headset's pixels to each of its own. There nothing is spread. `eye` holds a bowl of real triangles
+ *  and its shaders ARE the mirrors: for every pixel of the eye it is reckoned where it looks to in the cell. So edges and seams are as sharp as the headset can show, at any size, and they turn with every picture
+ *  of the headset and not only when something is painted. Fractal's coiled waves are drawn there as lines, not as a picture of lines. Only two things are still pictures: the cell itself, which is painted as fine as
+ *  the eye can see it, and the trails, which are soft anyway. The cell in one frame, the trails in the next: never both.
+ *
  *  The pages count in frames, sixty a second. So does this: time runs in ticks of 1/60 s. A headset paints only every second or third of them, and then the fold shader walks through all the ticks since
  *  the last picture, one behind the other. That is why the trails look the same at 24 pictures a second as at 60.
  *
@@ -16,7 +21,7 @@
  *    turn(d)     radians, + is counter-clockwise as one looks at the picture. `rot` is all of it together. It answers one to one; nothing coasts, unless somebody sets `spin` (a flick, radians a second).
  *                What a hand turns, it turns whole, as mirrors in a tube. Only what the picture does by itself runs through the page's gears (in Swirl and Deep the inner rings go at a half and a quarter of the speed)
  *    want(p, hz) said by every place that shows it, in every frame, or once: the largest wish of the last frame in which anybody spoke counts. 0: nobody looks, it stands still and costs nothing
- *                want(p, hz, true): it is before somebody's eye and fills the view. Then it is painted finer, for nothing else is painted beside it
+ *                want(p, hz, true): it is before somebody's eye and fills the view. In a headset it is then shown by `eye` (see above), and `bare` says that nobody sees `tex` meanwhile: then that is not painted at all
  *    keep        true: others see it too. Then its time goes on while nobody here looks, without a picture and without a sound, so that all have the same glass
  *    follow(pos) the house's beat in beats, every frame: Polyrhythm and Fractal then dance to it. Without it they keep their own 120
  *    on('turn')   { kind: 'glass', dir, v } every fifteen degrees, { kind: 'round', hz } at a whole turn, as Swirl and Deep sing it
@@ -40,6 +45,8 @@ const KIND = {
 };
 const clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v), mod = (a, m) => ((a % m) + m) % m, sm = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); }, mix = (a, b, k) => a + (b - a) * k;
 const n1 = (a, t) => Math.sin(t * 1.3 + a * 1.7) * 0.5 + Math.sin(t * 0.71 + a * 3.1) * 0.3 + Math.sin(t * 0.37 + a * 5.3) * 0.2, back = (f) => { const x = f - 1; return 1 + 2.9 * x * x * x + 1.9 * x * x; };
+/** Before the eye, from the least that still looks good to what a strong headset can do. cell: how wide the glass is painted, for the folded kinds and for Deep, back: the trails, far: Deep's tunnel and how many steps go into it, hz: how often each of them is painted. The mirrors themselves are never on this list: they are always as sharp as the eye's own pixels, and turn with every picture. */
+const NEAR = [{ cell: [640, 512], back: 320, far: [160, 24], hz: 24 }, { cell: [832, 640], back: 448, far: [192, 28], hz: 36 }, { cell: [1024, 768], back: 512, far: [256, 32], hz: 36 }, { cell: [1280, 1024], back: 768, far: [320, 40], hz: 36 }];
 const EACH = 18, pace = (v, most) => 128 + Math.round(Math.sign(v) * Math.sqrt(Math.min(1, Math.abs(v) / most)) * 127), paced = (b, most) => { const u = clamp((b - 128) / 127, -1, 1); return Math.sign(u) * u * u * most; };      // a speed in one letter, the slow ones finest: most of them are slow, and an error grows with every second
 const next = (s) => s * 16807 % 2147483647, num = (x, a, b, or) => (typeof x === 'number' && x >= a && x <= b ? x : or);
 
@@ -75,16 +82,22 @@ void main(){
   float s=O.w*uPx,px=w*s,h=max(px,1.15)*.5; if(dot_<.5&&wide>.5) a*=min(1.,px/1.15); vec2 P=turn(A,O.z)*O.w+O.xy,Z=turn(B,O.z)*O.w+O.xy,d=Z-P; float l=length(d); d=l>1e-6?d/l:vec2(1.,0.); vec2 n=vec2(-d.y,d.x); float e=position.y*2.-1.;
   vec2 g; if(wide<.5) g=position.z<0.?O.xy:(position.y<.5?P:Z); else { if(dot_>.5) h=px*.5+.6; g=(position.y<.5?P:Z)+(n*position.z*h+d*e*(dot_>.5?h:min(h,1.)))/uPx; vL=vec3(e*h,position.z*h,dot_>.5?px*.5:0.); }
   vC=vec4(col(c),clamp(a,0.,1.)); gl_Position=vec4(g.x*2.-1.,g.y/uTall*2.-1.,1.-2.*(float(ob)*13.+lay+1.)/${SLOTS * 13 + 2}.,1.); }`;
+// one's own picture, GIF or film as the glass in the cell. It drifts and turns slowly behind the mirrors; where it ends it goes on mirrored, so there is never an edge
+/** Whatever somebody's GIF does, before the eye nothing may flash. The picture on a stamp, left how light it is now, right how light it may be: that follows by six tenths of a full step in a second at the most. FS_OWN shows the sharp picture in the light of the right one. Both are of the same frame, so nothing slips through between them. A spot on the stamp is a quarter of the picture wide, some fifteen degrees: what only moves keeps its colours. */
+const FS_TAME = `precision highp float; precision highp sampler2D; in vec2 vUv; out vec4 o; uniform sampler2D tPic,tWas; uniform float uK,uMax; void main(){ vec2 u=vec2(fract(vUv.x*2.),vUv.y); vec3 n=vec3(0.); for(int y=0;y<6;y++) for(int x=0;x<6;x++) n+=textureLod(tPic,clamp(u+(vec2(x,y)-2.5)/18.,.01,.99),0.).rgb; n/=36.; if(vUv.x>.5){ vec3 w=texelFetch(tWas,ivec2(gl_FragCoord.xy),0).rgb; n=w+clamp((n-w)*uK,-uMax,uMax); } o=vec4(n,1.); }`;
+const FS_OWN = `precision highp float; precision highp sampler2D; in vec2 vUv; out vec4 o; uniform sampler2D tPic,tTame; uniform vec4 uM,uBy; uniform float uTall; void main(){ vec2 p=vec2(vUv.x,vUv.y*uTall)-uM.xy; p=vec2(uBy.x*p.x-uBy.y*p.y,uBy.y*p.x+uBy.x*p.y)*uM.zw+.5; p=abs(mod(p-1.,2.)-1.); if(uBy.w<=0.) p.y=1.-p.y; vec3 c=texture(tPic,p).rgb; vec2 h=vec2(clamp(p.x*.5,.5/64.,.5-.5/64.),p.y); vec3 n=textureLod(tTame,h,0.).rgb,s=textureLod(tTame,h+vec2(.5,0.),0.).rgb; c=mix(1.-(1.-c)*(1.-s)/max(1.-n,.004),c*s/max(n,.004),step(s,n)); o=vec4(clamp(c,0.,1.)*uBy.z,1.); }`;
 const FS_CELL = 'precision highp float; flat in vec4 vC; in vec3 vL; uniform float uOver; out vec4 o; void main(){ float a=vC.a; if(vL.z>0.){ a*=clamp(vL.z+.5-length(vL.xy),0.,1.); if(a<=0.) discard; } o=vec4(vC.rgb*a,a*uOver); }';
 
-const FS_FOLD = `precision highp float; precision highp int; precision highp sampler2D;
-in vec2 vUv; out vec4 o; uniform sampler2D tPrev,tCell; uniform float uE,uPx,uTall,uFb,uScr,uN0,uN1,uFade,uZoom,uTurn; uniform vec3 uBg; uniform vec4 uRad,uAng,uAng0,uPop; uniform int uSub;
+const MIRRORS = `precision highp float; precision highp int; precision highp sampler2D;
+out vec4 o; uniform sampler2D tPrev,tCell; uniform float uE,uPx,uTall,uFb,uScr,uN0,uN1,uFade,uZoom,uTurn,uLod; uniform vec3 uBg; uniform vec4 uRad,uAng,uAng0,uPop; uniform int uSub;
 #define PI 3.14159265359
 vec2 rot(vec2 p,float a){ float c=cos(a),s=sin(a); return vec2(c*p.x-s*p.y,s*p.x+c*p.y); }
-vec4 cell(vec2 q){ return q.x>.999?vec4(0.):textureLod(tCell,vec2(q.x,q.y/uTall),0.); }
+vec4 cell(vec2 q){ return q.x>.999?vec4(0.):textureLod(tCell,vec2(q.x,q.y/uTall),uLod); }
 vec4 look(float r,float g,float n,float k,int b){ float wa=PI/n,a=mod(g-mix(uAng[b],uAng0[b],k),2.*wa); a=a>wa?2.*wa-a:a; return cell(r/uPop[b]*vec2(cos(a),sin(a))); }
 vec4 fold(vec2 p,float n,float k){ float r=length(p),g=atan(p.y,p.x); int b=r<uRad.x?0:r<uRad.y?1:r<uRad.z?2:3; vec4 c=look(r,g,n,k,b); if(b<3){ float e=(uRad[b]-r)*uPx; if(e<1.) c=mix(look(r,g,n,k,b+1),c,.5+.5*e); } return c; }      // the seam between two rings of mirrors is a pixel soft
 vec3 prev(vec2 p){ return textureLod(tPrev,vec2(p.x,-p.y)/uE*.5+.5,0.).rgb; }
+`;
+const FS_FOLD = `${MIRRORS}in vec2 vUv;
 #ifdef VORTEX
 uniform float uTwist; uniform vec4 uOrb; uniform vec3 uNest,uFlash[4],uAll;
 #define RR .98
@@ -112,12 +125,20 @@ void main(){ vec2 p=vec2(vUv.x*2.-1.,1.-vUv.y*2.)*uE; vec3 acc=vec3(0.),T=vec3(1
   o=vec4(min(acc+T*prev(p),vec3(1.)),1.); }`;
 
 const ARM = 260, FALL = 0.18, FIRST = 3 / PAGE, REACH = Math.log(1 / FIRST) / FALL;
-const VS_ARMS = `precision highp float; precision highp int; precision highp sampler2D; in vec3 position; uniform sampler2D tW; uniform float uI,uE,uPx,uArms,uBase,uGo,uGain; out vec3 vL; flat out vec4 vC;
-${COLOURS}
-vec2 at(int i,int lv,float base,float sg){ i=clamp(i,0,${ARM}); float th=${REACH.toFixed(6)}*float(i)/${ARM}.,r=${FIRST.toFixed(7)}*exp(${FALL}*th)*(1.+texelFetch(tW,ivec2(i,lv),0).r),a=base+sg*(th+uGo); return r*vec2(cos(a),sin(a)); }
-void main(){ int id=gl_InstanceID,n=int(uArms+.5),lv=id/n,a=id%n,i=int(position.x+.5); float sg=a%2==1?-1.:1.,base=float(a)*6.28318530718/uArms+uBase,L=float(lv);
-  vec2 P=at(i,lv,base,sg),A=at(i-1,lv,base,sg),B=at(i+1,lv,base,sg),d=B-A; float l=length(d); d=l>1e-7?d/l:vec2(1.,0.);
-  float w=max(.6,(2.4-L*.55)*(.6+.4*uI))/${PAGE}.*uPx,h=w*.5+.7; P+=vec2(-d.y,d.x)*position.y*h/uPx; vL=vec3(position.y*h,w,0.); float al=(.16+.26*uI)*(1.-L*.12); vC=vec4(col(lv==0?1:lv==1?0:lv==2?3:2),1.-pow(1.-al,uGain)); gl_Position=vec4(P.x/uE,-P.y/uE,0.,1.); }`;
+/** One text for two places: into the picture, and as real lines on the bowl before the eye. */
+const VS_ARMS = (bowl) => `precision highp float; precision highp int; precision highp sampler2D; in vec3 position; uniform sampler2D tW; uniform float uI,uE,uPx,uArms,uBase,uGo,uGain; out vec3 vL; flat out vec4 vC;
+${COLOURS}${bowl}
+${bowl ? `// before the eye a piece of line is half as long, and the wave runs round between two of its numbers
+float wv(int i,int lv){ return texelFetch(tW,ivec2(clamp(i,0,${ARM}),lv),0).r; }
+float wave(float f,int lv){ int i=int(floor(f)); float t=f-float(i),a=wv(i-1,lv),b=wv(i,lv),c=wv(i+1,lv),d=wv(i+2,lv); return b+.5*t*(c-a+t*(2.*a-5.*b+4.*c-d+t*(3.*(b-c)+d-a))); }
+#define STEP .5
+#define IDX float` : `float wave(int i,int lv){ return texelFetch(tW,ivec2(i,lv),0).r; }
+#define STEP 1
+#define IDX int`}
+vec2 at(IDX i,int lv,float base,float sg){ i=clamp(i,IDX(0),IDX(${ARM})); float th=${REACH.toFixed(6)}*float(i)/${ARM}.,r=${FIRST.toFixed(7)}*exp(${FALL}*th)*(1.+wave(i,lv)),a=base+sg*(th+uGo); return r*vec2(cos(a),sin(a)); }
+void main(){ int id=gl_InstanceID,n=int(uArms+.5),lv=id/n,a=id%n; IDX i=IDX(${bowl ? 'position.x' : 'position.x+.5'}); float sg=a%2==1?-1.:1.,base=float(a)*6.28318530718/uArms+uBase,L=float(lv);
+  vec2 P=at(i,lv,base,sg),A=at(i-STEP,lv,base,sg),B=at(i+STEP,lv,base,sg),d=B-A; float l=length(d); d=l>1e-7?d/l:vec2(1.,0.);
+  float w=max(.6,(2.4-L*.55)*(.6+.4*uI))/${PAGE}.*uPx,h=w*.5+.7; P+=vec2(-d.y,d.x)*position.y*h/uPx; vL=vec3(position.y*h,w,0.); float al=(.16+.26*uI)*(1.-L*.12); vC=vec4(col(lv==0?1:lv==1?0:lv==2?3:2),1.-pow(1.-al,uGain)); gl_Position=${bowl ? 'bowl(vec2(P.x,-P.y)/uE)' : 'vec4(P.x/uE,-P.y/uE,0.,1.)'}; }`;
 const FS_ARMS = 'precision highp float; in vec3 vL; flat in vec4 vC; uniform float uOver; out vec4 o; void main(){ float a=vC.a*clamp(vL.y*.5+.5-abs(vL.x),0.,1.); o=vec4(vC.rgb*a,a*uOver); }';
 
 const EYE = 'const vec3 LU=vec3(.2126,.7152,.0722); vec3 eased(vec3 n,vec2 p){ vec2 u=vec2(clamp(p.x,.5/32.,31.5/32.)*.5,p.y); vec3 c=textureLod(tEye,u,0.).rgb; float a=dot(c,LU),s=dot(textureLod(tEye,u+vec2(.5,0.),0.).rgb,LU),k=min((s+.012)/(a+.012),1.8); c=max(vec3(0.),mix(vec3(a),c,1.7))/max(a,.02); return n*k+c*max(0.,s-a*k); }\n';
@@ -135,20 +156,42 @@ void main(){ vec2 p=vUv-.5; vec2 pu=rot(.004*min(1.,uZoom*1e4))*p*(1.-uZoom)+.5;
   for(int i=0;i<uSteps;i++){ vec3 q=ro+rd*t; float d=map(q),tr=trapG; acc+=uGain*pal(tr*.35+q.z*.025+uTime*.01)*(.0024+.004*uI)/(.03+abs(d)*12.);
     if(d<.0015*t){ float ao=1.-float(i)/n; acc+=pal(tr*.6+.15)*ao*ao*(.7+.8*uI); break; } t+=max(d*uFar,.008); if(t>12.) break; }
   acc*=exp(-t*.09); o=vec4(1.-exp(-(acc+prev*uFb)),1.); }`;
-const FS_DEEP = `precision highp float; precision highp int; in vec2 vUv; out vec4 o; uniform sampler2D tPrev,tCell,tEye; uniform float uTime,uI,uRot,uLed,uN,uDive,uPx,uCell; uniform vec4 uRip[4];
+const FS_DEEP = (near) => `precision highp float; precision highp int; precision highp sampler2D; out vec4 o; uniform sampler2D tPrev,tCell; uniform float uTime,uI,uRot,uLed,uN,uDive,uPx,uCell,uWide; uniform vec4 uRip[4];
 #define PI 3.14159265
-${EYE}vec3 pal(float t){ vec3 night=vec3(.05,.08,.12)+vec3(.12,.3,.36)*(.5+.5*cos(6.2831*(t+vec3(.0,.12,.25)))),neon=.5+.5*cos(6.2831*(t+vec3(.0,.33,.67))); return mix(night,neon,uI); }
-void main(){ vec3 base=eased(textureLod(tPrev,vUv,0.).rgb,vUv); vec2 p=vUv-.5; base*=1.-.4*dot(p,p); float r=length(p),ang=atan(p.y,p.x),wa=PI/uN,K=1./(2.*wa),zz=log(max(r,1e-4))*K-uDive,cell=floor(zz),fz=fract(zz);
+${near ? LIT + `// the far tunnel is painted small, because it is dear. Four looks in the right places make a smooth cloth of it, where one would show its threads
+vec3 cloth(vec2 u){ vec2 x=u*uWide-.5,f=fract(x),i=x-f+.5,f2=f*f,f3=f2*f; vec2 w0=(1.-3.*f+3.*f2-f3)/6.,w1=(4.-6.*f2+3.*f3)/6.,w3=f3/6.,w2=1.-w0-w1-w3,a=w0+w1,b=w2+w3; vec2 A=(i-1.+w1/a)/uWide,B=(i+1.+w3/b)/uWide; return (textureLod(tPrev,A,0.).rgb*a.x+textureLod(tPrev,vec2(B.x,A.y),0.).rgb*b.x)*a.y+(textureLod(tPrev,vec2(A.x,B.y),0.).rgb*a.x+textureLod(tPrev,B,0.).rgb*b.x)*b.y; }
+` : 'in vec2 vUv; uniform sampler2D tEye;\n' + EYE}vec3 pal(float t){ vec3 night=vec3(.05,.08,.12)+vec3(.12,.3,.36)*(.5+.5*cos(6.2831*(t+vec3(.0,.12,.25)))),neon=.5+.5*cos(6.2831*(t+vec3(.0,.33,.67))); return mix(night,neon,uI); }
+void main(){ ${near ? 'vec2 q=vQ.xy/vQ.z,vUv=q*.5+.5; Lit L=lit(vUv); vec3 base=cloth(vUv)*L.k+L.add;' : 'vec3 base=eased(textureLod(tPrev,vUv,0.).rgb,vUv);'} vec2 p=vUv-.5; base*=1.-.4*dot(p,p); float r=length(p),ang=atan(p.y,p.x),wa=PI/uN,K=1./(2.*wa),zz=log(max(r,1e-4))*K-uDive,cell=floor(zz),fz=fract(zz);
   float af=mod(ang+uLed+uRot*exp2(-mod(cell,3.)),2.*wa); af=af>wa?2.*wa-af:af; vec4 tx=textureLod(tCell,vec2(fz,af/wa),max(0.,log2(uCell*K/(max(r,.01)*uPx))-.5));      // toward the middle the rings grow small: smaller sizes of the cell, or they would crawl
   float rf=smoothstep(.01,.06,r); vec3 tint=mix(vec3(1.),pal(cell*.137+.2)*1.5,.25+.35*uI),m=tx.rgb*tint*rf*(.95+.4*uI); float edge=exp(-pow(fz*28.,2.))+exp(-pow((fz-1.)*28.,2.)); m+=pal(cell*.137)*edge*rf*.1*(.3+uI);
-  vec3 ring=vec3(0.); for(int k=0;k<4;k++){ vec4 R=uRip[k]; float age=uTime-R.z; if(age>0.&&age<3.){ float dd=length(p-R.xy); ring+=pal(age*.2+dd)*exp(-pow((dd-age*.45)*14.,2.))*smoothstep(0.,.28,age)*exp(-age*1.9)*R.w*1.2; } }      // a touch swells: at full strength from its first moment, as on the page, it is a flash in the dark. Gone sooner, too, or a fifth touch wipes out a ring that is still bright
+  vec3 ring=vec3(0.); for(int k=0;k<4;k++){ vec4 R=uRip[k]; if(R.w<=0.) continue; float age=uTime-R.z; if(age>0.&&age<3.){ float dd=length(p-R.xy); ring+=pal(age*.2+dd)*exp(-pow((dd-age*.45)*14.,2.))*smoothstep(0.,.28,age)*exp(-age*1.9)*R.w*1.2; } }      // a touch swells: at full strength from its first moment, as on the page, it is a flash in the dark. Gone sooner, too, or a fifth touch wipes out a ring that is still bright
   m+=ring/(1.+dot(ring,LU)*1.2);
-  o=vec4(1.-(1.-base)*(1.-clamp(m,0.,1.)),1.); }`;
+  o=vec4(1.-(1.-base)*(1.-clamp(m,0.,1.)),1.);${near ? ' o=sheet(soothe(o.rgb,L),length(q));' : ''} }`;
 // 🕷️ The pages may flash with every drum. In front of an eye nothing may: so there is a coarse map, 32 x 32, of how bright the picture is (left half) and of how bright it was shown (right half), and what is shown runs after what is at
 // a limited speed. Lines, snaps, whirls and colours keep all their sharpness, only the light of a whole neighbourhood can not jump. This is the only place that has to be right for that, whatever the toys do.
 const FS_EYE = `precision highp float; precision highp sampler2D; in vec2 vUv; out vec4 o; uniform sampler2D tPrev,tEye; uniform float uK,uMax; void main(){ vec2 u=vec2(fract(vUv.x*2.),vUv.y); vec3 n=vec3(0.); for(int y=0;y<5;y++) for(int x=0;x<5;x++) n+=textureLod(tPrev,u+(vec2(x,y)-2.)/160.,0.).rgb; n/=25.;
   if(vUv.x>.5){ vec3 s=textureLod(tEye,vUv,0.).rgb; n=s+clamp((n-s)*uK,-uMax,uMax); } o=vec4(n,1.); }`;
 const FS_SHOW = `precision highp float; precision highp sampler2D; in vec2 vUv; out vec4 o; uniform sampler2D tPrev,tEye; ${EYE}uniform float uRich; void main(){ vec3 c=eased(textureLod(tPrev,vUv,0.).rgb,vUv); o=vec4(max(vec3(0.),mix(vec3(dot(c,LU)),c,uRich)),1.); }`;
+
+// ═══════════════════════════════════════════════════════════════ 👁️ before the eye ═══
+/** A point of the round picture on a bowl that is deeper in its middle than at its rim: with two eyes one looks INTO it. uFlat: it stands before everything else in the depth, so that what it hides is never shaded. */
+const BOWL = `uniform mat4 projectionMatrix,viewMatrix; uniform vec3 uMid,uDir,uX3; uniform float uDist,uHalf,uFlat; out vec3 vQ;
+vec4 bowl(vec2 q){ float h=uDist*(1.+.30*(1.-min(dot(q,q),1.))); vec3 P=uMid+uDir*h+(uX3*q.x+cross(uX3,uDir)*q.y)*uHalf*h/uDist; vQ=vec3(q,1.)*h; vec4 c=projectionMatrix*viewMatrix*vec4(P,1.); if(uFlat>.5) c.z=-.9995*c.w; return c; }`;
+const VS_BOWL = `precision highp float; in vec3 position; ${BOWL}\nvoid main(){ gl_Position=bowl(position.xy); }`;
+/** The light that every picture is given at last, here for a pixel of the eye: the same slowness as FS_SHOW (see FS_EYE), and the calming of white hearts that js/scopes.js does with its `soothed`. Both only need the coarse map. */
+const LIT = `in vec3 vQ; uniform sampler2D tEye; uniform vec3 uOwn; uniform float uRich,uIris; const vec3 LU=vec3(.2126,.7152,.0722); struct Lit { float k,s; vec3 add,low,b; };
+Lit lit(vec2 p){ vec2 u=vec2(clamp(p.x,.5/32.,31.5/32.)*.5,p.y); vec3 c=textureLod(tEye,u,0.).rgb; float a=dot(c,LU),s=dot(textureLod(tEye,u+vec2(.5,0.),0.).rgb,LU); Lit L; L.k=min((s+.012)/(a+.012),1.8); L.add=max(vec3(0.),mix(vec3(a),c,1.7))/max(a,.02)*max(0.,s-a*L.k);
+  vec3 b=c*L.k+L.add; b=max(vec3(0.),mix(vec3(dot(b,LU)),b,uRich)); float m=dot(b,LU); vec3 w=max(mix(vec3(m),b,2.1),0.); w*=.54*m/max(dot(w,LU),.05); L.b=b; L.s=smoothstep(.36,.78,m); L.low=mix(w,uOwn*m*.62,.26); return L; }
+vec3 soothe(vec3 c,Lit L){ return mix(c,max(L.low+(c-L.b)*1.55,0.),L.s); }
+vec3 last(vec3 c,Lit L){ c=c*L.k+L.add; return soothe(max(vec3(0.),mix(vec3(dot(c,LU)),c,uRich)),L); }
+float iris(float r){ return clamp(uIris*1.35-min(r,1.)*.35,0.,1.); }
+vec4 sheet(vec3 c,float r){ c*=1.-smoothstep(.80,1.,r); return vec4(c,.97)*iris(r); }
+`;
+/** The mirrors themselves. The newest sixtieth of a second is looked up here, sharp, and what is older lies under it as the painted picture has it, one tick further on. */
+const FS_NEAR = `${MIRRORS}${LIT}uniform float uTwist; void main(){ vec2 q=vQ.xy/vQ.z; float r=length(q); vec2 p=vec2(q.x,-q.y)*uE; vec4 c=fold(p,uN0,0.); if(uFade>0.){ vec4 d=fold(p,uN1,0.)*uFade; c=d+c*(1.-uFade)*(1.-d.a); }
+  float w=uTurn; if(uTwist!=0.){ float f=1.-clamp(6.*pow(length(p)/.98,.8)-.5,0.,5.)/6.; w+=uTwist*f*f*3.; }      // six rings in the picture, but one smooth turn here: their edges would be seen as fine circles
+ vec3 b=mix(uBg,prev(rot(p,-w)/uZoom),uFb); b=min(c.rgb+(1.-mix(vec3(min(c.a,1.)),min(c.rgb,vec3(1.)),uScr))*b,vec3(1.)); o=sheet(last(b,lit(q*.5+.5)),r); }`;
+const FS_NEAR_ARMS = `precision highp float; precision highp sampler2D; in vec3 vL; flat in vec4 vC; out vec4 o; uniform float uOver; ${LIT}void main(){ vec2 q=vQ.xy/vQ.z; float r=length(q),a=vC.a*clamp(vL.y*.5+.5-abs(vL.x),0.,1.)*step(r,1.)*iris(r); if(a<=0.) discard; o=vec4(last(vC.rgb,lit(q*.5+.5))*(1.-smoothstep(.80,1.,r))*a,a*uOver); }`;
 const FS_COPY = 'precision highp float; precision highp sampler2D; in vec2 vUv; out vec4 o; uniform sampler2D tPrev; void main(){ o=vec4(textureLod(tPrev,vUv,0.).rgb,1.); }';
 
 // ═══════════════════════════════════════════════════════════════ 💎 shapes that are worked out once ═══
@@ -169,25 +212,38 @@ export function makeOptics(kit) {
   const { THREE, renderer } = kit, calm = () => !!(kit.calm && kit.calm()), inside = () => !!(kit.presenting && kit.presenting()), level = () => (kit.play && Number.isFinite(kit.play.level) ? kit.play.level : 7);
   const C = curves(), views = [], spare = [], kinds = Object.keys(KIND).map((id) => ({ id, word: KIND[id].word, does: KIND[id].does, hue: KIND[id].hue, css: KIND[id].css, svg: KIND[id].svg }));
   const F = new Float32Array(SLOTS * 12), blocks = new Uint8Array(BLOCKS * 4), W = new Float32Array((ARM + 1) * 4), sum = new Float64Array(ARM + 1), clear_ = new THREE.Color(), stats = { renders: 0, pixels: 0, steps: 0, segments: 0, skipped: 0 };
-  let cost = 0, dead = false, turnOf = 0;
+  let cost = 0, dead = false, turnOf = 0, looks = false;
 
   // ---- one small stage for everything ----
   const curve = new THREE.DataTexture(C.data, 256, C.rows, THREE.RGBAFormat, THREE.FloatType), wave = new THREE.DataTexture(W, ARM + 1, 4, THREE.RedFormat, THREE.FloatType); curve.needsUpdate = wave.needsUpdate = true;
-  const strip = new THREE.InstancedBufferGeometry(), full = new THREE.BufferGeometry(), arms = new THREE.InstancedBufferGeometry();
+  const strip = new THREE.InstancedBufferGeometry(), full = new THREE.BufferGeometry(), arms = new THREE.InstancedBufferGeometry(), threads = new THREE.InstancedBufferGeometry();
   { const p = [], ix = []; for (let i = 0; i < SEG; i++) { const n = i * 4; p.push(i, 0, -1, i, 1, -1, i, 0, 1, i, 1, 1); ix.push(n, n + 1, n + 2, n + 2, n + 1, n + 3); } strip.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); strip.setIndex(ix); }
   const aB = new THREE.InstancedBufferAttribute(blocks, 4, false); aB.setUsage(THREE.DynamicDrawUsage); strip.setAttribute('aB', aB); strip.instanceCount = 0;
   full.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
-  { const p = [], ix = []; for (let i = 0; i <= ARM; i++) { p.push(i, -1, 0, i, 1, 0); if (i < ARM) { const n = i * 2; ix.push(n, n + 1, n + 2, n + 2, n + 1, n + 3); } } arms.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); arms.setIndex(ix); arms.instanceCount = 32; }
+  for (const [g, k] of [[arms, 1], [threads, 2]]) { const p = [], ix = [], M = ARM * k; for (let i = 0; i <= M; i++) { p.push(i / k, -1, 0, i / k, 1, 0); if (i < M) { const n = i * 2; ix.push(n, n + 1, n + 2, n + 2, n + 1, n + 3); } } g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(ix); g.instanceCount = 32; }
   const make = (v, f, u, more = {}) => new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: v, fragmentShader: f, uniforms: Object.fromEntries(Object.entries(u).map(([k, x]) => [k, { value: x }])), depthTest: false, depthWrite: false, side: THREE.DoubleSide, ...more });
   const V4 = () => new THREE.Vector4(), V3 = () => new THREE.Vector3(), skin = { transparent: true, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor };
   const mCell = make(VS_CELL, FS_CELL, { uO: F, tC: curve, uT: 0, uI: 0, uPx: 1, uTall: TALL, uDeep: 0, uAt: new Int32Array(4), uSkip: 1, uOver: 1 }, { ...skin, depthTest: true, depthWrite: true, depthFunc: THREE.LessDepth });
-  const uFold = { tPrev: null, tCell: null, uE: 1, uPx: 1, uTall: TALL, uFb: 0.7, uScr: 0, uN0: 8, uN1: 8, uFade: 0, uZoom: 1, uTurn: 0, uBg: V3(), uRad: V4(), uAng: V4(), uAng0: V4(), uPop: V4(), uSub: 1 };
+  const uFold = { tPrev: null, tCell: null, uE: 1, uPx: 1, uTall: TALL, uLod: 0, uFb: 0.7, uScr: 0, uN0: 8, uN1: 8, uFade: 0, uZoom: 1, uTurn: 0, uBg: V3(), uRad: V4(), uAng: V4(), uAng0: V4(), uPop: V4(), uSub: 1 };
   const mSwirl = make(VS_FULL, FS_FOLD, { ...uFold, uBg: V3(), uRad: new THREE.Vector4(0.3, 0.62, 9, 9), uAng: V4(), uAng0: V4(), uPop: new THREE.Vector4(1, 1, 1, 1) });
   const mVortex = make(VS_FULL, FS_FOLD, { ...uFold, uRad: new THREE.Vector4(0.2, 0.42, 0.68, 9), uTwist: 0, uOrb: V4(), uNest: V3(), uFlash: [V3(), V3(), V3(), V3()], uAll: V3() }, { defines: { VORTEX: 1 } });
-  const mArms = make(VS_ARMS, FS_ARMS, { tW: wave, uI: 0, uE: 1, uPx: 1, uArms: 8, uBase: 0, uGo: 0, uGain: 1, uOver: 1 }, skin);
+  const mArms = make(VS_ARMS(''), FS_ARMS, { tW: wave, uI: 0, uE: 1, uPx: 1, uArms: 8, uBase: 0, uGo: 0, uGain: 1, uOver: 1 }, skin);
   const mTunnel = make(VS_FULL, FS_TUNNEL, { tPrev: null, uTime: 0, uI: 0, uRot: 0, uN: 8, uFly: 0, uFb: 0.6, uZoom: 0.006, uGain: 1, uFar: 0.85, uJit: 0, uRim: 1, uSteps: 56 });
-  const mDeep = make(VS_FULL, FS_DEEP, { tPrev: null, tCell: null, tEye: null, uTime: 0, uI: 0, uRot: 0, uLed: 0, uN: 8, uDive: 0, uPx: 1, uCell: 1, uRip: [V4(), V4(), V4(), V4()] });
-  const mCopy = make(VS_FULL, FS_COPY, { tPrev: null }), mEye = make(VS_FULL, FS_EYE, { tPrev: null, tEye: null, uK: 1, uMax: 1 }), mShow = make(VS_FULL, FS_SHOW, { tPrev: null, tEye: null, uRich: 1 }), mats = [mCell, mSwirl, mVortex, mArms, mTunnel, mDeep, mCopy, mEye, mShow];
+  const mDeep = make(VS_FULL, FS_DEEP(false), { tPrev: null, tCell: null, tEye: null, uTime: 0, uI: 0, uRot: 0, uLed: 0, uN: 8, uDive: 0, uPx: 1, uCell: 1, uRip: [V4(), V4(), V4(), V4()] });
+  const mCopy = make(VS_FULL, FS_COPY, { tPrev: null }), mEye = make(VS_FULL, FS_EYE, { tPrev: null, tEye: null, uK: 1, uMax: 1 }), mShow = make(VS_FULL, FS_SHOW, { tPrev: null, tEye: null, uRich: 1 }), mTame = make(VS_FULL, FS_TAME, { tPic: null, tWas: null, uK: 1, uMax: 1 }), mOwn = make(VS_FULL, FS_OWN, { tPic: null, tTame: null, uM: V4(), uBy: V4(), uTall: TALL }), mats = [mCell, mSwirl, mVortex, mArms, mTunnel, mDeep, mCopy, mEye, mShow, mTame, mOwn];
+  // ---- 👁️ what stands before the eye ----
+  const eyeU = { uMid: { value: V3() }, uDir: { value: new THREE.Vector3(0, 0, -1) }, uX3: { value: new THREE.Vector3(1, 0, 0) }, uDist: { value: 1.4 }, uHalf: { value: 1.2 }, uFlat: { value: 0 }, uIris: { value: 0 }, uOwn: { value: V3() }, uRich: { value: 1 }, tEye: { value: null } }, onEye = (v, f, u) => { const m = make(v, f, u, skin); Object.assign(m.uniforms, eyeU); return m; };
+  const nFold = onEye(VS_BOWL, FS_NEAR, { ...uFold, uTwist: 0, uBg: V3(), uRad: V4(), uAng: V4(), uAng0: V4(), uPop: V4() }), nArms = onEye(VS_ARMS(BOWL), FS_NEAR_ARMS, { tW: wave, uI: 0, uE: 1, uPx: 1, uArms: 8, uBase: 0, uGo: 0, uGain: 1, uOver: 1 }), nDeep = onEye(VS_BOWL, FS_DEEP(true), { tPrev: null, tCell: null, uTime: 0, uI: 0, uRot: 0, uLed: 0, uN: 8, uDive: 0, uPx: 1, uCell: 1, uWide: 1, uRip: [V4(), V4(), V4(), V4()] });
+  const disc = new THREE.BufferGeometry(); { const p = [], ix = [], R = 12, N = 56; for (let r = 0; r <= R; r++) for (let i = 0; i < N; i++) { p.push(Math.cos(i / N * TAU) * r / R, Math.sin(i / N * TAU) * r / R, 0); if (r < R) { const a = r * N + i, b = r * N + (i + 1) % N; ix.push(a, a + N, b, b, a + N, b + N); } } disc.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); disc.setIndex(ix); }
+  const sheets = [[disc, nFold], [threads, nArms], [disc, nDeep]].map(([g, m]) => { const q = new THREE.Mesh(g, m); q.frustumCulled = false; q.matrixAutoUpdate = false; q.visible = false; return q; }), eyeGroup = new THREE.Group(); eyeGroup.matrixAutoUpdate = false; eyeGroup.add(...sheets);
+  /** One cell, as fine as the eye can see it, for the one picture that is before it. It is made when a kaleidoscope is taken, not when it is lifted, and given back when it is put away. */
+  const big = { cell: null, of: null, w: 0, deep: false };
+  /** How much there is time for, by the pictures the headset missed while this one filled the view: less at once, more only after a while, and each time it was wrong after twice as long. */
+  const pace_ = { tier: 2, sum: 0, n: 0, bad: 0, good: 0, hold: 5, own: 0, stuck: 0, max: 0, wait: 0, frozen: false, top: () => (level() > 3 ? 3 : 2),
+    /** A look begins. For a third of a second the room is still drawn behind it, and what is lost then, and shortly after, says nothing about this picture. What is counted after it goes on from look to look: whoever only looks in shortly is heard as well */
+    look() { this.wait = 0.65; },
+    step(dt) { if (this.frozen) return; if (this.wait > 0) { this.wait -= dt; return; } const s = renderer.xr.getSession && renderer.xr.getSession(), beat = Math.max(1 / (s && s.frameRate || 72), this.own); this.sum += dt; this.n++; this.max = Math.max(this.max, dt); if (this.sum < 0.5) return; const took = this.sum / this.n, lost = this.sum / beat - this.n, even = this.max < took * 1.3; this.sum = this.n = this.max = 0;
+      if (lost > 2) { this.good = 0; if (++this.bad > 1) { this.bad = 0; if (this.tier > 0) { this.tier--; this.hold = Math.min(80, this.hold * 2); } else if (even && ++this.stuck > 2) { this.stuck = 0; if (Math.abs(took * 60 - 1) < 0.03) this.own = took; /* a headset that is set to sixty misses nothing at sixty. Anything slower is not its own pace but too much work */ } } } else { this.bad = 0; this.good = lost < 0.7 ? this.good + 0.5 : 0; if (this.good >= this.hold && this.tier < this.top()) { this.tier++; this.good = 0; } } } };
   const scene = new THREE.Scene(), camera = new THREE.Camera(), mesh = new THREE.Mesh(full, mCopy); scene.matrixWorldAutoUpdate = false; mesh.matrixAutoUpdate = false; mesh.frustumCulled = false; scene.add(mesh);
   /** A picture is made in the middle of a frame, also of a headset's: whatever the renderer was busy with, it finds it again. */
   function quietly(fn) {
@@ -203,11 +259,11 @@ export function makeOptics(kit) {
   function wipe(b) { quietly(() => { for (const t of [b.a, b.b, b.out, b.e0, b.e1]) { renderer.setRenderTarget(t); renderer.clear(true, false, false); } }); b.px = 0; }
   function scrap(b) { for (const t of [b.cell, b.a, b.b, b.out, b.e0, b.e1]) t.dispose(); }
   /** Another size. The last picture is carried over, else every change of size would be a blink. */
-  function fit(b, px, deep, edge, near) {
-    if (b.px === px && b.deep === deep && b.near === near) return; b.near = near; const small = deep ? (inside() ? Math.min(near ? 256 : 192, px >> 1) : Math.round(px * 0.55)) : px, had = b.px > 0, cw = deep ? Math.max(192, Math.round(px / 6) * 4) : Math.round(px / (2 * edge) * 1.2);
-    b.cell.setSize(cw, deep ? cw >> 1 : Math.round(cw * TALL)); if (deep !== b.deep) { b.cell.texture.generateMipmaps = deep; b.cell.texture.minFilter = deep ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter; b.cell.dispose(); }
+  function fit(b, px, deep, edge, near) {      // near: only the trails, all the rest is somewhere else then
+    if (b.px === px && b.deep === deep && b.near === near) return; b.near = near; const small = near ? px : deep ? (inside() ? Math.min(192, px >> 1) : Math.round(px * 0.55)) : px, had = b.px > 0, cw = deep ? Math.max(192, Math.round(px / 6) * 4) : Math.round(px / (2 * edge) * 1.2);
+    if (!near) b.cell.setSize(cw, deep ? cw >> 1 : Math.round(cw * TALL)); if (deep !== b.deep) { b.cell.texture.generateMipmaps = deep; b.cell.texture.minFilter = deep ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter; b.cell.dispose(); }
     if (small !== b.a.width) { const old = b.flip ? b.b : b.a, neu = b.flip ? b.a : b.b; neu.setSize(small, small); if (had) { mCopy.uniforms.tPrev.value = old.texture; pass(full, mCopy, neu); } else { renderer.setRenderTarget(neu); renderer.clear(true, false, false); } b.flip ^= 1; old.setSize(small, small); }
-    b.out.setSize(px, px); b.px = px; b.deep = deep;
+    if (!near) b.out.setSize(px, px); b.px = px; b.deep = deep;
   }
 
   // ═════════════════════════════════════════════════════════════ 🔮 one kaleidoscope ═══
@@ -215,7 +271,7 @@ export function makeOptics(kit) {
     const K = KIND[id], deep = id === 'deep', vortex = id === 'poly' || id === 'fractal', flat = !deep, NF = K.fams.length, X = {}; for (const f of ['f', 'x', 'y', 'vx', 'vy', 'sz', 'sp', 'spv', 'ci', 'w', 'k1', 'k2', 'ph', 'life', 'max', 'lay']) X[f] = new Float64Array(MOST);      // the motifs, as columns: nothing is made or thrown away while it runs
     const cols = Object.values(X), w = new Float64Array(16), ears = { turn: [], drop: [], beat: [], change: [] }, rip = Array.from({ length: RIPS }, () => ({ x: 0, y: 0, t: -99, k: 0 })), ang = new Float64Array(4), ang0 = new Float64Array(4), f4 = new Float64Array(4), i4 = new Int32Array(4).fill(-1);
     let s = 1, n = 0, T = 0, I = 0, rot = 0, rotV = deep ? 0.05 : vortex ? 0.05 : 0.06, led = 0, aimL = 0, aim = null, own = 0, speed = 0, N = 8, N1 = 8, fade = 1, timer = 0, whirl = 0, V = 0, rel = 0, cyc = -1, down = 0, dive = 0, fly = 0, hold = 0, press_ = 0, touchI = 0, at = 0, lastDom = -1, lastRing = 0, lastRound = 0, glass = 0, ripN = 0;
-    let wantPx = 0, wantHz = 0, askPx = 0, askHz = 0, askNear = false, wantNear = false, asked = false, mute_ = false, less = 0, beatPos = NaN, beatRate = 1, beatWas = NaN, fresh = true, B = board(); wipe(B);
+    let wantPx = 0, wantHz = 0, askPx = 0, askHz = 0, askNear = false, wantNear = false, asked = false, pic = null, picA = 0, picTo = 0, mute_ = false, less = 0, beatPos = NaN, beatRate = 1, beatWas = NaN, fresh = true, B = board(), goes = 1, whirls = 0, dives = 0; const nr = { on: false, acc: 0, sub: 0, tc: 0, tf: 0 }, g4 = new Float64Array(4); wipe(B);
     const rnd = () => (s = next(s)) / 2147483647, tell = (e, x) => { if (!mute_) for (const f of ears[e]) f(x); }, fam = () => RIDE[id];
     // ---- motifs ----
     function lose(i) { for (const c of cols) c.copyWithin(i, i + 1, n); n--; }      // the order stays, as on the page: who came later lies on top
@@ -238,17 +294,17 @@ export function makeOptics(kit) {
 
     // ---- one sixtieth of a second, just as the page does it ----
     function tick(soft) {
-      const dt = TICK; own = Math.max(0, own - dt); if (aim !== null) { const d = aim - rot; if (Math.abs(d) < 0.002 || own > 0) { if (!(own > 0)) { rot = aim; led = aimL; } aim = null; } else { const go = rotV * dt, k = 1 - Math.exp(-dt / 0.09); aim += go; rot += go + d * k; led += (aimL - led) * k; } }
+      const dt = TICK; own = Math.max(0, own - dt); if (pic) picA += (picTo - picA) * (1 - Math.exp(-dt / 0.35)); if (aim !== null) { const d = aim - rot; if (Math.abs(d) < 0.002 || own > 0) { if (!(own > 0)) { rot = aim; led = aimL; } aim = null; } else { const go = rotV * dt, k = 1 - Math.exp(-dt / 0.09); aim += go; rot += go + d * k; led += (aimL - led) * k; } }
       if (vortex) {
-        let go = soft ? 0.5 : 1; if (beatPos === beatPos) { const e = mod(beatPos * 0.5 - T + CYC / 2, CYC) - CYC / 2; go = beatRate + clamp(e * 0.8, -0.15, 0.15); beatPos += beatRate * dt * 2; } T += dt * go; V = windUp(T); rel = letGo(T);
+        let go = soft ? 0.5 : 1; if (beatPos === beatPos) { const e = mod(beatPos * 0.5 - T + CYC / 2, CYC) - CYC / 2; go = beatRate + clamp(e * 0.8, -0.15, 0.15); beatPos += beatRate * dt * 2; } goes = go; T += dt * go; V = windUp(T); rel = letGo(T);
         for (let b = 0; b < 4; b++) { const p = T / CYC * LAYERS[b], i = Math.floor(p); f4[b] = p - i; if (i !== i4[b]) { const l = LAYERS[b], first = i4[b] < 0; i4[b] = i; if (rnd() < 0.18 + 0.6 * V && n < 20 + 16 * V) spawn(ride(l), null, null, l === 4 && i % 4 === 0, l); if (!first && ears.beat.length) strike(l, i); } }
         const c = T / CYC, k = Math.floor(c); down = c - k; I = sm(0, 1, 0.15 + 0.85 * V) * (1 - rel * 0.6);
         if (k !== cyc) { cyc = k; if (rel > 0.5 && rnd() < 0.5) { const was = N; N = N1 = [6, 8, 10, 12][Math.floor(rnd() * 4)]; if (was !== N) tell('change', { what: 'mirrors', n: N, hz: [] }); } }
-        if (!(own > 0) && aim === null) { rotV += (0.04 - rotV) * (1 - Math.exp(-0.7 * dt)); rot += rotV * dt; } /* the page: 2.6. A third slower, or eight arms pass the same place more than three times a second */ whirl += dt * (soft ? 0.6 : 1) * go * (0.04 + 2.0 * V * V * V - rel * 2.7);
+        if (!(own > 0) && aim === null) { rotV += (0.04 - rotV) * (1 - Math.exp(-0.7 * dt)); rot += rotV * dt; } /* the page: 2.6. A third slower, or eight arms pass the same place more than three times a second */ whirls = (soft ? 0.6 : 1) * go * (0.04 + 2.0 * V * V * V - rel * 2.7); whirl += dt * whirls;
       } else {
-        T += dt * (soft ? (deep ? 0.5 : 0.4) : 1); if (deep) { hold = press_ > 0.02 ? Math.min(press_, hold + dt * 0.5) : Math.max(0, hold - dt * 0.25); touchI = Math.max(touchI * Math.exp(-dt * 0.15), hold); } I = sm(0.08, 0.92, 0.5 - 0.5 * Math.cos(T * TAU / 150)); if (deep) I = 1 - (1 - I) * (1 - touchI * 0.95);
+        goes = soft ? (deep ? 0.5 : 0.4) : 1; T += dt * goes; if (deep) { hold = press_ > 0.02 ? Math.min(press_, hold + dt * 0.5) : Math.max(0, hold - dt * 0.25); touchI = Math.max(touchI * Math.exp(-dt * 0.15), hold); } I = sm(0.08, 0.92, 0.5 - 0.5 * Math.cos(T * TAU / 150)); if (deep) I = 1 - (1 - I) * (1 - touchI * 0.95);
         const drift = (deep ? 0.05 : 0.06) * (soft ? 0.4 : 1); if (!(own > 0) && aim === null) { rotV += (drift - rotV) * (1 - Math.exp(-0.6 * dt)); rot += rotV * dt; }
-        if (deep) { const go = (soft ? 0.4 : 1) * (0.1 + 0.35 * I + 0.6 * hold); dive += dt * go; fly += dt * go * 2.2; const c = Math.floor(dive); if (c !== lastRing) { lastRing = c; tell('change', { what: 'ring', hz: [PENTA[5 + mod(c, 6)]] }); } }
+        if (deep) { const go = (soft ? 0.4 : 1) * (0.1 + 0.35 * I + 0.6 * hold); dives = go; dive += dt * go; fly += dt * go * 2.2; const c = Math.floor(dive); if (c !== lastRing) { lastRing = c; tell('change', { what: 'ring', hz: [PENTA[5 + mod(c, 6)]] }); } }
         timer += dt; if (timer > (deep ? 40 : 38) && fade >= 1) { timer = 0; N1 = [6, 8, 10, 12][Math.floor(rnd() * 4)]; if (N1 !== N) { fade = 0; tell('change', { what: 'mirrors', n: N1, hz: [] }); } } if (fade < 1) { fade = Math.min(1, fade + dt / (deep ? 5 : 4)); if (fade >= 1) N = N1; }
         if (n < Math.round(deep ? 20 + 20 * I : 14 + 16 * I) && rnd() < (deep ? 0.3 : 0.25)) { weigh(); spawn(draw()); }
       }
@@ -283,33 +339,57 @@ export function makeOptics(kit) {
       u.uOver.value = deep ? 0 : 1 - (vortex ? sm(0.84, 0.92, I) : sm(0.66, 0.78, I)); u.uPx.value = B.cell.width; return m;
     }
     /** Fractal's coiled wave, seven waves in one another. The sines run on by turning a pointer, two multiplications a step, instead of eighteen hundred calls. */
-    function coil() {
+    function coil(T = view.time, whirl = view.whirl, rot = view.turnt) {
       const zoom = mod(T / PER + whirl * 0.05, 1), ds = REACH / ARM * 1.6, k7 = Math.exp(-down * 4) * 0.15; sum.fill(0); let lv = 0;
       for (let k = 0; k < 7; k++) {
         const p = k + zoom, g = Math.exp(-(((p - 3) / 1.6) ** 2)) * Math.pow(0.62, p), r = k % 4, l = r === 0 ? 2 : r === 1 ? 3 : r === 2 ? 1 : 0, amp = g * (1 + 0.7 * Math.exp(-7 * f4[l])), ph = i4[l] * (r === 0 ? 1.3 : r === 1 ? 1.7 : r === 2 ? 1.1 : 0.9) + k * 1.7, d = Math.pow(2, p) * ds, cd = Math.cos(d), sd = Math.sin(d); let si = Math.sin(ph), co = Math.cos(ph);
         for (let i = 0; i <= ARM; i++) { sum[i] += amp * si; const c = co * cd - si * sd; si = si * cd + co * sd; co = c; }
         if (k === 0 || k === 2 || k === 4 || k === 6) { const o_ = lv * (ARM + 1), q = lv === 3 ? 1.4 : 0.4; for (let i = 0; i <= ARM; i++) W[o_ + i] = (sum[i] * 0.9 + k7 * Math.sin(Math.floor(i / ARM * 255) * 0.31 + T * 6) * q) * 0.24; lv++; }
       }
-      wave.needsUpdate = true; const u = mArms.uniforms; u.uI.value = I; u.uE.value = K.edge; u.uArms.value = N; u.uBase.value = whirl * 0.7 + rot; u.uGo.value = -zoom * Math.LN2 / FALL; u.uOver.value = 1 - sm(0.78, 0.86, I); arms.instanceCount = N * 4;
+      wave.needsUpdate = true; const u = mArms.uniforms; u.uI.value = I; u.uE.value = K.edge; u.uArms.value = N; u.uBase.value = whirl * 0.7 + rot; u.uGo.value = -zoom * Math.LN2 / FALL; u.uOver.value = 1 - sm(0.78, 0.86, I); arms.instanceCount = threads.instanceCount = N * 4;
     }
-    function paint(px, sub, soft) {
-      const lean = inside() && (level() < (wantNear ? 1 : 2) || px < 320) || px < 256 ? 2 : 1, m = lay_(lean); fit(B, px, deep, K.edge, wantNear); mCell.uniforms.uPx.value = B.cell.width; if (m) pass(strip, mCell, B.cell, true); else { renderer.setRenderTarget(B.cell); renderer.clear(true, true, false); }
+    function glass_(to, lean) {
+      // 🖼️ one's own picture instead of the glass: it lies in the cell at its own sharpness, drifts there, and turns against the mirrors. A tap or a shake gives it a push
+      if (pic) { const u = mOwn.uniforms, a = -0.6 * rot - 0.15 * whirl + 0.3 * Math.sin(T * 0.04) + picA, A = pic.w / Math.max(1, pic.h), k = 1 / 0.9; u.tPic.value = pic.tex; u.uM.value.set(0.5 + 0.18 * Math.cos(T * 0.07), 0.18 + 0.12 * Math.sin(T * 0.093), A > 1 ? k / A : k, A > 1 ? k : k * A); u.uBy.value.set(Math.cos(a), Math.sin(a), 0.92, 0);
+        const w = mTame.uniforms, t = performance.now() / 1000, gone = clamp(t - pic.at, 0, 0.1), into = pic.b; pic.at = t; w.tPic.value = pic.tex; w.tWas.value = pic.a.texture; w.uK.value = 1 - Math.exp(-gone / 0.3); w.uMax.value = gone * 0.6; pass(full, mTame, into); pic.b = pic.a; pic.a = into; u.tTame.value = into.texture; pass(full, mOwn, to); return; }
+      const m = lay_(lean); mCell.uniforms.uPx.value = to.width; if (m) pass(strip, mCell, to, true); else { renderer.setRenderTarget(to); renderer.clear(true, true, false); } }
+    function paint(px, sub, soft) { const lean = inside() && (level() < 2 || px < 320) || px < 256 ? 2 : 1; fit(B, px, deep, K.edge, false); glass_(B.cell, lean); trail(px, sub, soft, B.cell, 0, true); }
+    /** Where the four rings of mirrors stand, `on` seconds after the last tick, and how far each of them has just jumped open. */
+    function bend(on, soft) { const r = rot + (own > 0 ? 0 : rotV * on); if (vortex) { const t = T + on * goes, step_ = TAU / N * (soft ? 0.3 : 1); for (let b = 0; b < 4; b++) { const p = t / CYC * LAYERS[b], i = Math.floor(p), f = p - i; g4[b] = f; ang[b] = r + whirl + on * whirls + step_ * (i + (soft ? sm(0, 1, f) : clamp(back(clamp(f * 2.4)), 0, 1.15))); } } else { ang[0] = led + (r - led) / 4; ang[1] = led + (r - led) / 2; ang[2] = ang[3] = r; } return r; }
+    /** What one tick does to what is there already: how much of it stays, how far it grows and turns. */
+    function wind(u, soft) {
+      if (vortex) { const e4 = pop(4), dn = Math.exp(-down * 9); u.uFb.value = (soft ? 0.5 : 0.66) + 0.11 * I; u.uScr.value = sm(0.76, 0.84, I); u.uBg.value.set((7 + 12 * I) / 255, (6 + 3 * I) / 255, (11 + 14 * I) / 255); u.uZoom.value = soft ? 1 : (1.006 + 0.014 * I + 0.03 * dn * (0.4 + V) + 0.012 * e4) * (1 - rel * 0.004); u.uTwist.value = soft ? 0 : (0.004 + 0.05 * V * V + 0.02 * dn * V) * (1 - rel * 2.6); u.uTurn.value = soft ? 0 : 0.002; }
+      else { const v = own > 0 ? speed : rotV; u.uFb.value = (soft ? 0.5 : 0.68) + 0.14 * I; u.uScr.value = sm(0.54, 0.66, I); u.uBg.value.set((7 + 10 * I) / 255, (6 + 3 * I) / 255, (11 + 12 * I) / 255); u.uZoom.value = soft ? 1 : 1.006 + 0.012 * I + Math.min(4, Math.abs(v)) * 0.004; u.uTurn.value = soft ? 0 : 0.0025 + clamp(v, -4, 4) * 0.01; }
+      if (pic) u.uScr.value = 0;      // light upon light is for thin lines. A photo would go white
+    }
+    /** The trails go on by `sub` ticks, and whoever shows the finished picture (`whole`) gets a new one. */
+    function trail(px, sub, soft, glass, lod, whole, far = null) {
       const prev = B.flip ? B.b : B.a, to = B.flip ? B.a : B.b; B.flip ^= 1;
       if (deep) {
-        const u = mTunnel.uniforms, head = inside(), few = head ? (level() < 2 ? 24 : 32) : 56, nn = N + (N1 - N) * sm(0, 1, fade); u.tPrev.value = prev.texture; u.uTime.value = T; u.uI.value = I; u.uRot.value = rot + led; u.uN.value = nn; u.uFly.value = fly % 600; u.uFb.value = (soft ? 0.5 : 0.6) + 0.2 * I; u.uZoom.value = soft ? 0 : 0.006 + 0.02 * I + 0.02 * hold; u.uSteps.value = few; u.uGain.value = head ? 56 / few * 0.8 : 1; u.uFar.value = head ? 1.05 : 0.85; u.uJit.value = head ? 0.05 : 0; u.uRim.value = head ? 0.262 : 1; pass(full, mTunnel, to); look(to, sub, soft); mDeep.uniforms.tEye.value = B.e1.texture;
-        const v = mDeep.uniforms; v.tPrev.value = to.texture; v.tCell.value = B.cell.texture; v.uTime.value = T; v.uI.value = I; v.uRot.value = rot - led; v.uLed.value = led; v.uN.value = nn; v.uDive.value = dive; v.uPx.value = px; v.uCell.value = B.cell.width; for (let i = 0; i < 4; i++) v.uRip.value[i].set(rip[i].x, rip[i].y, rip[i].t, rip[i].k); pass(full, mDeep, B.out); return;
+        const u = mTunnel.uniforms, head = inside(), few = far ? far[1] : head ? (level() < 2 ? 24 : 32) : 56, nn = N + (N1 - N) * sm(0, 1, fade); u.tPrev.value = prev.texture; u.uTime.value = T; u.uI.value = I; u.uRot.value = rot + led; u.uN.value = nn; u.uFly.value = fly % 600; u.uFb.value = (soft ? 0.5 : 0.6) + 0.2 * I; u.uZoom.value = soft ? 0 : 0.006 + 0.02 * I + 0.02 * hold; u.uSteps.value = few; u.uGain.value = head ? 56 / few * 0.8 : 1; u.uFar.value = head ? 1.05 : 0.85; u.uJit.value = head ? 0.05 : 0; u.uRim.value = head ? 0.262 : 1; pass(full, mTunnel, to); look(to, sub, soft); if (!whole) return;
+        const v = mDeep.uniforms; v.tEye.value = B.e1.texture; v.tPrev.value = to.texture; v.tCell.value = glass.texture; dive_(v, 0, B.out.width, glass.width); pass(full, mDeep, B.out); return;
       }
-      const M = vortex ? mVortex : mSwirl, u = M.uniforms; u.tPrev.value = prev.texture; u.tCell.value = B.cell.texture; u.uE.value = K.edge; u.uPx.value = px / (2 * K.edge); u.uSub.value = sub; u.uN0.value = N; u.uN1.value = N1; u.uFade.value = fade < 1 ? fade : 0;
+      const M = vortex ? mVortex : mSwirl, u = M.uniforms; u.tPrev.value = prev.texture; u.tCell.value = glass.texture; u.uLod.value = lod; bend(0, soft); wind(u, soft); u.uE.value = K.edge; u.uPx.value = px / (2 * K.edge); u.uSub.value = sub; u.uN0.value = N; u.uN1.value = N1; u.uFade.value = fade < 1 ? fade : 0;
       if (vortex) {
-        const e4 = pop(4), dn = Math.exp(-down * 9), step_ = TAU / N * (soft ? 0.3 : 1); for (let b = 0; b < 4; b++) { ang[b] = rot + whirl + step_ * (i4[b] + (soft ? sm(0, 1, f4[b]) : clamp(back(clamp(f4[b] * 2.4)), 0, 1.15))); if (fresh || Math.abs(ang[b] - ang0[b]) > 1.6) ang0[b] = ang[b]; }
-        u.uFb.value = (soft ? 0.5 : 0.66) + 0.11 * I; u.uScr.value = sm(0.76, 0.84, I); u.uBg.value.set((7 + 12 * I) / 255, (6 + 3 * I) / 255, (11 + 14 * I) / 255); u.uZoom.value = soft ? 1 : (1.006 + 0.014 * I + 0.03 * dn * (0.4 + V) + 0.012 * e4) * (1 - rel * 0.004); u.uTwist.value = soft ? 0 : (0.004 + 0.05 * V * V + 0.02 * dn * V) * (1 - rel * 2.6); u.uTurn.value = soft ? 0 : 0.002;
+        const dn = Math.exp(-down * 9); for (let b = 0; b < 4; b++) if (fresh || Math.abs(ang[b] - ang0[b]) > 1.6) ang0[b] = ang[b];
         u.uOrb.value.set(0.98 * (0.38 * (1 - V) + 0.5 * rel), T * (0.4 + 0.8 * V) % TAU, soft ? 0 : 0.98 * (0.16 + 0.14 * V), -(0.05 + 0.1 * V) * (1 - rel)); if (id === 'fractal') u.uNest.value.set(soft ? 0.06 : 0.1 + 0.14 * V + 0.05 * dn, soft ? 0 : -whirl * 0.5 + u.uTwist.value * 4, soft ? 0 : whirl * 0.25); else u.uNest.value.set(0, 0, 0);
         for (let b = 0; b < 4; b++) { const e = Math.exp(-7 * f4[b]), c = LCOL[b], a = soft ? 0 : [0.03, 0.045, 0.06, 0.07][b] * swell(LAYERS[b]) * (0.4 + 0.6 * V) / 255; u.uPop.value.setComponent(b, soft ? 1 : 1 + 0.06 * e); u.uFlash.value[b].set(mix(HUSH[c][0], NEON[c][0], I) * a, mix(HUSH[c][1], NEON[c][1], I) * a, mix(HUSH[c][2], NEON[c][2], I) * a); }
         const all = soft ? 0 : 0.010 * swell(4) * (i4[2] % 4 === 0 ? 1 : 0) * (0.3 + V) / 255, wh = soft || !rel ? 0 : 0.10 * Math.exp(-(mod(T, PER) / PER - 0.83) * 60) * rel; u.uAll.value.set(mix(239, 190, I) * all + wh, mix(231, 255, I) * all + wh * 0.98, mix(218, 120, I) * all + wh * 0.94);
-      } else {
-        ang[0] = led + (rot - led) / 4; ang[1] = led + (rot - led) / 2; ang[2] = ang[3] = rot; if (fresh) ang0.set(ang); const v = own > 0 ? speed : rotV; u.uFb.value = (soft ? 0.5 : 0.68) + 0.14 * I; u.uScr.value = sm(0.54, 0.66, I); u.uBg.value.set((7 + 10 * I) / 255, (6 + 3 * I) / 255, (11 + 12 * I) / 255); u.uZoom.value = soft ? 1 : 1.006 + 0.012 * I + Math.min(4, Math.abs(v)) * 0.004; u.uTurn.value = soft ? 0 : 0.0025 + clamp(v, -4, 4) * 0.01;
-      }
-      for (let b = 0; b < 4; b++) { u.uAng.value.setComponent(b, ang[b]); u.uAng0.value.setComponent(b, ang0[b]); } ang0.set(ang); pass(full, M, to); if (id === 'fractal') { coil(); mArms.uniforms.uPx.value = px / (2 * K.edge); mArms.uniforms.uGain.value = sub; pass(arms, mArms, to); } look(to, sub, soft); mShow.uniforms.tPrev.value = to.texture; mShow.uniforms.tEye.value = B.e1.texture; mShow.uniforms.uRich.value = vortex ? 1.28 : 1;      /* what is evened out loses a little colour: here it comes back */ pass(full, mShow, B.out);
+      } else if (fresh) ang0.set(ang);
+      for (let b = 0; b < 4; b++) { u.uAng.value.setComponent(b, ang[b]); u.uAng0.value.setComponent(b, ang0[b]); } ang0.set(ang); pass(full, M, to); if (id === 'fractal') { coil(); mArms.uniforms.uPx.value = px / (2 * K.edge); mArms.uniforms.uGain.value = sub; pass(arms, mArms, to); } look(to, sub, soft); if (!whole) return; mShow.uniforms.tPrev.value = to.texture; mShow.uniforms.tEye.value = B.e1.texture; mShow.uniforms.uRich.value = vortex ? 1.28 : 1;      /* what is evened out loses a little colour: here it comes back */ pass(full, mShow, B.out);
+    }
+    /** Deep's rings, `on` seconds after the last tick: into the picture, or straight before the eye. */
+    function dive_(v, on, px, wide) { const r = rot + (own > 0 ? 0 : rotV * on); v.uTime.value = T; v.uI.value = I; v.uRot.value = r - led; v.uLed.value = led; v.uN.value = N + (N1 - N) * sm(0, 1, fade); v.uDive.value = dive + on * dives; v.uPx.value = px; v.uCell.value = wide; for (let i = 0; i < 4; i++) v.uRip.value[i].set(rip[i].x, rip[i].y, rip[i].t, T - rip[i].t < 3 ? rip[i].k : 0); }
+    /** 👁️ One picture of the headset with this one before the eye. Time goes on in every one of them. The cell is painted in one, the trails in another: a frame that has both is the one that comes too late. -> was anything painted */
+    function near_(dt, G, px, bare, skip) {
+      const soft = calm(), w = G.cell[deep ? 1 : 0], first = !nr.on || big.of !== view; if (first) { nr.on = true; nr.acc = 1; nr.sub = 0; nr.tc = nr.tf = 9; big.of = view; } nr.acc += dt * 60; const k = Math.min(6, Math.floor(nr.acc)); nr.acc = Math.min(0.999, nr.acc - k); for (let i = 0; i < k; i++) tick(soft); nr.sub += k; clink(); fashion(); nr.tc += dt; nr.tf += dt;
+      const per = 1 / G.hz - dt * 0.5, size_ = first || big.w !== w || big.deep !== deep, c = size_ ? 99 : nr.tc - per, f = nr.sub > 0 ? nr.tf - per : -1; let did = false; if (size_ || !skip && (c >= 0 || f >= 0)) { did = true; quietly(() => { if (c >= 0 && c >= f) { cut(w, deep); glass_(big.cell, 1); nr.tc = 0; } else { const s = deep ? G.far[0] : G.back; fit(B, s, deep, K.edge, true); trail(s, clamp(nr.sub, 1, 3), soft, big.cell, deep ? 0 : Math.max(0, Math.log2(big.w * 2 * K.edge / s) - 0.2), !bare, G.far); nr.sub = 0; nr.tf = 0; fresh = false; view.run++; } }); }
+      // and what the eye sees of it now
+      const on = nr.acc * TICK, r = bend(on, soft), now = (B.flip ? B.b : B.a).texture; eyeU.tEye.value = B.e1.texture; eyeU.uRich.value = vortex ? 1.28 : 1; sheets[0].visible = !deep; sheets[1].visible = id === 'fractal'; sheets[2].visible = deep;
+      if (deep) { const v = nDeep.uniforms; v.tPrev.value = now; v.tCell.value = big.cell.texture; v.uWide.value = B.a.width; dive_(v, on, px * 2, big.w); return did; }
+      const u = nFold.uniforms, n_ = nr.sub + nr.acc; u.tPrev.value = now; u.tCell.value = big.cell.texture; u.uE.value = K.edge; u.uPx.value = px / K.edge; u.uN0.value = N; u.uN1.value = N1; u.uFade.value = fade < 1 ? fade : 0; wind(u, soft); u.uZoom.value = Math.pow(u.uZoom.value, n_); u.uTurn.value *= n_; u.uTwist.value = vortex ? u.uTwist.value * n_ : 0; if (vortex) u.uRad.value.set(0.2, 0.42, 0.68, 9); else u.uRad.value.set(0.3, 0.62, 9, 9);
+      for (let b = 0; b < 4; b++) { u.uAng.value.setComponent(b, ang[b]); u.uPop.value.setComponent(b, vortex && !soft ? 1 + 0.06 * Math.exp(-7 * g4[b]) : 1); }
+      if (id === 'fractal') { coil(T + on * goes, whirl + on * whirls, r); const a = nArms.uniforms, m = mArms.uniforms; for (const k of ['uI', 'uE', 'uArms', 'uBase', 'uGo', 'uOver']) a[k].value = m[k].value; a.uPx.value = px / K.edge; } return did;
     }
     /** The coarse map of light goes one step on. e1 is the new one. */
     function look(to, sub, soft) { const e = B.e1, f = B.e0, u = mEye.uniforms, dt = sub * TICK; B.e0 = e; B.e1 = f; u.tPrev.value = to.texture; u.tEye.value = e.texture; u.uK.value = 1 - Math.exp(-dt / (soft ? 0.4 : EASE.lag) / EASE.on); u.uMax.value = EASE.slew * dt / EASE.on; pass(full, mEye, f); }
@@ -320,17 +400,20 @@ export function makeOptics(kit) {
 
     const view = {
       id, get seed() { return seed; }, get tex() { return B.out.texture; }, get rot() { return -rot; }, set rot(v) { if (Number.isFinite(v)) { rot = -v; aim = null; } }, get spin() { return -rotV; }, set spin(v) { if (Number.isFinite(v)) { rotV = -clamp(v, -5, 5); own = 0; } },
+      /** { tex, w, h }: that picture is its glass from now on. null: its own again. Only for the three that fold */
+      glass(o_) { if (deep || dead) return false; if (pic) { pic.a.dispose(); pic.b.dispose(); } pic = o_ && o_.tex ? { tex: o_.tex, w: o_.w, h: o_.h, a: target(64, 32), b: target(64, 32), at: 0 } : null; if (pic) quietly(() => { renderer.setClearColor(0x404040, 1); renderer.setRenderTarget(pic.a); renderer.clear(true, false, false); }); picA = picTo = 0; nr.tc = 9; return true; }, get own() { return !!pic; },
+      get time() { return T; }, get whirl() { return whirl; }, get turnt() { return rot; }, bare: false, _near: near_, _far() { nr.on = false; },
       get bright() { return I; }, get vortex() { return V; }, get alive() { return wantPx > 0; }, get px() { return B.px; }, get mirrors() { return N; }, get motifs() { return n; },
       turn(d) { if (!Number.isFinite(d) || dead) return; d = clamp(d, -TAU, TAU); rot -= d; led -= d; at_ -= d; own = 0.3; aim = null; rotV = 0; },
       tap(u, v, k = 1) {
-        if (!Number.isFinite(u + v) || dead) return; k = clamp(Number.isFinite(k) ? k : 1, 0.1, 2); u = clamp(u); v = clamp(v); let hz; const r_ = rip[ripN++ % RIPS];
+        if (!Number.isFinite(u + v) || dead) return; if (pic) picTo += Math.random() < 0.5 ? -0.5 : 0.5; k = clamp(Number.isFinite(k) ? k : 1, 0.1, 2); u = clamp(u); v = clamp(v); let hz; const r_ = rip[ripN++ % RIPS];
         if (deep) { const x = u - 0.5, y = v - 0.5; r_.x = x; r_.y = y; r_.t = T; r_.k = Math.min(1, k); weigh(); const f = draw(); for (let i = 0; i < 3; i++) spawn(i ? draw() : f, rnd() * 512, rnd() * 256, true); const b = Math.floor(clamp(10 - Math.hypot(x, y) * 14, 0, 9)); hz = [PENTA[b], PENTA[b + 2], PENTA[b + 4]]; tell('drop', { u, v, s: k, hz, gap: 0.06, long: 2.6, bell: PENTA[b] / 2 }); return; }
         const X_ = (u * 2 - 1) * K.edge, Y = (1 - v * 2) * K.edge, r = Math.min(0.95, Math.hypot(X_, Y)), wa = PI / N; let a = mod(Math.atan2(Y, X_) - (vortex ? rot + whirl : r < 0.3 ? led + (rot - led) / 4 : r < 0.62 ? led + (rot - led) / 2 : rot), 2 * wa); if (a > wa) a = 2 * wa - a; if (!vortex) a = a / wa * Math.min(wa, PI / Math.max(N, N1) * 0.95); const x = Math.cos(a) * r, y = Math.sin(a) * r;
         if (vortex) { for (let i = 0; i < 4; i++) { const l = LAYERS[i], f = ride(l), jx = (rnd() - 0.5) * 0.05, jy = (rnd() - 0.5) * 0.05; spawn(f, x + jx, y + jy, true, l); } } else { weigh(); const f = draw(); for (let i = 0; i < 3; i++) { const g = i ? draw() : f, jx = (rnd() - 0.5) * 0.05, jy = (rnd() - 0.5) * 0.05; spawn(g, x + jx, y + jy, true); } }
         r_.x = x; r_.y = y; r_.t = T; r_.k = Math.min(1, k); if (vortex) tell('drop', { u, v, s: k, hz: TOMS, gap: CYC / 14, long: 0.35, bell: 587.33 }); else { const b = Math.floor(clamp(10 - r * 10, 0, 9)); tell('drop', { u, v, s: k, hz: [PENTA[b], PENTA[b + 2], PENTA[b + 4]], gap: 0.06, long: 2.6, bell: PENTA[b] / 2 }); }
       },
       /** The whole cell jumps, and some of the pieces are others afterwards. */
-      shake(a = 1) { if (dead) return; a = clamp(Number.isFinite(a) ? a : 1); const j = deep ? 160 : 0.9; for (let i = 0; i < n; i++) { X.vx[i] += (rnd() - 0.5) * j * a; X.vy[i] += (rnd() - 0.5) * j * a; X.spv[i] = clamp(X.spv[i] + (rnd() - 0.5) * 5 * a, -4, 4); if (rnd() < 0.3 * a) X.life[i] = Math.max(X.life[i], X.max[i] - 1.2); } for (let i = 0; i < 5 * a; i++) { if (vortex) { const l = LAYERS[i % 4]; spawn(ride(l), null, null, false, l); } else { weigh(); spawn(draw()); } } tell('turn', { kind: 'glass', dir: 1, v: 3 * a }); },
+      shake(a = 1) { if (dead) return; a = clamp(Number.isFinite(a) ? a : 1); if (pic) picTo += (Math.random() < 0.5 ? -2 : 2) * a; const j = deep ? 160 : 0.9; for (let i = 0; i < n; i++) { X.vx[i] += (rnd() - 0.5) * j * a; X.vy[i] += (rnd() - 0.5) * j * a; X.spv[i] = clamp(X.spv[i] + (rnd() - 0.5) * 5 * a, -4, 4); if (rnd() < 0.3 * a) X.life[i] = Math.max(X.life[i], X.max[i] - 1.2); } for (let i = 0; i < 5 * a; i++) { if (vortex) { const l = LAYERS[i % 4]; spawn(ride(l), null, null, false, l); } else { weigh(); spawn(draw()); } } tell('turn', { kind: 'glass', dir: 1, v: 3 * a }); },
       press(k) { press_ = clamp(Number.isFinite(k) ? k : 0); },
       want(px, hz = 30, near = false) { px = Number.isFinite(px) ? clamp(px, 0, 1024) : 0; hz = Number.isFinite(hz) ? clamp(hz, 0, 60) : 30; if (!asked) { asked = true; askPx = askHz = 0; askNear = false; } if (px > 0 && hz > 0) { if (near) askNear = true; askPx = Math.max(askPx, px); askHz = Math.max(askHz, hz); } },
       follow(pos) { if (!Number.isFinite(pos)) { beatPos = beatWas = NaN; beatRate = 1; return; } beatPos = pos; },
@@ -345,7 +428,7 @@ export function makeOptics(kit) {
         late = Math.round(clamp(Number.isFinite(late) ? late : 0, 0, 30) * 60); if (late > 1) { if (beatPos === beatPos) beatPos -= late * TICK * beatRate * 2; view._drift(late); fresh = false; }      /* half a minute at the most: older than that nothing is, as long as anybody is there */ return true;
       },
       on(e, cb) { const l = ears[e]; if (!l || typeof cb !== 'function') return () => {}; l.push(cb); return () => { const i = l.indexOf(cb); if (i >= 0) l.splice(i, 1); }; },
-      close() { const i = views.indexOf(view); if (i < 0) return; views.splice(i, 1); for (const e in ears) ears[e].length = 0; wipe(B); if (spare.length < 2) spare.push(B); else scrap(B); wantPx = askPx = 0; },
+      close() { const i = views.indexOf(view); if (i < 0) return; if (pic) view.glass(null); views.splice(i, 1); for (const e in ears) ears[e].length = 0; wipe(B); if (spare.length < 2) spare.push(B); else scrap(B); wantPx = askPx = 0; if (big.of === view) big.of = null; },
       // ---- for step() below ----
       _wish() { if (asked) { wantPx = askPx; wantHz = askHz; wantNear = askNear; asked = false; } return wantPx > 0 ? wantPx * wantHz : 0; }, wait: 0, run: 0, due: 0,
       _speed(dt) { speed = mix(speed, clamp(-at_ / Math.max(dt, 1e-3), -12, 12), 0.3); at_ = 0; if (beatPos === beatPos) { if (beatWas === beatWas && dt > 0) beatRate = mix(beatRate, clamp((beatPos - beatWas) / dt / 2, 0.3, 1.6), 0.1); beatWas = beatPos; } },
@@ -358,33 +441,46 @@ export function makeOptics(kit) {
 
   // ═════════════════════════════════════════════════════════════ 🕰️ whose turn it is ═══
   /** The page's ladder says how large and how often: smaller first, then slower. -> a size from a short list, or every step of somebody's head would make a new one */
-  const SIZES = [192, 256, 320, 384, 512, 640, 768];
-  // before the eye the picture is spread over eighty degrees and is the only one: there it stays as fine as it can as long as possible. 512 x 512 thirty times a second are eight million points, a fiftieth of what the two eyes take
-  function limits(near) { const l = level(); if (inside() && near) return l >= 2 ? [512, 36] : l === 1 ? [512, 30] : [384, 24]; if (inside()) return l >= 3 ? [512, 36] : l === 2 ? [384, 36] : l === 1 ? [320, 30] : [256, 24]; return l >= 5 ? [768, 60] : l >= 3 ? [640, 60] : l >= 1 ? [512, 36] : [384, 30]; }
+  const SIZES = [192, 256, 320, 384, 512, 640, 768, 1024];
+  function limits() { const l = level(); if (inside()) return l >= 5 ? [768, 36] : l >= 4 ? [640, 36] : l >= 3 ? [512, 36] : l === 2 ? [384, 36] : l === 1 ? [320, 30] : [256, 24]; return l >= 6 ? [1024, 60] : l >= 5 ? [768, 60] : l >= 3 ? [640, 60] : l >= 1 ? [512, 36] : [384, 30]; }
   const size = (px, top) => { for (const s of SIZES) if (s >= px * 0.9 || s >= top) return Math.min(s, top); return top; };
+  /** The cell before the eye gets its size. */
+  function cut(w, deep) { if (!big.cell) big.cell = target(w, w, { samples: 4, depthBuffer: true, resolveDepthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); big.w = w; big.deep = deep; big.cell.setSize(w, deep ? w >> 1 : Math.round(w * TALL)); }
+  /** One was taken in the hand: what it will need before the eye is made now, while it is still on its way. */
+  function ready(id) { if (dead || !KIND[id] || !inside()) return; cut(NEAR[pace_.tier].cell[id === 'deep' ? 1 : 0], id === 'deep'); big.of = null; if (renderer.initRenderTarget) quietly(() => renderer.initRenderTarget(big.cell)); }
+  /** Nobody holds one any more: that room is given back. */
+  function rest() { if (big.cell) big.cell.dispose(); big.cell = null; big.of = null; big.w = 0; }
+  /** How many of the eye's pixels lie between the middle of the picture and its rim. */
+  function reach() { const c = renderer.xr.getCamera && renderer.xr.getCamera(), l = c && c.cameras && c.cameras[0], h = l && l.viewport ? l.viewport.w : 0; return h > 0 ? l.projectionMatrix.elements[5] * h / 2 * eyeU.uHalf.value / eyeU.uDist.value : 513; }
   function step(dt, t) {
-    if (dead || !views.length) { cost *= 0.98; return; } const t0 = performance.now(), many = inside() ? 2 : 4, plain = limits(false), close = limits(true), fast = (v) => Math.min((v.near ? close : plain)[1], v.hz); dt = clamp(dt || 0, 0, 0.1); let on = 0;
-    for (const v of views) { v.due = v._wish(); v._speed(dt); if (v.due > 0) on++; }
-    if (on) {
+    if (dead || !views.length) { cost *= 0.98; looks = false; if (eye.on) eye.hide(); return; } const t0 = performance.now(), many = inside() ? 2 : 4, plain = limits(), fast = (v) => Math.min(plain[1], v.hz); dt = clamp(dt || 0, 0, 0.1); let on = 0, before = null, did = false;
+    for (const v of views) { v.due = v._wish(); v._speed(dt); if (v.due > 0 && v.near && inside() && eye.of === v) { before = v; v.due = 0; v.wait = 0; v.gone = 0; } else { v._far(); if (v.due > 0) on++; } }
+    { const bare = !!before && before.bare; if (bare && !looks) pace_.look(); looks = bare; } if (before) { if (before.bare) pace_.step(dt); if (before._near(dt, NEAR[Math.min(pace_.tier, pace_.top())], reach(), before.bare, !!kit.filmTurn)) { stats.renders++; did = kit.painted = true; } kit.filmTurn = false; eye.on = true; } else if (eye.on) eye.hide();
+    if (on && !did) {
       if (on > many) { const l = views.map((v) => v.due).sort((a, b) => b - a)[many - 1]; let k = 0; for (const v of views) if (v.due < l || v.due > 0 && ++k > many) v.due = 0; }      // too many at once: the ones looked at least hold still
       let left = inside() ? kit.filmTurn ? 0 : 1 : 4; kit.filmTurn = false; for (const v of views) if (v.due > 0) v.wait += dt; else v.wait = Math.min(v.wait, 0.05);
-      while (left-- > 0) { let best = null, late = 0; for (const v of views) if (v.due > 0) { const l = (v.wait + dt * 0.5) * fast(v); if (!v.run) { best = v; late = 1e9; } else if (l >= 1 && l > late) { late = l; best = v; } } if (!best) break; let n = Math.min(6, Math.floor(best.wait * 60 + 0.25)); if (n < 1) { if (best.run) break; n = 1; } best.wait = Math.max(0, Math.min(0.02, best.wait - n / 60)); quietly(() => best._paint(size(best.wish, (best.near ? close : plain)[0]), n)); best.due = 0; best.gone = 0; stats.renders++; kit.painted = true;      /* js/cinema.js asks for it: one of the two in a frame, in turn */ }
+      while (left-- > 0) { let best = null, late = 0; for (const v of views) if (v.due > 0) { const l = (v.wait + dt * 0.5) * fast(v); if (!v.run) { best = v; late = 1e9; } else if (l >= 1 && l > late) { late = l; best = v; } } if (!best) break; let n = Math.min(6, Math.floor(best.wait * 60 + 0.25)); if (n < 1) { if (best.run) break; n = 1; } best.wait = Math.max(0, Math.min(0.02, best.wait - n / 60)); quietly(() => best._paint(size(best.wish, plain[0]), n)); best.due = 0; best.gone = 0; stats.renders++; kit.painted = true;      /* js/cinema.js asks for it: one of the two in a frame, in turn */ }
     }
-    for (const v of views) if (v.keep && !(v._wish() > 0)) { v.gone += dt * 60; const k = Math.min(12, Math.floor(v.gone)); if (k > 0) { v.gone = Math.min(60, v.gone - k); v._drift(k); } }
+    for (const v of views) if (v.keep && v !== before && !(v._wish() > 0)) { v.gone += dt * 60; const k = Math.min(12, Math.floor(v.gone)); if (k > 0) { v.gone = Math.min(60, v.gone - k); v._drift(k); } }
     const ms = performance.now() - t0; cost += (ms - cost) * 0.05; if (ms > api.worst) api.worst = ms;
   }
 
   /** Every shader is made and drawn with once, as small as a stamp, with a breath between two: a chip finishes a program only when it is used, and that must not happen while somebody lifts a kaleidoscope to the eye. */
   async function warm() {
     const nap = () => new Promise((r) => setTimeout(r, 20)), t = target(8, 8), old = scene.children.slice(); if (renderer.compileAsync) try { const all = mats.map((m) => { const q = new THREE.Mesh(m === mCell ? strip : m === mArms ? arms : full, m); q.frustumCulled = false; scene.add(q); return q; }); const p = renderer.compileAsync(scene, camera); for (const q of all) scene.remove(q); await Promise.race([p, new Promise((r) => setTimeout(r, 4000))]); } catch (e) { console.warn('[optics]', e.message); } scene.children.length = 0; scene.add(...old);
-    for (const id of Object.keys(KIND)) { if (dead) break; const v = makeView(id, 0, { t: 20 }); quietly(() => v._paint(192, 2)); wipeInto(v); await nap(); } t.dispose();
+    for (const id of Object.keys(KIND)) { if (dead) break; const v = makeView(id, 0, { t: 20 }); quietly(() => v._paint(192, 2)); wipeInto(v); await nap(); } mOwn.uniforms.tPic.value = mOwn.uniforms.tTame.value = mTame.uniforms.tPic.value = mTame.uniforms.tWas.value = curve; quietly(() => { pass(full, mTame, t); pass(full, mOwn, t); }); t.dispose();
   }
   const wipeInto = (v) => { views.push(v); v.close(); };
 
+  /** What js/scopes.js puts before the eye. place: where the bowl stands. of: whose picture. iris: how far it is open. solid: it is wholly open. Then it is drawn before all but the sky, which looks at no depth, and stands before everything in the depth, and of all that lies behind it not one pixel is shaded. Until then it is drawn last, over the room. */
+  const eye = { group: eyeGroup, sheets, U: eyeU, of: null, on: false,
+    place(mid, dir, x3, dist, rad) { eyeU.uMid.value.copy(mid); eyeU.uDir.value.copy(dir); eyeU.uX3.value.copy(x3); eyeU.uDist.value = dist; eyeU.uHalf.value = rad; },
+    show(view, iris, solid, own) { eye.of = view; view.bare = solid; eyeU.uIris.value = iris; eyeU.uOwn.value.copy(own); eyeU.uFlat.value = solid ? 1 : 0; for (let i = 0; i < 3; i++) { const q = sheets[i], m = q.material; m.depthTest = solid && i !== 1; m.depthWrite = solid && i !== 1; q.renderOrder = (solid ? -10 : 100.5) + (i === 1 ? 0.2 : 0); } },
+    hide() { eye.of = null; eye.on = false; for (const q of sheets) q.visible = false; } };
   const api = {
-    kinds, views, step, warm, worst: 0, get cost() { return cost; }, bench: { EASE, stats, spare, mats, curves: C, KIND },
+    kinds, views, step, warm, eye, ready, rest, pace: pace_, /** how many of an eye's pixels the picture before it is wide */ get across() { return Math.round(2 * reach()); }, worst: 0, get cost() { return cost; }, bench: { EASE, stats, spare, mats, curves: C, KIND },
     open(id, seed, o = {}) { if (dead || !KIND[id]) return null; const v = makeView(id, seed ?? 1 + Math.floor(Math.random() * 2147483000), o || {}); views.push(v); return v; },
-    free() { while (views.length) views[0].close(); for (const b of spare) scrap(b); spare.length = 0; for (const m of mats) m.dispose(); for (const g of [strip, full, arms]) g.dispose(); curve.dispose(); wave.dispose(); dead = true; },
+    free() { while (views.length) views[0].close(); for (const b of spare) scrap(b); spare.length = 0; for (const m of [...mats, nFold, nArms, nDeep]) m.dispose(); rest(); eyeGroup.removeFromParent(); for (const g of [strip, full, arms, threads, disc]) g.dispose(); curve.dispose(); wave.dispose(); dead = true; },
   };
   return api;
 }

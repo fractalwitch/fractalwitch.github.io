@@ -97,7 +97,7 @@ void main(){
   if(k>.001){ to=vec2(dot(to,R),dot(to,vU)); float l=length(to)+1e-4; vec2 u=to/l; SL+=u*k*.22*min(1.,l/.02); NM-=45.*k; if(uTier.x>.5){ float a=atan(u.y,u.x)*2.+1.6*sin(l*31.)+vSeed*9.+vQ.x*3.,s=sin(a); SL+=vec2(-u.y,u.x)*k*.16*s/(abs(s)+.35)*smoothstep(.01,.04,l); } }
   if(h>.001){ d=vec2(dot(d,R),dot(d,vU)); SL+=d*h*.12; NM+=40.*h; }
   vec2 m=vA.xy-abs(vQ); bool side=m.x<m.y; float bd=min(m.x,m.y),be=1.-smoothstep(0.,.018,bd); if(be>0.){ vec2 q=side?vec2(sign(vQ.x),0.):vec2(0.,sign(vQ.y)); SL+=vec2(dot(q,R),dot(q,vU))*.25*be; NM-=50.*be; }
-  NM+=vK.z+6.*sPulse;
+  NM+=vK.z+6.*sPulse+42.*sBeat;
   SHADE_
 }`;
   const SHADE = `vec3 n=normalize(vec3(SL,1.)); float ci=clamp(dot(n,v),.02,1.),s=1.-ci*ci,lc=(612.+NM)*sqrt(1.-s*.416),u=(lc-340.)/440.;

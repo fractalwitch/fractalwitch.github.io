@@ -129,7 +129,7 @@ export function makeVoice(kit, given = null) {
   const say = (w, s) => { if (kit.say) kit.say(w, s); }, dress = () => { if (kit.changed) kit.changed(); };
   let X = null, V = null, on = false, hushed = false, era = 0, ready = false, readyP = null, asked = kept('sound'), told = false, things = kept('toysound') !== '0', cost = 0, busy = 0;
   // what changes with every frame lives in typed arrays and one object: loose variables of this kind cost garbage at each write
-  const at = { used: -99, shut: -99, shutX: -99, wet: 0, open: 0, level: 0, peak: 0, fxT: -9, save: 0, look: 0, sagP: 0, sagX: 0, sag: 0, sagOk: 0, sagWait: 25, fair: 0, parts: 0, nudge: -9, dip: 0, dipT: 0, spb: 0, spbT: -9, spbFrom: -9, lift: 1, verb: 1, verbT: -99, lim: 32, pan: 0, near: 1, duck: -1, hp: -1 };
+  const at = { used: -99, shut: -99, shutX: -99, wet: 0, open: 0, level: 0, peak: 0, fxT: -9, save: 0, look: 0, sagP: 0, sagX: 0, sag: 0, sagOk: 0, sagWait: 25, fair: 0, parts: 0, nudge: -9, dip: 0, dipT: 0, spb: 0, spbT: -9, spbFrom: -9, lift: 1, verb: 1, verbT: -99, lim: 32, pan: 0, near: 1, duck: -1, hp: -1, music: -99 };
 
   // ── the graph ──
   let nodes = 0; const N_ = (n) => { nodes++; return n; };
@@ -179,6 +179,7 @@ export function makeVoice(kit, given = null) {
     v.wet = gain(0, v.low); v.dry = gain(1, v.low); const soft = filt('lowpass', 7500, -4, v.wet), fold = shape(4097, (x) => { let y = ((x * 10 + 1) % 4 + 4) % 4; if (y > 2) y = 4 - y; return y - 1; }, soft); v.pre = gain(0.1, filt('lowpass', 2600, -5, fold));      // one curve for every drive: the drive is the gain before it. What is folded is dulled first, or the top turns to sand
     v.fx = gain(0.95, v.dry, v.pre); v.ghost = gain(1); { const g = gain(1.3, v.eIn, v.rIn); v.ghost.connect(g); v.ghost.connect(gain(0.9, kIn)); }
     v.plain = gain(1, mix); v.world = gain(1, mix, gain(0.18, v.rIn), gain(0.1, v.eIn)); v.kit = gain(1, mix, gain(0.13, v.rIn), gain(0.04, v.eIn));      // toys, spells and drums stand in the same room, with a fixed share of it
+    v.tap = N_(X.createAnalyser()); v.tap.fftSize = 2048; v.tap.smoothingTimeConstant = 0; v.tap.minDecibels = -80; v.tap.maxDecibels = -10; for (const s of [v.wide, v.plain, v.kit]) s.connect(v.tap);      // 🥁 for js/beat.js: what is played, before any volume. Toys and spells are no music
     v.ins = [v.fx, v.plain, v.world, v.world];
     v.slots = Array.from({ length: 16 }, () => { const p = pans(0, v.kit), g = gain(0, p); return { g, p, to: v.kit, src: null, end: -1, from: 0 }; });
     fxPut(true); busyT = -9;
@@ -240,7 +241,7 @@ export function makeVoice(kit, given = null) {
     at.pan = 0.85 * (dx * m[0] + dy * m[1] + dz * m[2]) / d * (d / (d + 0.12)); at.near = 1 / (1 + d2 / 35);
   }
   const deep = (hz) => { while (hz < 41) hz *= 2; return Math.min(hz, 9000); };              // under 41 Hz there is only headroom to lose
-  const share = [1, 1, 0.85, 0.9], may = (bus) => { if (!on || hushed || !X || bus === THINGS && !things) return false; at.used = clock(); if (bus <= DRY && at.open > 0) quickly(); if (!given && X.state !== 'running') rouse(); return true; };
+  const share = [1, 1, 0.85, 0.9], may = (bus) => { if (!on || hushed || !X || bus === THINGS && !things) return false; at.used = clock(); if (bus <= DRY) at.music = at.used; if (bus <= DRY && at.open > 0) quickly(); if (!given && X.state !== 'running') rouse(); return true; };
   /** Bright opens the notes themselves too: the low-pass of the rack alone lies above most of them, and the slider then does nothing over the larger half of its way. 1 at the place where it starts */
   const airy = (bus) => (bus === FX ? Math.pow(2, (F[0] > 0.7 ? 4 : 1.5) * (F[0] - 0.7)) : 1);
   /** Something that goes on for longer than the sleep of the context: whoever draws one long stroke strikes nothing, and nothing else would wake it */
@@ -319,29 +320,32 @@ export function makeVoice(kit, given = null) {
   };
 
   // ── 🌀 the beat ── a line through time: p beats at the moment c (audio) and s (page). It is drawn anew every frame, so it can lean without ever jumping
-  const B = { want: 84, rate: 84, p: 0, c: 0, s: 0, live: false, top: 0, skew: 0, fresh: true, delay: 0.02, asked: -99, lent: false, stay: false, up: -1 }, shared = { on: false, bpm: 84, t0: 0, mine: 0 }, pend = { on: false, bpm: 84, key: 0, t0: 0 }; let clockTold = true, clockT = -9;
+  const B = { want: 84, rate: 84, p: 0, c: 0, s: 0, live: false, top: 0, skew: 0, fresh: true, delay: 0.02, asked: -99, lent: false, stay: false, up: -1, song: 0, off: 0 }, shared = { on: false, bpm: 84, t0: 0, mine: 0, song: false }, pend = { on: false, bpm: 84, key: 0, t0: 0, song: false }; let clockTold = true, clockT = -9;
   const live = () => !!X && (!!given || X.state === 'running'), lag = () => (given ? 0 : clamp(X.baseLatency || 0.01, 0, 0.2) + (X.outputLatency > 0 && X.outputLatency < 1 ? X.outputLatency : 0.02));
   const beat = {
     get bpm() { return B.rate; }, get lent() { return B.lent; },
-    set(bpm) { bpm = clamp(+bpm || 84, 60, 160); B.want = bpm; if (!B.lent) { move(); B.rate = bpm; shared.on = pend.on = false; clockTold = false; } later(); },
+    set(bpm) { bpm = clamp(+bpm || 84, 60, 160); B.want = bpm; if (!B.lent) { move(); B.rate = bpm; shared.on = pend.on = shared.song = false; clockTold = false; } later(); },
     pos() { return B.p + B.rate / 60 * (B.live && live() ? X.currentTime - B.c : clock() - B.s); },
     heard() { return B.live && live() ? B.p + B.rate / 60 * (clock() + B.skew - B.delay - B.c) : beat.pos(); },
     at(pos) { B.asked = clock(); if (X) at.used = B.asked; return (B.live && live() ? B.c : B.s) + (pos - B.p) * 60 / B.rate; },
     next(div = 1) { return Math.ceil(beat.pos() * div - 1e-6) / div; },
   };
   function move() { let p = beat.pos(); if (!(Math.abs(p) < 1e8)) { p = B.top = 0; shared.on = pend.on = false; } if (p < B.top) p = B.top; B.top = B.p = p; B.s = clock(); B.live = live(); if (X) B.c = X.currentTime; }
-  const net = () => (kit.net ? kit.net() : null);
+  const net = () => (kit.net ? kit.net() : null), near = (x) => x - Math.round(x);
   function step_(dt) {
     move(); const sub = kit.sub, N = net(), now = B.s, looping = now - B.asked < 1; let goal = B.want, err = 0, leans = false, snap = false;
     if (B.live) { const raw = B.c - now; B.skew = B.fresh || Math.abs(raw - B.skew) > 0.15 ? raw : B.skew + (raw - B.skew) * (1 - Math.exp(-dt / 1.5)); B.fresh = false; const d = lag(); B.delay += clamp(d - B.delay, -dt * 0.1, dt * 0.1); } else B.fresh = true;
     if (N) {      // several devices, one bar: it hangs on the clock of the hub
-      if (B.up < 0) B.up = now; if (pend.on && (!looping || Math.floor(B.p / 4) !== Math.floor((B.p + B.rate / 60 * dt) / 4))) { pend.on = false; snap = true; shared.on = true; shared.bpm = B.want = pend.bpm; shared.t0 = pend.t0; key.set(pend.key, false); later(); }
+      if (B.up < 0) B.up = now; if (pend.on && (!looping || Math.floor(B.p / 4) !== Math.floor((B.p + B.rate / 60 * dt) / 4))) { pend.on = false; snap = true; shared.on = true; shared.bpm = pend.bpm; shared.song = pend.song; if (!pend.song) B.want = pend.bpm; shared.t0 = pend.t0; key.set(pend.key, false); later(); }
       if (shared.on) { goal = shared.bpm; err = (N.clock() - shared.t0) * goal / 60 - B.p; }
-      if ((!clockTold || !shared.on && !pend.on && looping && now - B.up > 1.5) && now - clockT > 0.5) { clockTold = true; clockT = now; shared.on = true; shared.bpm = goal = B.want; shared.t0 = shared.mine = N.clock() - B.p * 60 / B.want; err = 0; try { N.set('ins/clock', { v: 1, bpm: B.want = shared.bpm = goal = Math.round(B.want * 100) / 100, key: key.i, t0: shared.t0, by: N.id }); } catch (e) { /* it stays here */ } }
-    } else { shared.on = pend.on = false; B.up = -1; clockTold = true; }
+      // 🥁 a loop that begins over a song joins the song: then the room's clock is the song's, with an `m` in it, and nobody keeps that tempo as their own. When both are over, whoever told it tells their own again
+      const M = kit.beat && kit.beat.lead; if (M) B.song = now; const off = M && shared.song ? Math.abs(near(M.pos - beat.heard())) : 0; B.off = off > 0.04 || M && looping && !shared.song ? B.off + dt : 0; const join = !!M && looping && !pend.on && now - B.up > 1.5 && (shared.song ? kit.beat.sends && now - clockT > 8 && B.off > 0.5 : B.off > 0.1 + 0.2 * ((N.id | 0) % 4)), over = shared.song && !looping && !pend.on && now - B.song > (shared.t0 === shared.mine ? 2 : 5); if (over) { clockTold = shared.song = false; clockT = -9; }
+      if ((!clockTold || join || !shared.on && !pend.on && looping && now - B.up > 1.5) && now - clockT > 0.5) { clockTold = true; clockT = now; shared.on = true; shared.song = join; shared.bpm = goal = Math.round((join ? M.bpm : B.want) * 100) / 100; if (!join) B.want = goal; shared.t0 = shared.mine = N.clock() - (B.p + (join ? near(M.pos - beat.heard()) : 0)) * 60 / goal; err = join ? (N.clock() - shared.t0) * goal / 60 - B.p : 0; try { N.set('ins/clock', { v: 1, bpm: goal, key: key.i, t0: shared.t0, by: N.id, ...(join ? { m: 1 } : {}) }); } catch (e) { /* it stays here */ } }
+    } else { shared.on = pend.on = shared.song = false; B.up = -1; clockTold = true; }
     if (!shared.on && clockTold && sub && sub.running && !sub.calibrating && sub.rate > 0) {      // the pulse leads, always, and never learns that it is followed
       const m = 60 * sub.rate, n = clamp(Math.round(B.want / m), Math.ceil(60 / m - 1e-9), Math.floor(160 / m + 1e-9)), f = sub.felt ? sub.felt(performance.now()) : null; if (n >= 1) { leans = true; goal = n * m; if (f) { err = (f.phase - 0.5) * n - beat.heard(); err -= Math.round(err); } }      // its fullest moment falls on a beat
     }
+    { const M = kit.beat && kit.beat.lead; if (!leans && M && !(shared.on && shared.song && looping)) { leans = true; goal = M.bpm; err = near(M.pos - beat.heard()); } }      // 🥁 and after the pulse the music that is heard: js/beat.js. Which beat of it begins a bar nobody knows, so to the nearest beat is near enough
     if (B.lent !== leans) { B.lent = leans; B.stay = !leans; }
     if (!looping || snap || Math.abs(err) > 4) { B.rate = goal; B.stay = false; if (Math.abs(err) < 0.03) err *= 0.1; else if (err < 0 && leans) err += 1; B.p += err; B.top = B.p; }      // nobody hears the grid: it may simply be right
     else if (leans || shared.on || B.stay) { const r = goal * (1 + clamp(err * 0.25, -0.04, 0.04)), most = B.rate * 0.02 * dt; B.rate += clamp(r - B.rate, -most, most); if (B.stay && Math.abs(goal - B.rate) < 0.01) B.stay = false; } else B.rate = goal;
@@ -350,7 +354,7 @@ export function makeVoice(kit, given = null) {
   /** `ins/clock` from the hub: taken at the next bar. Whoever drags a slider hears their own older words come back: those are not news. */
   function news(v, by) { const N = net(); if (v && N && (by ?? v.by) === N.id && (v.t0 !== shared.mine || !clockTold)) return; if (!v || v.v !== 1 || !fin(v.bpm) || !fin(v.t0) || !fin(v.key) || v.bpm < 60 || v.bpm > 160 || v.key < 0 || v.key > 3) return;
     if (N && !(Math.abs(v.t0 - N.clock()) < FAR)) return;      // a bar that began before there were people: beyond a certain size counting by one stands still, and whoever counts never comes home. Not taken, so the first of us who plays gives the room a clock that can be read
-    if (shared.on && Math.abs(v.t0 - shared.t0) < 1e-4 && Math.abs(v.bpm - shared.bpm) < 0.02 && v.key === key.i) { pend.on = false; return; } pend.on = true; pend.bpm = v.bpm; pend.key = Math.round(v.key); pend.t0 = v.t0; }
+    if (shared.on && Math.abs(v.t0 - shared.t0) < 1e-4 && Math.abs(v.bpm - shared.bpm) < 0.02 && v.key === key.i) { pend.on = false; return; } pend.on = true; pend.bpm = v.bpm; pend.key = Math.round(v.key); pend.t0 = v.t0; pend.song = v.m === 1; }
 
   // ── the rack's knobs ──
   const F = new Float64Array(FX0), sent = new Float64Array(6).fill(-9); let spbSent = 0;
@@ -475,5 +479,6 @@ export function makeVoice(kit, given = null) {
   return {
     FX, DRY, THINGS, CAST, get on() { return on; }, get hushed() { return hushed; }, get context() { return X; }, get era() { return era; }, get level() { return on && !hushed ? at.level : 0; }, get asked() { return asked; }, get things() { return things; }, get volume() { return vol; },
     unlock, start, stop, toggle, silence, wake, press, forget, setVolume, setThings, pluck, hold, bend, free, bake, hit, drum, stream, key, beat, fx, news, flush, step, menu, warm, bench, get cost() { return cost; },
+    /** for js/beat.js: what is played, before any volume, and whether something is: 2 a loop that goes by the beat, 1 what hands play, 0 nothing for two seconds */ get tap() { return V && X ? V.tap : null; }, get music() { return !on || hushed || !live() ? 0 : clock() - B.asked < 2 ? 2 : clock() - at.music < 2 ? 1 : 0; },
   };
 }

@@ -42,7 +42,7 @@ void main(){
   for(int j=0;j<3;j++){ if(float(j)>=has.y) break; vec4 R=sRing[int(has.x+.5)+j]; vec2 d=p-R.xy; float r=length(d)+1e-4,x=(r-R.z*1.1)/.085,c=exp(-x*x)*R.w*(1.-R.z/1.8)*smoothstep(0.,.1,R.z); h+=.030*c; lit+=.25*c;
     float hit=smoothstep(.45,.95,R.w)*(1.-smoothstep(.10,.50,r)); if(hit>0.){ float a=max(0.,R.z-r*.22),f=(a/.21)*exp(1.-a/.21)*(1.-smoothstep(1.15,1.65,a)),b=exp(-3.4*a)*sin(a*9.)*(1.-smoothstep(1.,1.6,a)); h+=hit*(.180*f*(.30+.70*two)+.012*max(0.,b)); p+=d/r*hit*(.10*f*(.4+.6*seed)-.012*b); spin+=hit*f*(seed-.5)*5.; tl+=hit*f*two*1.3; lit+=.15*hit*f; } }
   vec3 E=shEye(vec3(A.xy,sl)); float D=length(E); h=min(h,max(min(A.w,.004),D-.42));      // nothing flies in anybody's face
-  an+=spin; dir=vec2(cos(an),sin(an)); L*=g*(1.+.03*sPulse); W*=g*(1.+.03*sPulse); float px=uPx*D*.55,thin=min(1.,L/px)*min(1.,W/px); L=max(L,px); W=max(W,px);
+  an+=spin; dir=vec2(cos(an),sin(an)); L*=g*(1.+.03*sPulse+.24*sBeat); W*=g*(1.+.03*sPulse+.16*sBeat); float px=uPx*D*.55,thin=min(1.,L/px)*min(1.,W/px); L=max(L,px); W=max(W,px);
   float ct=cos(tl),st=sin(tl); vec3 a=vec3(dir.x*ct,st,dir.y*ct),b=vec3(-dir.y,0.,dir.x); if(tl>.9){ vec3 c=cross(a,E-vec3(0.,h,0.)); b=mix(b,c/max(length(c),1e-4),smoothstep(.9,1.2,tl)); b/=max(length(b),1e-4); }
   float k=fract(B.w/256.)*256.; vec3 rgb=vec3(k,fract(floor(B.w/256.)/256.)*256.,floor(B.w/65536.))/255.;
   float solid=shape>1.5&&shape<2.5?.12:1.; if(abs(sA[s].z-1.)<.5) alive*=mix((uLook==3?.66:.78),1.,sVoid);      // on a real floor lie real things, and nobody has told us of them: there more of the room comes through

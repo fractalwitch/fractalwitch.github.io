@@ -18,7 +18,7 @@ const clamp = (x, lo = 0, hi = 1) => (x < lo ? lo : x > hi ? hi : x), ss = (a, b
 const SHELL_GLSL = `
 uniform mat4 viewMatrix,projectionMatrix;
 uniform mat4 sMat[${SLOTS}]; uniform vec4 sA[${SLOTS}],sB[${SLOTS}],sC[${SLOTS}],sHas[${SLOTS}],sRing[${RINGS}],sTouch[${TOUCH}],sPush[${TOUCH}];
-uniform vec3 sLag; uniform float sVoid,sCalm,sLum,sPulse,sBreath,sT;
+uniform vec3 sLag; uniform float sVoid,sCalm,sLum,sPulse,sBreath,sBeat,sT;
 vec4 shAt(vec3 p,float lift){ return projectionMatrix*viewMatrix*(sMat[int(p.z+.5)]*vec4(p.x,lift,p.y,1.)); }
 vec3 shEye(vec3 p){ mat4 M=sMat[int(p.z+.5)]; return transpose(mat3(M))*(sLag-transpose(mat3(viewMatrix))*viewMatrix[3].xyz-(M*vec4(p.x,0.,p.y,1.)).xyz); }
 // a ring is born small and soft, runs 1.1 m a second, and is gone after ${LIFE} s
@@ -30,7 +30,7 @@ float shTouch(vec2 p,vec4 has,out vec2 to){ float h=0.; to=vec2(9.,0.); for(int 
 function makeShell(kit) {
   const { THREE } = kit, v4s = (n) => Array.from({ length: n }, () => new THREE.Vector4()), list = [], rows = [];
   const U = { sMat: { value: Array.from({ length: SLOTS }, () => new THREE.Matrix4()) }, sA: { value: v4s(SLOTS) }, sB: { value: v4s(SLOTS) }, sC: { value: v4s(SLOTS) }, sHas: { value: v4s(SLOTS) }, sRing: { value: v4s(RINGS) }, sTouch: { value: v4s(TOUCH) }, sPush: { value: v4s(TOUCH) }, sLag: { value: new THREE.Vector3() } };
-  for (const k of ['sVoid', 'sCalm', 'sLum', 'sPulse', 'sBreath', 'sT']) U[k] = { value: 0 };
+  for (const k of ['sVoid', 'sCalm', 'sLum', 'sPulse', 'sBreath', 'sBeat', 'sT']) U[k] = { value: 0 };
   const pos = new THREE.BufferAttribute(new Float32Array(VERTS * 3), 3).setUsage(THREE.DynamicDrawUsage), idx = new THREE.BufferAttribute(new Uint16Array(TRIS * 3), 1).setUsage(THREE.DynamicDrawUsage), geo = new THREE.BufferGeometry(); geo.setAttribute('position', pos); geo.setIndex(idx); geo.setDrawRange(0, 0);
   const EV = 2048, ePos = new THREE.BufferAttribute(new Float32Array(EV * 3), 3), eE = new THREE.BufferAttribute(new Float32Array(EV * 2), 2), eD = new THREE.BufferAttribute(new Float32Array(EV * 2), 2), eI = new THREE.BufferAttribute(new Uint16Array(EV * 3), 1), edge = new THREE.BufferGeometry(); edge.setAttribute('position', ePos); edge.setAttribute('e', eE); edge.setAttribute('d', eD); edge.setIndex(eI); edge.setDrawRange(0, 0);
   const known = Array.from({ length: SLOTS }, (_, slot) => ({ slot, s: null, rev: -1, poly: null, sum: NaN, cut: 0, cls: 0, age: 0, P: [], T: [], E: [], at: 0, n: 0, eye: 0, far: 0, box: new Float32Array(12), on: false, m: new THREE.Matrix4(), inv: new THREE.Matrix4(), rel: new THREE.Matrix4(), host: null, near: 9, coat: 1, go: false, open: false }));      // m: where it is drawn, which after a leap is not at once where it is
@@ -151,7 +151,7 @@ function makeShell(kit) {
     if (redo) { pack(); shell.rev++; } stack(F.eye, redo); feel(F);
     // what glitters follows the head a little late, so a jerk of the neck is no flash. A leap (somebody turned with a stick) is not followed at all
     if (eyeSoft.distanceToSquared(F.eye) > 0.36) eyeSoft.copy(F.eye); else eyeSoft.lerp(F.eye, 1 - Math.exp(-F.dt / 0.15)); U.sLag.value.copy(eyeSoft).sub(F.eye);
-    U.sVoid.value = F.void; U.sCalm.value = F.calm ? 1 : 0; const d = clamp(F.lum, 0, 1.6) - U.sLum.value; U.sLum.value = U.sLum.value ? U.sLum.value + clamp(d, -1.1 * F.dt, 1.1 * F.dt) : F.lum; U.sPulse.value = F.pulse; U.sBreath.value = F.breath; U.sT.value = F.time;
+    U.sVoid.value = F.void; U.sCalm.value = F.calm ? 1 : 0; const d = clamp(F.lum, 0, 1.6) - U.sLum.value; U.sLum.value = U.sLum.value ? U.sLum.value + clamp(d, -1.1 * F.dt, 1.1 * F.dt) : F.lum; U.sPulse.value = F.pulse; U.sBreath.value = F.breath; U.sBeat.value = F.beat || 0; U.sT.value = F.time;
     const ms = performance.now() - began; if (redo) shell.built = ms; shell.ms += (ms - shell.ms) * 0.05;
   };
   shell.reset = () => { for (const o of pool) o.s = null; rings.length = 0; for (const h of hold) { h.s = null; h.press = h.near = 0; } eyeSoft.set(1e9, 0, 0); };      // the cover comes back after a while away: no light of an old touch comes with it
