@@ -248,5 +248,5 @@ void main(){ float A=S.x,G=S.y,bad=S.z,h=S.w; vec3 warn=vec3(1.,.36,.06);
     else { drop(); kit.say('The pictures stay where they are now', 4); } kit.changed(); return on;
   }
   async function warm() { try { await Promise.race([kit.renderer.compileAsync(group, kit.camera, kit.scene), new Promise((r) => setTimeout(r, 4000))]); } catch (e) { console.warn('[carry]', e.message); } veil = 3; }
-  return { group, mine, step, toggle, drop, end, warm, free() { end(); geo.dispose(); mat.dispose(); }, get on() { return on; }, get cost() { return on || air.length ? cost : 0; }, get bench() { return { G, air, fits, neck, get n() { return n; } }; } };
+  return { group, mine, /** what that hand carries, or null */ pane: (i) => (G[i].A ? G[i].A.p : G[i].last), step, toggle, drop, end, warm, free() { end(); geo.dispose(); mat.dispose(); }, get on() { return on; }, get cost() { return on || air.length ? cost : 0; }, get bench() { return { G, air, fits, neck, get n() { return n; } }; } };
 }
